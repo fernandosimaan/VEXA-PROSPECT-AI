@@ -1,0 +1,1355 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.2"
+  }
+  public: {
+    Tables: {
+      activity_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          changes: NonNullable<Json>
+          company_id: string | null
+          created_at: string
+          deal_id: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          changes?: NonNullable<Json>
+          company_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          changes?: NonNullable<Json>
+          company_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      ai_budgets: {
+        Row: {
+          active: boolean
+          campaign_id: string | null
+          created_at: string
+          id: string
+          limit_usd: number
+          period: string
+          scope: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          limit_usd: number
+          period: string
+          scope: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          limit_usd?: number
+          period?: string
+          scope?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_budgets_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_logs: {
+        Row: {
+          campaign_id: string | null
+          company_id: string | null
+          created_at: string
+          error_message: string | null
+          estimated_cost: number
+          execution_time_ms: number | null
+          id: string
+          model: string
+          provider: string
+          request_id: string | null
+          status: string
+          task_type: string
+          tokens_input: number
+          tokens_output: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          company_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          estimated_cost?: number
+          execution_time_ms?: number | null
+          id?: string
+          model: string
+          provider: string
+          request_id?: string | null
+          status: string
+          task_type: string
+          tokens_input?: number
+          tokens_output?: number
+        }
+        Update: {
+          campaign_id?: string | null
+          company_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          estimated_cost?: number
+          execution_time_ms?: number | null
+          id?: string
+          model?: string
+          provider?: string
+          request_id?: string | null
+          status?: string
+          task_type?: string
+          tokens_input?: number
+          tokens_output?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_logs_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_logs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audits: {
+        Row: {
+          ai_log_id: string | null
+          company_id: string
+          confidence: number | null
+          created_at: string
+          created_by: string | null
+          hypotheses: NonNullable<Json>
+          id: string
+          input_hash: string | null
+          observed_facts: NonNullable<Json>
+          opportunities: NonNullable<Json>
+          recommended_service_id: string | null
+          sources: NonNullable<Json>
+          summary: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          ai_log_id?: string | null
+          company_id: string
+          confidence?: number | null
+          created_at?: string
+          created_by?: string | null
+          hypotheses?: NonNullable<Json>
+          id?: string
+          input_hash?: string | null
+          observed_facts?: NonNullable<Json>
+          opportunities?: NonNullable<Json>
+          recommended_service_id?: string | null
+          sources?: NonNullable<Json>
+          summary?: string | null
+          version: number
+        }
+        Update: {
+          ai_log_id?: string | null
+          company_id?: string
+          confidence?: number | null
+          created_at?: string
+          created_by?: string | null
+          hypotheses?: NonNullable<Json>
+          id?: string
+          input_hash?: string | null
+          observed_facts?: NonNullable<Json>
+          opportunities?: NonNullable<Json>
+          recommended_service_id?: string | null
+          sources?: NonNullable<Json>
+          summary?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audits_ai_log_id_fkey"
+            columns: ["ai_log_id"]
+            isOneToOne: false
+            referencedRelation: "ai_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audits_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audits_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audits_recommended_service_id_fkey"
+            columns: ["recommended_service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_logs: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          execution_id: string | null
+          finished_at: string | null
+          id: string
+          payload: Json | null
+          request_id: string | null
+          started_at: string | null
+          status: string
+          workflow_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          execution_id?: string | null
+          finished_at?: string | null
+          id?: string
+          payload?: Json | null
+          request_id?: string | null
+          started_at?: string | null
+          status: string
+          workflow_name: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          execution_id?: string | null
+          finished_at?: string | null
+          id?: string
+          payload?: Json | null
+          request_id?: string | null
+          started_at?: string | null
+          status?: string
+          workflow_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_logs_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "automation_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_requests: {
+        Row: {
+          error_message: string | null
+          finished_at: string | null
+          id: string
+          idempotency_key: string
+          operation: string
+          payload: NonNullable<Json>
+          requested_at: string
+          requested_by: string | null
+          result: Json | null
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key: string
+          operation: string
+          payload?: NonNullable<Json>
+          requested_at?: string
+          requested_by?: string | null
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string
+          operation?: string
+          payload?: NonNullable<Json>
+          requested_at?: string
+          requested_by?: string | null
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_leads: {
+        Row: {
+          campaign_id: string
+          company_id: string
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          company_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          campaign_id?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_leads_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_leads_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_services: {
+        Row: {
+          campaign_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          service_id: string
+        }
+        Update: {
+          campaign_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_services_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_services_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaigns: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          daily_limit: number | null
+          id: string
+          location: string | null
+          name: string
+          search_parameters: NonNullable<Json>
+          segment: string | null
+          status: string
+          target_quantity: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          daily_limit?: number | null
+          id?: string
+          location?: string | null
+          name: string
+          search_parameters?: NonNullable<Json>
+          segment?: string | null
+          status?: string
+          target_quantity?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          daily_limit?: number | null
+          id?: string
+          location?: string | null
+          name?: string
+          search_parameters?: NonNullable<Json>
+          segment?: string | null
+          status?: string
+          target_quantity?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      companies: {
+        Row: {
+          address: string | null
+          archived_at: string | null
+          city: string | null
+          created_at: string
+          created_by: string | null
+          do_not_contact: boolean
+          email: string | null
+          id: string
+          instagram_url: string | null
+          name: string
+          notes: string | null
+          phone: string | null
+          phone_normalized: string | null
+          segment: string | null
+          source: string
+          source_id: string | null
+          state: string | null
+          status: string
+          updated_at: string
+          website: string | null
+          website_domain: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          archived_at?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          do_not_contact?: boolean
+          email?: string | null
+          id?: string
+          instagram_url?: string | null
+          name: string
+          notes?: string | null
+          phone?: string | null
+          phone_normalized?: string | null
+          segment?: string | null
+          source?: string
+          source_id?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+          website?: string | null
+          website_domain?: string | null
+        }
+        Update: {
+          address?: string | null
+          archived_at?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          do_not_contact?: boolean
+          email?: string | null
+          id?: string
+          instagram_url?: string | null
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          phone_normalized?: string | null
+          segment?: string | null
+          source?: string
+          source_id?: string | null
+          state?: string | null
+          status?: string
+          updated_at?: string
+          website?: string | null
+          website_domain?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "companies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contacts: {
+        Row: {
+          archived_at: string | null
+          company_id: string
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          position: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          company_id: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          position?: string | null
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          company_id?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          position?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deals: {
+        Row: {
+          archived_at: string | null
+          closed_at: string | null
+          company_id: string
+          contact_id: string | null
+          created_at: string
+          estimated_value: number | null
+          expected_close_date: string | null
+          id: string
+          lost_reason: string | null
+          probability: number | null
+          proposal_value: number | null
+          responsible_user: string | null
+          service_id: string | null
+          stage: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          closed_at?: string | null
+          company_id: string
+          contact_id?: string | null
+          created_at?: string
+          estimated_value?: number | null
+          expected_close_date?: string | null
+          id?: string
+          lost_reason?: string | null
+          probability?: number | null
+          proposal_value?: number | null
+          responsible_user?: string | null
+          service_id?: string | null
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          closed_at?: string | null
+          company_id?: string
+          contact_id?: string | null
+          created_at?: string
+          estimated_value?: number | null
+          expected_close_date?: string | null
+          id?: string
+          lost_reason?: string | null
+          probability?: number | null
+          proposal_value?: number | null
+          responsible_user?: string | null
+          service_id?: string | null
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_responsible_user_fkey"
+            columns: ["responsible_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_settings: {
+        Row: {
+          configuration: NonNullable<Json>
+          enabled: boolean
+          id: string
+          provider: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          configuration?: NonNullable<Json>
+          enabled?: boolean
+          id?: string
+          provider: string
+          updated_at?: string
+        }
+        Update: {
+          configuration?: NonNullable<Json>
+          enabled?: boolean
+          id?: string
+          provider?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      interactions: {
+        Row: {
+          channel: string
+          company_id: string
+          contact_id: string | null
+          content: string | null
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          direction: string
+          id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          company_id: string
+          contact_id?: string | null
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          direction: string
+          id?: string
+          type?: string
+        }
+        Update: {
+          channel?: string
+          company_id?: string
+          contact_id?: string | null
+          content?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          direction?: string
+          id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interactions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interactions_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interactions_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_scores: {
+        Row: {
+          ai_score: number | null
+          audit_id: string | null
+          company_id: string
+          created_at: string
+          criteria: NonNullable<Json>
+          deterministic_score: number | null
+          id: string
+          justification: string
+          score: number
+        }
+        ComputedFields: never
+        Insert: {
+          ai_score?: number | null
+          audit_id?: string | null
+          company_id: string
+          created_at?: string
+          criteria?: NonNullable<Json>
+          deterministic_score?: number | null
+          id?: string
+          justification: string
+          score: number
+        }
+        Update: {
+          ai_score?: number | null
+          audit_id?: string | null
+          company_id?: string
+          created_at?: string
+          criteria?: NonNullable<Json>
+          deterministic_score?: number | null
+          id?: string
+          justification?: string
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_scores_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "audits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_scores_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_messages: {
+        Row: {
+          ai_log_id: string | null
+          approved_at: string | null
+          approved_by: string | null
+          audit_id: string | null
+          channel: string
+          company_id: string
+          contact_id: string | null
+          content: string
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          id: string
+          sent_at: string | null
+          status: string
+          subject: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_log_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          audit_id?: string | null
+          channel: string
+          company_id: string
+          contact_id?: string | null
+          content: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          id?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ai_log_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          audit_id?: string | null
+          channel?: string
+          company_id?: string
+          contact_id?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          id?: string
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_messages_ai_log_id_fkey"
+            columns: ["ai_log_id"]
+            isOneToOne: false
+            referencedRelation: "ai_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "audits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          active: boolean
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      proposals: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          id: string
+          notes: string | null
+          sent_at: string | null
+          service_id: string | null
+          status: string
+          updated_at: string
+          valid_until: string | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          id?: string
+          notes?: string | null
+          sent_at?: string | null
+          service_id?: string | null
+          status?: string
+          updated_at?: string
+          valid_until?: string | null
+          value: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          id?: string
+          notes?: string | null
+          sent_at?: string | null
+          service_id?: string | null
+          status?: string
+          updated_at?: string
+          valid_until?: string | null
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "proposals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_bundle_items: {
+        Row: {
+          bundle_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bundle_id: string
+          service_id: string
+        }
+        Update: {
+          bundle_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_bundle_items_bundle_id_fkey"
+            columns: ["bundle_id"]
+            isOneToOne: false
+            referencedRelation: "service_bundles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_bundle_items_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_bundles: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+          when_to_recommend: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          when_to_recommend?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          when_to_recommend?: string | null
+        }
+        Relationships: []
+      }
+      services: {
+        Row: {
+          active: boolean
+          benefits: string | null
+          commercial_model: string | null
+          created_at: string
+          deliverables: string | null
+          description: string | null
+          id: string
+          name: string
+          problems_solved: string | null
+          target_audience: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          benefits?: string | null
+          commercial_model?: string | null
+          created_at?: string
+          deliverables?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          problems_solved?: string | null
+          target_audience?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          benefits?: string | null
+          commercial_model?: string | null
+          created_at?: string
+          deliverables?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          problems_solved?: string | null
+          target_audience?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tasks: {
+        Row: {
+          assigned_to: string | null
+          company_id: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          priority: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          company_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          company_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      normalize_domain: { Args: { url: string }; Returns: string }
+      normalize_phone: { Args: { phone: string }; Returns: string }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
+

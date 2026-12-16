@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { findNavItem, navigation } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  const active = findNavItem(pathname);
-
   return (
     <div className="flex h-full flex-col bg-brand-950 text-brand-100">
       <div className="flex h-16 items-center border-b border-white/10 px-5">
@@ -18,6 +16,25 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       </div>
 
+      <Suspense fallback={<NavList onNavigate={onNavigate} />}>
+        <ActiveNavList onNavigate={onNavigate} />
+      </Suspense>
+
+      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-brand-300/70">
+        Vexa Prospect AI · v0.1
+      </div>
+    </div>
+  );
+}
+
+/** Lê a rota atual (precisa ficar dentro de <Suspense> com Cache Components). */
+function ActiveNavList({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return <NavList activeHref={findNavItem(pathname)?.href} onNavigate={onNavigate} />;
+}
+
+function NavList({ activeHref, onNavigate }: { activeHref?: string; onNavigate?: () => void }) {
+  return (
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navegação principal">
         {navigation.map((group) => (
           <div key={group.title} className="mb-5">
@@ -26,7 +43,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </div>
             <ul className="space-y-0.5">
               {group.items.map((item) => {
-                const isActive = active?.href === item.href;
+                const isActive = activeHref === item.href;
                 const Icon = item.icon;
                 return (
                   <li key={item.href}>
@@ -62,10 +79,5 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-
-      <div className="border-t border-white/10 px-5 py-3 text-[11px] text-brand-300/70">
-        Vexa Prospect AI · v0.1
-      </div>
-    </div>
   );
 }

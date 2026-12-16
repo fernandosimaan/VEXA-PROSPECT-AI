@@ -64,5 +64,17 @@ Motivo: PostgREST não agrega por padrão; evita trazer linhas ao app; mesmas re
 
 **D-019 · 2026-12-16 · implementada** — Dependências: `zod` (validação de formulários/respostas), `vitest` + `@types/node@22` (testes unitários). Cabeçalhos de segurança HTTP em `next.config.ts`.
 
+## Etapa 4
+**D-020 · 2026-12-16 · implementada** — Tipos TypeScript gerados do banco (`src/types/database.ts`) e clientes Supabase tipados. Regenerar após cada migration.
+
+**D-021 · 2026-12-16 · implementada** — Duplicatas no cadastro manual: aviso (não bloqueio) quando já existe empresa com o mesmo domínio ou telefone normalizado; o usuário confirma "Salvar mesmo assim". Normalização em TS idêntica à do banco (testada). O bloqueio rígido continua só para `(source, source_id)`.
+
+**D-022 · 2026-12-16 · implementada** — Exclusão de empresas/contatos pela interface = **arquivamento** (`archived_at`). Exclusão definitiva fica para admin via SQL conforme política de retenção.
+
+**D-023 · 2026-12-16 · implementada** — Leituras de rota (`usePathname`) em componentes dentro de `<Suspense>` (exigência do Cache Components para rotas dinâmicas como `/empresas/[id]`).
+
+**D-024 · 2026-12-16 · aprovada pelo usuário** — Ordem ajustada: Hunter (Google Places) antes do Pipeline (Etapa 5) e do n8n (Etapa 6). Primeira versão roda no próprio CRM (botão "Executar busca"); agendamento via n8n depois.
+Motivo: gerar leads reais cedo e economizar tokens; a base necessária (empresas, dedup, normalização) já existe.
+
 ## Pendentes
 _(nenhuma)_

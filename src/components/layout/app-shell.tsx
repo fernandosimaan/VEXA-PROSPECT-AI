@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { extraTitles, findNavItem } from "@/lib/navigation";
@@ -9,8 +9,6 @@ import { Logo } from "./logo";
 
 export function AppShell({ children, userSlot }: { children: ReactNode; userSlot?: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const pathname = usePathname();
-  const current = findNavItem(pathname);
   const close = () => setMobileOpen(false);
 
   return (
@@ -50,7 +48,9 @@ export function AppShell({ children, userSlot }: { children: ReactNode; userSlot
             <Logo compact />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{current?.label ?? extraTitles[pathname] ?? "Vexa Prospect AI"}</p>
+            <Suspense fallback={null}>
+              <CurrentTitle />
+            </Suspense>
           </div>
           {userSlot}
         </header>
@@ -59,4 +59,10 @@ export function AppShell({ children, userSlot }: { children: ReactNode; userSlot
       </div>
     </div>
   );
+}
+
+function CurrentTitle() {
+  const pathname = usePathname();
+  const title = findNavItem(pathname)?.label ?? extraTitles[pathname] ?? "Vexa Prospect AI";
+  return <p className="truncate text-sm font-semibold text-ink">{title}</p>;
 }

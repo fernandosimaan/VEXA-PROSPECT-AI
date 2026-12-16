@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2 } from "lucide-react";
@@ -66,6 +67,64 @@ export function FormAlert({ tone = "error", children }: { tone?: "error" | "succ
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-lg border px-3 py-2.5 text-sm", tones[tone])}>
       {children}
+    </div>
+  );
+}
+
+const controlClass = (error?: string) =>
+  cn(
+    "block w-full rounded-lg border bg-white px-3 text-sm text-ink shadow-sm transition-colors",
+    "focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-brand-500/30",
+    error ? "border-red-400 focus:border-red-500" : "border-line focus:border-brand-500",
+  );
+
+function FieldShell({ id, label, error, hint, className, children }: {
+  id: string; label: string; error?: string; hint?: ReactNode; className?: string; children: ReactNode;
+}) {
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      <label htmlFor={id} className="block text-sm font-medium text-ink">{label}</label>
+      {children}
+      {error ? <p id={`${id}-err`} className="text-xs text-red-600">{error}</p>
+        : hint ? <p id={`${id}-hint`} className="text-xs text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function SelectField({ label, name, error, hint, options, className, ...props }:
+  React.SelectHTMLAttributes<HTMLSelectElement> & {
+    label: string; name: string; error?: string; hint?: ReactNode; options: { value: string; label: string }[];
+  }) {
+  const id = props.id ?? `f-${name}`;
+  return (
+    <FieldShell id={id} label={label} error={error} hint={hint} className={className}>
+      <select id={id} name={name} aria-invalid={error ? true : undefined} className={cn(controlClass(error), "h-10")} {...props}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </FieldShell>
+  );
+}
+
+export function TextareaField({ label, name, error, hint, className, ...props }:
+  React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; name: string; error?: string; hint?: ReactNode }) {
+  const id = props.id ?? `f-${name}`;
+  return (
+    <FieldShell id={id} label={label} error={error} hint={hint} className={className}>
+      <textarea id={id} name={name} rows={4} aria-invalid={error ? true : undefined} className={cn(controlClass(error), "py-2")} {...props} />
+    </FieldShell>
+  );
+}
+
+export function CheckboxField({ label, name, hint, className, ...props }:
+  InputHTMLAttributes<HTMLInputElement> & { label: string; name: string; hint?: ReactNode }) {
+  const id = props.id ?? `f-${name}`;
+  return (
+    <div className={cn("flex items-start gap-2.5", className)}>
+      <input id={id} name={name} type="checkbox" className="mt-0.5 size-4 rounded border-line accent-brand-600" {...props} />
+      <div>
+        <label htmlFor={id} className="text-sm font-medium text-ink">{label}</label>
+        {hint && <p className="text-xs text-muted">{hint}</p>}
+      </div>
     </div>
   );
 }

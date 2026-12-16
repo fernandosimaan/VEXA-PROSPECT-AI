@@ -29,3 +29,8 @@
 | 2026-12-16 | 3 — Dashboard | `tests/db/metrics_check.sql` local e **Supabase real**: 10 valores conferidos com dados controlados, inativo vê 0, anon bloqueado (rollback) | OK |
 | 2026-12-16 | 3 — Dashboard | Advisors de segurança após migration | Só "Leaked password protection" (config do painel) |
 | 2026-12-16 | 3 — Auth | Usuário (Windows, localhost): e-mail de recuperação via Resend → /auth/confirm → definir senha → Dashboard com sessão e indicadores reais | OK |
+| 2026-12-16 | 4 — CRM | Vitest: 42 testes (normalização TS = SQL em 9 casos, schemas de empresa/contato, URL `javascript:` rejeitada, sanitização de busca, aspas em filtros PostgREST, textos da linha do tempo) | 42/42 OK |
+| 2026-12-16 | 4 — CRM | Normalização TS conferida contra `normalize_domain`/`normalize_phone` no Postgres | Idêntica |
+| 2026-12-16 | 4 — CRM | Build: erro de prerender em `/empresas/[id]` (`usePathname` fora de Suspense) | Corrigido (D-023) |
+| 2026-12-16 | 4 — CRM | Lint, typecheck, build (23 páginas); rotas novas sem sessão → 307 login; parâmetros maliciosos na URL não quebram | OK |
+| 2026-12-16 | 4 — CRM | Usuário: cadastro, edição, contatos, histórico, duplicata, busca, arquivamento e Dashboard | OK |

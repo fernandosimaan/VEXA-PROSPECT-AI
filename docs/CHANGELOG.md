@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2026-12-16 — Etapa 4 (empresas e contatos)
+- Empresas: `/empresas` (busca, status, arquivadas, paginação), `/empresas/nova`, `/empresas/[id]` (dados, contatos, histórico), `/empresas/[id]/editar`, arquivar/restaurar, aviso de duplicata.
+- Contatos: `/contatos` (busca, paginação), adicionar na empresa, `/contatos/[id]/editar`, arquivar/restaurar.
+- `src/lib/crm/*` (validação, consultas, ações, linha do tempo); componentes de formulário, filtros e paginação; tipos do banco.
+
 ## 2026-12-16 — Etapa 3 (autenticação e dashboard)
 - `src/proxy.ts` (sessão + proteção de rotas); `src/lib/auth/*` (DAL, ações, validação).
 - Telas: `/login`, `/esqueci-senha`, `/auth/confirm`, `/definir-senha`, `/perfil`; menu do usuário com logout; `/auth/inativo`.

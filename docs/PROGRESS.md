@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-16
-**Etapa atual:** 4 — Empresas e contatos (em andamento)
+**Etapa atual:** Hunter — prospecção Google Places (em andamento; ordem ajustada com o usuário, ver D-024)
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -10,6 +10,7 @@
 | Fundação CRM | Concluída | Aprovada 2026-12-16 |
 | Autenticação | Concluída | Testada pelo usuário (recuperação de senha → login) — Checkpoint 3 aprovado 2026-12-16 |
 | Dashboard | Concluída | Aprovada 2026-12-16 |
+| Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
 | Pipeline | Pendente | — |
 | Integração n8n | Pendente | — |
 | Hunter | Pendente | — |
@@ -26,6 +27,8 @@
 - Etapa 2: app Next.js 16.5 com layout, navegação, 8 rotas (módulos ainda vazios, sem dados fictícios), `/api/health` e página de status das integrações. Lint, typecheck e build OK.
 - Etapa 2 commitada (`a7c87e6`).
 - Etapa 3: login, logout, convite/recuperação via `/auth/confirm`, definir senha, perfil, papéis (Configurações só admin), proxy de sessão, Dashboard com 6 indicadores reais (RPC). 25 testes unitários.
+- Etapa 3 commitada (`35cf893`).
+- Etapa 4: empresas (lista com busca/filtro/paginação, cadastro, edição, detalhe, arquivar/restaurar, aviso de duplicata por site/telefone, histórico) e contatos (lista geral, adicionar na empresa, editar, arquivar/restaurar). Tipos do banco gerados em `src/types/database.ts`.
 - Nenhuma alteração no n8n.
 
 ## Bloqueios / decisões pendentes do usuário

@@ -1,0 +1,146 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Archive, ArchiveRestore, ExternalLink, Pencil } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth/user";
+import { getCompany, getCompanyTimeline, listCompanyContacts } from "@/lib/crm/queries";
+import { setCompanyArchivedAction, setContactArchivedAction } from "@/lib/crm/actions";
+import { describeActivity } from "@/lib/crm/timeline";
+import { COMPANY_STATUS_LABEL, COMPANY_STATUS_TONE, uuidSchema } from "@/lib/crm/validation";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { FormAlert } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ContactForm } from "@/components/crm/contact-form";
+
+export const metadata: Metadata = { title: "Empresa" };
+
+const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+
+export default function EmpresaPage({ params }: PageProps<"/empresas/[id]">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+      <CompanyDetail params={params} />
+    </Suspense>
+  );
+}
+
+async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["params"] }) {
+  await getCurrentUser();
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) notFound();
+  const company = await getCompany(id);
+  if (!company) notFound();
+  const [contacts, timeline] = await Promise.all([listCompanyContacts(id), getCompanyTimeline(id)]);
+  const status = company.status as keyof typeof COMPANY_STATUS_LABEL;
+  const link = (href: string | null, label: string | null) =>
+    href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-600 hover:text-brand-700">{label ?? href}<ExternalLink className="size-3" aria-hidden /></a> : "—";
+
+  const info: [string, React.ReactNode][] = [
+    ["Segmento", company.segment ?? "—"],
+    ["Site", link(company.website, company.website_domain)],
+    ["Instagram", link(company.instagram_url, "Abrir perfil")],
+    ["Telefone", company.phone ?? "—"],
+    ["E-mail", company.email ? <a href={`mailto:${company.email}`} className="text-brand-600">{company.email}</a> : "—"],
+    ["Endereço", [company.address, company.city && `${company.city}${company.state ? `/${company.state}` : ""}`].filter(Boolean).join(" · ") || "—"],
+    ["Origem", company.source === "manual" ? "Cadastro manual" : company.source],
+    ["Cadastrada em", dt.format(new Date(company.created_at))],
+  ];
+
+  return (
+    <>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <Link href="/empresas" className="text-sm text-muted hover:text-ink">← Empresas</Link>
+          <h1 className="mt-1 truncate text-2xl font-bold tracking-tight text-ink">{company.name}</h1>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge tone={COMPANY_STATUS_TONE[status] ?? "neutral"}>{COMPANY_STATUS_LABEL[status] ?? company.status}</Badge>
+            {company.do_not_contact && <Badge tone="danger">Não contatar</Badge>}
+            {company.archived_at && <Badge>Arquivada</Badge>}
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Link href={`/empresas/${id}/editar`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-brand-50">
+            <Pencil className="size-4" aria-hidden /> Editar
+          </Link>
+          <form action={setCompanyArchivedAction}>
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="archive" value={company.archived_at ? "0" : "1"} />
+            <button type="submit" className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-brand-50">
+              {company.archived_at ? <><ArchiveRestore className="size-4" aria-hidden /> Restaurar</> : <><Archive className="size-4" aria-hidden /> Arquivar</>}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {company.archived_at && <div className="mb-4"><FormAlert tone="info">Empresa arquivada em {dt.format(new Date(company.archived_at))}. O histórico foi preservado.</FormAlert></div>}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+        <div className="space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="Dados da empresa" />
+            <CardBody>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                {info.map(([k, val]) => (
+                  <div key={k} className="min-w-0"><dt className="text-xs font-medium uppercase tracking-wide text-muted">{k}</dt><dd className="mt-1 break-words text-sm text-ink">{val}</dd></div>
+                ))}
+              </dl>
+              {company.notes && <div className="mt-5 border-t border-line pt-4"><p className="text-xs font-medium uppercase tracking-wide text-muted">Observações</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink">{company.notes}</p></div>}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={`Contatos (${contacts.length})`} />
+            <CardBody className="space-y-5">
+              {contacts.length > 0 && (
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {contacts.map((c) => (
+                    <li key={c.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-ink">{c.name}{c.position && <span className="font-normal text-muted"> · {c.position}</span>}</p>
+                        <p className="truncate text-xs text-muted">{[c.email, c.phone].filter(Boolean).join(" · ") || "Sem e-mail ou telefone"}</p>
+                      </div>
+                      <div className="flex gap-3 text-sm">
+                        <Link href={`/contatos/${c.id}/editar`} className="text-brand-600 hover:text-brand-700">Editar</Link>
+                        <form action={setContactArchivedAction}>
+                          <input type="hidden" name="id" value={c.id} /><input type="hidden" name="archive" value="1" />
+                          <button type="submit" className="text-muted hover:text-red-600">Arquivar</button>
+                        </form>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                <p className="mb-3 text-sm font-semibold text-ink">Novo contato</p>
+                <ContactForm mode="create" initial={{ company_id: id }} />
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+
+        <Card className="h-fit">
+          <CardHeader title="Histórico" description="Tudo o que aconteceu com esta empresa." />
+          <CardBody>
+            {timeline.length === 0 ? <p className="text-sm text-muted">Sem registros.</p> : (
+              <ol className="relative space-y-4 border-l border-line pl-4">
+                {timeline.map((t) => {
+                  const d = describeActivity(t);
+                  return (
+                    <li key={t.id} className="relative">
+                      <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-white bg-brand-500" aria-hidden />
+                      <p className="text-sm font-medium text-ink">{d.title}</p>
+                      {d.detail && <p className="break-words text-xs text-muted">{d.detail}</p>}
+                      <p className="text-xs text-slate-400">{dt.format(new Date(t.created_at))} · {t.actorName}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    </>
+  );
+}

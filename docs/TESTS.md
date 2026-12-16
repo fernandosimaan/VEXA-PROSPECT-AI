@@ -12,3 +12,10 @@
 | 2026-12-16 | 1 — Banco | Supabase real após `hardening`: `validation_remote.sql`; contagem pós-teste (users/profiles/companies/logs = 0) | 33/33 OK, sem resíduos |
 | 2026-12-16 | 1 — Banco | Catálogo: migrations `service_catalog` + seed; local aplicado 2× (idempotente); Supabase: 10 serviços (0 incompletos), 5 soluções, 18 vínculos; RLS 22/22; validação 33/33 local | OK |
 | 2026-12-16 | 1 — Banco | Advisor de segurança após catálogo: só "Leaked password protection" (config de Auth no painel) | Pendente (usuário) |
+| 2026-12-16 | 2 — Fundação | `npm run lint`, `npm run typecheck`, `npm run build` (Next 16.5, Turbopack) | OK |
+| 2026-12-16 | 2 — Fundação | Servidor standalone: 8 rotas 200, rota inexistente 404, CSS 200, sem header `x-powered-by` | OK |
+| 2026-12-16 | 2 — Fundação | `/api/health` com Supabase inacessível (rede do ambiente de teste bloqueia supabase.co) → 503 + "Falha" | OK (caminho de erro) |
+| 2026-12-16 | 2 — Fundação | `/api/health` contra endpoint Supabase simulado local (verifica header `apikey`) → 200 + "Conectado" | OK (caminho de sucesso) |
+| 2026-12-16 | 2 — Fundação | Playwright/Chrome: navegação por clique marca item ativo; menu mobile abre e fecha ao navegar; sem overflow horizontal em 390px; capturas desktop 1440px e mobile | OK (corrigido overflow no mobile) |
+| 2026-12-16 | 2 — Fundação | Bundle do navegador: 0 ocorrências de segredos | OK |
+| — | 2 — Fundação | Conexão real com Supabase a partir do app | Pendente: validar no VPS ou na máquina do usuário (`npm run dev` → /configuracoes) |

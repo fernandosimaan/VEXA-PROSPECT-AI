@@ -9,3 +9,10 @@ coverage/
 .DS_Store
 *.log
 supabase/.temp/
+/.pnp
+.pnp.*
+*.pem
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+/build/

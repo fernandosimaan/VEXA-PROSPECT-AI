@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* Identidade Vexa Flows (base: vexaflows.com) — roxo profundo, violeta e amarelo de destaque */
+@theme {
+  --color-brand-50: #f4f1ff;
+  --color-brand-100: #ebe5ff;
+  --color-brand-200: #d6caff;
+  --color-brand-300: #b8a1ff;
+  --color-brand-400: #9a72ff;
+  --color-brand-500: #7c3aed;
+  --color-brand-600: #6a2bd4;
+  --color-brand-700: #5320a8;
+  --color-brand-800: #2a1460;
+  --color-brand-900: #170b36;
+  --color-brand-950: #0c0619;
+
+  --color-accent-300: #ffe07a;
+  --color-accent-400: #ffd33d;
+  --color-accent-500: #ffc61a;
+  --color-accent-600: #e6ac00;
+
+  --color-surface: #f7f6fb;
+  --color-ink: #1a1530;
+  --color-muted: #6b6684;
+  --color-line: #e7e4f0;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}

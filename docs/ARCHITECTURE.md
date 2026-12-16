@@ -6,7 +6,7 @@
 
 | Componente | Tecnologia | Responsabilidade |
 |---|---|---|
-| CRM (web + API) | Next.js (App Router), TypeScript, Tailwind, `@supabase/ssr`, Zod | Interface, regras de negócio, API interna, camada de IA |
+| CRM (web + API) | Next.js 16.5 (App Router, Cache Components), TypeScript, Tailwind 4, `@supabase/ssr`, lucide-react (Zod quando houver formulários) | Interface, regras de negócio, API interna, camada de IA |
 | Banco/Auth | Supabase (Postgres 17, Auth, RLS) | Dados, autenticação, permissões, histórico |
 | Orquestração | n8n (VPS existente) | Agendamento, campanhas, Google Places, filas, follow-ups, relatórios |
 | IA | `src/services/ai/*` (Claude primeiro; OpenAI/Gemini depois) | Auditor, Scoring subjetivo, SDR, análise de respostas |
@@ -52,7 +52,7 @@ vexa-prospect-ai/
 │   │   └── api/internal/    # endpoints para n8n
 │   ├── components/
 │   ├── lib/
-│   │   ├── supabase/        # client.ts (browser), server.ts, admin.ts (service role, server-only)
+│   │   ├── supabase/        # client.ts (browser), server.ts, health.ts; admin.ts (service role) na Etapa 6
 │   │   └── validation/      # schemas Zod
 │   ├── services/
 │   │   ├── ai/              # ai-provider, ai-router, claude, openai, gemini, schemas, usage-tracker
@@ -68,9 +68,16 @@ vexa-prospect-ai/
 ## Segurança
 - Browser usa apenas `NEXT_PUBLIC_SUPABASE_URL` + anon/publishable key; RLS protege os dados.
 - `admin.ts` com service role marcado `server-only`.
-- Middleware Next.js protege rotas `(app)`.
+- Proxy Next.js (`src/proxy.ts`, ex-middleware) renova sessão e protege rotas `(app)` — Etapa 3.
 - Endpoints `/api/internal/*`: segredo compartilhado + verificação de timestamp (anti-replay) + idempotência por `request_id`.
 - Credenciais de integrações nunca em `integration_settings` (só config não sensível).
 
 ## Hospedagem (D-008)
 Mesmo VPS do n8n: container Docker do Next.js (`output: standalone`) atrás do proxy reverso existente, com HTTPS. Detalhes na etapa de deploy.
+
+## Frontend (Etapa 2)
+- Rotas do app no grupo `src/app/(app)/` com `AppShell` (sidebar fixa ≥1024px; gaveta no mobile).
+- Navegação centralizada em `src/lib/navigation.ts` (rótulo, ícone, etapa de entrega).
+- Componentes base em `src/components/ui/`: Button, Card, Badge, PageHeader, EmptyState, Skeleton.
+- Tema em `src/app/globals.css` (`@theme`): `brand-*` (roxo/violeta), `accent-*` (amarelo), `surface/ink/muted/line`.
+- `/api/health`: verifica Supabase (`/auth/v1/health`) — 200 ok / 503 degradado; para healthcheck do Docker/proxy.

@@ -39,5 +39,21 @@ Motivo: projeto novo não concede SELECT/INSERT/UPDATE/DELETE aos papéis da API
 **D-011 · 2026-12-16 · implementada** — Funções auxiliares de RLS no schema `private`; políticas usam `(select ...)`.
 Motivo: advisors do Supabase (não expor via `/rpc`; avaliar uma vez por consulta).
 
+## Etapa 2
+**D-012 · 2026-12-16 · implementada** — Chave **publicável** (`sb_publishable_…`) via `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no lugar da anon key legada.
+Motivo: padrão atual do Supabase, rotação independente.
+
+**D-013 · 2026-12-16 · implementada** — Next.js 16.5 com Cache Components + Partial Prefetching (padrão do create-next-app) e `output: "standalone"`.
+Motivo: versão atual; standalone para Docker no VPS. Consequência: `NEXT_PUBLIC_*` precisa estar presente no build da imagem.
+
+**D-014 · 2026-12-16 · implementada** — Dependências adicionadas: `@supabase/supabase-js`, `@supabase/ssr` (cliente com sessão em cookie), `lucide-react` (ícones), `server-only` (impede importar código de servidor no navegador). Sem biblioteca de componentes: UI própria em `src/components/ui`.
+Motivo: mínimo necessário; menos dependências para manter.
+
+**D-015 · 2026-12-16 · implementada** — Fonte do sistema (sem Google Fonts). Logo oficial em `public/brand/` (ícone com fundo transparente extraído da arte enviada; favicon em `src/app/icon.png`).
+Motivo: build sem dependência de rede externa.
+
+**D-016 · 2026-12-16 · em configuração** — Domínio do CRM: `crm.vexaflows.com` (registro A no Cloudflare → VPS `2.25.166.228`).
+Supabase Auth: Site URL `https://crm.vexaflows.com`; Redirect URLs `https://crm.vexaflows.com/**` e `http://localhost:3000/**`.
+
 ## Pendentes
 _(nenhuma)_

@@ -5,6 +5,13 @@
 2. Ler outros docs **somente** se relevantes para a tarefa.
 3. Não reanalisar o projeto inteiro se a documentação já responde.
 
+## Stack e comandos
+- Next.js **16.5** (App Router, `cacheComponents` + `partialPrefetching`, Turbopack). APIs diferem do conhecimento prévio: consultar `AGENTS.md` e `node_modules/next/dist/docs/` antes de usar recursos novos. Middleware agora se chama **Proxy** (`src/proxy.ts`).
+- Dados dinâmicos em Server Components: dentro de `<Suspense>`; usar `await connection()` quando não houver cookies/headers.
+- `npm run dev` · `npm run check` (lint + typecheck + build) · `npm run typecheck` roda `next typegen` antes do `tsc`.
+- Variáveis `NEXT_PUBLIC_*` são embutidas no build (não mudam em runtime).
+- Banco: migrations em `supabase/migrations/` com GRANT explícito e RLS; validar com `tests/db/validation_remote.sql`.
+
 ## Regras obrigatórias
 1. Uma etapa por vez. Não antecipar etapas futuras.
 2. Não reescrever arquivos que funcionam sem necessidade.

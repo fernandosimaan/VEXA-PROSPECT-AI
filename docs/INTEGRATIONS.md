@@ -5,6 +5,8 @@
 - **n8n**: instância existente e funcional (via MCP). Workflows Vexa ativos: `Vexa_Webhook_Stripe`, `Vexa_Assinaturas_Avisos`, `Agente_Financeiro`, `Gerar Relatorio PDF`. Não serão alterados.
 - **GitHub**: `fernandosimaan/VEXA-PROSPECT-AI` (público). Conta GitHub ainda não vinculada ao Claude — push feito pelo usuário até o vínculo.
 
+- **Domínio**: `crm.vexaflows.com` (Cloudflare DNS → VPS `2.25.166.228`, mesmo host do n8n).
+
 ## Responsabilidades
 | Integração | Uso | Credencial |
 |---|---|---|

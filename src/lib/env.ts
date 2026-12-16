@@ -3,7 +3,9 @@
 
 function required(name: string, value: string | undefined): string {
   if (!value) {
-    throw new Error(`Variável de ambiente ausente: ${name}. Veja .env.example.`);
+    throw new Error(
+      `Variável de ambiente ausente: ${name}. Crie o arquivo .env.local na pasta do projeto (mesma pasta do package.json) com base no .env.example e reinicie o servidor.`,
+    );
   }
   return value;
 }

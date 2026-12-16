@@ -1,6 +1,19 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/layout/app-shell";
+import { UserMenu } from "@/components/layout/user-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 
-// Proteção de rotas (login) entra na Etapa 3 — autenticação.
+// Rotas protegidas: o proxy exige sessão; cada página/ação valida de novo via getCurrentUser().
 export default function AppLayout({ children }: LayoutProps<"/">) {
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell
+      userSlot={
+        <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+          <UserMenu />
+        </Suspense>
+      }
+    >
+      {children}
+    </AppShell>
+  );
 }

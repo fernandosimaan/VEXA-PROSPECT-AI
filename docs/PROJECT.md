@@ -43,6 +43,21 @@ Equipe interna da Vexa Flows (uso single-tenant). Perfis previstos: `admin`, `sa
 - Não citar preços, prazos ou limites: definidos após diagnóstico e validação de escopo.
 - Integrações dependem de APIs, permissões e plataformas de cada cliente — não prometer.
 
+## Indicadores do Dashboard (`public.dashboard_metrics()`)
+| Card | Definição |
+|---|---|
+| Total de empresas | `companies` não arquivadas |
+| Leads ativos | empresas não arquivadas com status `new` ou `qualified` e sem "não contatar" |
+| Negociações | `deals` não arquivados fora de `won`/`lost`; valor = `proposal_value` ou, na falta, `estimated_value` |
+| Tarefas pendentes | `tasks` com status `pending` (destaque para vencidas) |
+| Propostas em aberto | `proposals` em `draft` ou `sent` (soma de `value`) |
+| Receita fechada | soma de `proposal_value` (ou `estimated_value`) dos deals `won`, inclusive arquivados |
+
+## Acesso e papéis
+- Cadastro somente por convite (signup público desativado no Supabase).
+- `admin`: tudo + Configurações e status das integrações. `sales`: CRM completo, sem Configurações.
+- Usuário com `profiles.active = false` é desconectado e não acessa dados (RLS).
+
 ## Fora de escopo (por enquanto)
 - Disparo automático de mensagens.
 - Leitura de DMs do Instagram sem integração oficial autorizada.

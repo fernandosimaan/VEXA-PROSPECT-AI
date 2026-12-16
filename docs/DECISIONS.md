@@ -55,5 +55,14 @@ Motivo: build sem dependência de rede externa.
 **D-016 · 2026-12-16 · em configuração** — Domínio do CRM: `crm.vexaflows.com` (registro A no Cloudflare → VPS `2.25.166.228`).
 Supabase Auth: Site URL `https://crm.vexaflows.com`; Redirect URLs `https://crm.vexaflows.com/**` e `http://localhost:3000/**`.
 
+## Etapa 3
+**D-017 · 2026-12-16 · implementada** — Autenticação: e-mail + senha (Supabase Auth), cadastro só por convite. Links de e-mail via `token_hash` em `/auth/confirm`, consumidos só no clique em "Continuar" (POST). Sessão renovada no `src/proxy.ts` com `getClaims()`; páginas e ações revalidam no servidor.
+Motivo: evita links "expirados" por pré-visualização de e-mail (problema observado no 1º convite) e segue o padrão SSR do Supabase.
+
+**D-018 · 2026-12-16 · implementada** — Indicadores via RPC `dashboard_metrics()` SECURITY INVOKER (uma consulta, RLS aplica).
+Motivo: PostgREST não agrega por padrão; evita trazer linhas ao app; mesmas regras de acesso.
+
+**D-019 · 2026-12-16 · implementada** — Dependências: `zod` (validação de formulários/respostas), `vitest` + `@types/node@22` (testes unitários). Cabeçalhos de segurança HTTP em `next.config.ts`.
+
 ## Pendentes
 _(nenhuma)_

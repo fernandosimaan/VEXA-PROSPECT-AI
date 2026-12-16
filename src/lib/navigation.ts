@@ -25,7 +25,7 @@ export type NavGroup = { title: string; items: NavItem[] };
 export const navigation: NavGroup[] = [
   {
     title: "Visão geral",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, stage: "Etapa 3", ready: false }],
+    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, ready: true }],
   },
   {
     title: "CRM",
@@ -46,6 +46,11 @@ export const navigation: NavGroup[] = [
     items: [{ href: "/configuracoes", label: "Configurações", icon: Settings, ready: true }],
   },
 ];
+
+/** Títulos de páginas fora do menu lateral (exibidos no cabeçalho). */
+export const extraTitles: Record<string, string> = {
+  "/perfil": "Meu perfil",
+};
 
 export const allNavItems = navigation.flatMap((g) => g.items);
 

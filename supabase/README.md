@@ -1,7 +1,7 @@
 # Banco — aplicação e validação
 
 Projeto: **VEXA PROSPECT AI** · ref `ifwgmcwqcvbiswcbzxyi` · sa-east-1
-Status: **8 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos arquivos = versões registradas no Supabase.
+Status: **9 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos arquivos = versões registradas no Supabase.
 
 ## Migrations
 | Versão | Conteúdo |
@@ -14,6 +14,7 @@ Status: **8 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos a
 | `20261216163018_hardening` | Helpers de permissão em `private`, triggers sem EXECUTE público, políticas com `(select ...)`, índices de FKs |
 | `20261216173021_service_catalog` | `services.deliverables/commercial_model`, `service_bundles`, `service_bundle_items` |
 | `20261216173056_seed_service_catalog` | Catálogo real da Vexa (gerado por `scripts/gen_catalog.py`, idempotente) |
+| `20261216183025_dashboard_metrics` | RPC `dashboard_metrics()` (security invoker; RLS aplica) |
 
 Novas migrations: criar arquivo em `supabase/migrations/` e aplicar via MCP ou `npx supabase db push` (após `npx supabase link --project-ref ifwgmcwqcvbiswcbzxyi`).
 
@@ -24,6 +25,17 @@ Novas migrations: criar arquivo em `supabase/migrations/` e aplicar via MCP ou `
 ## Usuários
 - `vexaflows@gmail.com` — **admin** (convidado em 2026-12-16; aceitar convite por e-mail).
 - Novos usuários entram como `sales`. Promover: `update public.profiles set role = 'admin' where email = '...';`
+
+## Autenticação (Etapa 3)
+**URL Configuration** (Authentication → URL Configuration)
+- Site URL: `https://crm.vexaflows.com` — **enquanto testar localmente**, usar `http://localhost:3000` (os links de e-mail usam o Site URL). Voltar para o domínio no deploy.
+- Redirect URLs: `https://crm.vexaflows.com/**`, `http://localhost:3000/**`.
+
+**SMTP próprio** (obrigatório para editar templates): Resend gratuito, domínio `vexaflows.com` verificado no Cloudflare, host `smtp.resend.com:465`, usuário `resend`, senha = API key do Resend (só no painel). Configurado em 2026-12-16.
+
+**Templates de e-mail** (Authentication → Emails → Templates) — configurados em 2026-12-16. Os links precisam apontar para `/auth/confirm` com `token_hash` — o app só consome o token quando a pessoa clica em "Continuar" (evita que antivírus/pré-visualização do e-mail invalidem o link):
+- **Invite user** → corpo: `supabase/templates/invite.html` · assunto: `Convite para o Vexa Prospect AI`
+- **Reset password** → corpo: `supabase/templates/recovery.html` · assunto: `Redefinir senha — Vexa Prospect AI`
 
 ## Configuração manual no painel
 1. **Authentication → Sign In / Providers**: desativar "Allow new users to sign up" (cadastro só por convite).

@@ -19,3 +19,13 @@
 | 2026-12-16 | 2 — Fundação | Playwright/Chrome: navegação por clique marca item ativo; menu mobile abre e fecha ao navegar; sem overflow horizontal em 390px; capturas desktop 1440px e mobile | OK (corrigido overflow no mobile) |
 | 2026-12-16 | 2 — Fundação | Bundle do navegador: 0 ocorrências de segredos | OK |
 | — | 2 — Fundação | Conexão real com Supabase a partir do app | Pendente: validar no VPS ou na máquina do usuário (`npm run dev` → /configuracoes) |
+| 2026-12-16 | 3 — Auth | Vitest: 25 testes (redirecionamento aberto em 14 casos, validação de login/senha/perfil, parser e formatação dos indicadores) | 25/25 OK |
+| 2026-12-16 | 3 — Auth | Lint, typecheck, build | OK |
+| 2026-12-16 | 3 — Auth | Proxy sem sessão: 6 rotas protegidas → 307 `/login?next=…`; rotas públicas 200; ícones/brand 200; cookie de sessão adulterado → 307 | OK |
+| 2026-12-16 | 3 — Auth | `?next=https://evil.com` → campo next = `/` | OK |
+| 2026-12-16 | 3 — Auth | Navegador: validação de campos vazios; e-mail preservado após erro; `/auth/confirm` sem token / tipo inválido → "Link inválido"; com token → botão "Continuar" (não consome no GET) | OK |
+| 2026-12-16 | 3 — Auth | Falha de rede no login mostrava "E-mail ou senha inválidos" | Corrigido → mensagem de conexão |
+| 2026-12-16 | 3 — Auth | Revisão: ações não checavam perfil ativo; faltavam cabeçalhos de segurança | Corrigido (`getActionUser` checa `active`; X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS) |
+| 2026-12-16 | 3 — Dashboard | `tests/db/metrics_check.sql` local e **Supabase real**: 10 valores conferidos com dados controlados, inativo vê 0, anon bloqueado (rollback) | OK |
+| 2026-12-16 | 3 — Dashboard | Advisors de segurança após migration | Só "Leaked password protection" (config do painel) |
+| 2026-12-16 | 3 — Auth | Usuário (Windows, localhost): e-mail de recuperação via Resend → /auth/confirm → definir senha → Dashboard com sessão e indicadores reais | OK |

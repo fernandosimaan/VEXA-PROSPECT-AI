@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { findNavItem } from "@/lib/navigation";
+import { extraTitles, findNavItem } from "@/lib/navigation";
 import { Sidebar } from "./sidebar";
 import { Logo } from "./logo";
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, userSlot }: { children: ReactNode; userSlot?: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const current = findNavItem(pathname);
@@ -50,8 +50,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo compact />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{current?.label ?? "Vexa Prospect AI"}</p>
+            <p className="truncate text-sm font-semibold text-ink">{current?.label ?? extraTitles[pathname] ?? "Vexa Prospect AI"}</p>
           </div>
+          {userSlot}
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>

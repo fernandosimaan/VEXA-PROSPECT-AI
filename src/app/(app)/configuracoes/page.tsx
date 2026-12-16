@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getCurrentUser, isAdmin } from "@/lib/auth/user";
+import { AccessDenied } from "@/components/access-denied";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,14 +16,22 @@ export default function ConfiguracoesPage() {
         title="Configurações"
         description="Integrações e parâmetros do sistema. Credenciais ficam em variáveis de ambiente e nunca são exibidas aqui."
       />
-      <Card className="min-w-0 max-w-2xl">
-        <CardHeader title="Integrações" description="Conexão verificada em tempo real." />
-        <CardBody>
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-            <SystemStatus />
-          </Suspense>
-        </CardBody>
-      </Card>
+      <Suspense fallback={<Skeleton className="h-64 w-full max-w-2xl" />}>
+        <AdminOnly />
+      </Suspense>
     </>
+  );
+}
+
+async function AdminOnly() {
+  const user = await getCurrentUser();
+  if (!isAdmin(user)) return <AccessDenied />;
+  return (
+    <Card className="min-w-0 max-w-2xl">
+      <CardHeader title="Integrações" description="Conexão verificada em tempo real." />
+      <CardBody>
+        <SystemStatus />
+      </CardBody>
+    </Card>
   );
 }

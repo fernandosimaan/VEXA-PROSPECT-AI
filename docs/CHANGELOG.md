@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-16 — Etapa 3 (autenticação e dashboard)
+- `src/proxy.ts` (sessão + proteção de rotas); `src/lib/auth/*` (DAL, ações, validação).
+- Telas: `/login`, `/esqueci-senha`, `/auth/confirm`, `/definir-senha`, `/perfil`; menu do usuário com logout; `/auth/inativo`.
+- Configurações e status das integrações só para admin.
+- Dashboard: 6 indicadores reais via migration `dashboard_metrics`.
+- Templates de e-mail em `supabase/templates/`; cabeçalhos de segurança; Vitest (25 testes).
+
 ## 2026-12-16 — Etapa 2 (fundação do CRM)
 - Next.js 16.5 + TypeScript + Tailwind 4 + ESLint; `output: standalone`.
 - Layout com sidebar (desktop) e gaveta (mobile), navegação centralizada, componentes UI base, tema Vexa.

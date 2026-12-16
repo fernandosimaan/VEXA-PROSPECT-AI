@@ -29,6 +29,9 @@
 14. Commit Git após cada etapa aprovada.
 
 ## Segurança
+- Páginas: dados do usuário só via `getCurrentUser()` (`src/lib/auth/user.ts`), dentro de `<Suspense>`.
+- **Toda Server Action que altera dados começa com `getActionUser()`** (valida sessão + perfil ativo). O proxy não basta.
+- Redirecionamentos com destino vindo do usuário: sempre `safeNextPath()`.
 - `SUPABASE_SERVICE_ROLE_KEY` e chaves de IA: somente no servidor (route handlers / server actions / n8n). Nunca em `NEXT_PUBLIC_*`.
 - RLS habilitado em todas as tabelas de dados comerciais.
 - Webhooks: autenticação por segredo/HMAC, validação de payload, idempotência.

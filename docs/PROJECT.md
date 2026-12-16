@@ -32,6 +32,17 @@ Equipe interna da Vexa Flows (uso single-tenant). Perfis previstos: `admin`, `sa
 - Humano aprova toda comunicação externa.
 - Usuário mantém controle de arquitetura, banco, custos, credenciais e integrações.
 
+## Catálogo comercial (fonte da verdade: `public.services` e `public.service_bundles`)
+10 serviços e 5 soluções integradas, importados de `catalogo_servicos_vexa_flows.xlsx` (base: vexaflows.com, 16/12/2026). Reimportar: `python3 scripts/gen_catalog.py <xlsx>` gera o SQL idempotente.
+
+## Diretrizes para os agentes de IA (do catálogo)
+- Tratar os serviços como catálogo de capacidades; recomendar **somente com evidência** de necessidade no contexto da empresa.
+- Público descrito por necessidade operacional/comercial, não por segmento econômico.
+- Nunca afirmar que a empresa tem um problema sem evidência: registrar **sinais observados** e **hipóteses** separadamente.
+- Sugerir um serviço principal e, só com justificativa, complementares. Evitar oferecer tudo a todos.
+- Não citar preços, prazos ou limites: definidos após diagnóstico e validação de escopo.
+- Integrações dependem de APIs, permissões e plataformas de cada cliente — não prometer.
+
 ## Fora de escopo (por enquanto)
 - Disparo automático de mensagens.
 - Leitura de DMs do Instagram sem integração oficial autorizada.

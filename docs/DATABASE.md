@@ -1,7 +1,22 @@
 # DATABASE — Vexa Prospect AI
 
-> Status: **modelo base do manual + ajustes propostos. Aguardando aprovação (Checkpoint 2).**
-> Nada foi aplicado em nenhum banco.
+> Status: **aplicado no Supabase `ifwgmcwqcvbiswcbzxyi` (8 migrations, 22 tabelas, RLS em todas) e validado 33/33 em 2026-12-16. Aguardando aprovação (Checkpoint 2).**
+> Como aplicar/validar: `supabase/README.md`. Fonte da verdade do schema: `supabase/migrations/`.
+
+## Implementado além da tabela de ajustes
+- `campaign_services` (tabela de junção) no lugar de `service_ids uuid[]` — mantém FK.
+- `ai_logs.execution_time` → `execution_time_ms` (unidade explícita).
+- `outreach_messages.subject`; status `sent` só a partir de `approved`; `approved_by/approved_at` preenchidos pelo trigger com o usuário autenticado.
+- `ensure_company_consistency()`: em tasks/interactions/proposals/outreach/deals, `company_id` é herdado do deal/contato e não pode divergir.
+- `companies`: trigger normaliza nome, e-mail, `website_domain` (`normalize_domain`) e `phone_normalized` (`normalize_phone`, DDI 55 para 10–11 dígitos).
+- `audits.version` automático por empresa.
+- `deals.closed_at` automático em `won`/`lost`; `tasks.completed_at` automático em `done`.
+- `integration_settings` rejeita chaves `api_key/secret/token/password/...` no JSON.
+- `activity_log` sem FK (sobrevive a exclusões), alimentado por trigger em 9 tabelas; ações: insert, update, delete, stage_change, archive, unarchive, status_change.
+- `profiles.active`; trigger impede não-admin de alterar papel/status/e-mail. Novo usuário entra como `sales`.
+- Catálogo: `services` ganhou `deliverables` e `commercial_model`; novas tabelas `service_bundles` (soluções integradas) e `service_bundle_items` (N:N). Seed com os dados reais da planilha (10 serviços, 5 soluções, 18 vínculos).
+- **Permissões explícitas** (migration `grants`): `authenticated` só tem os privilégios necessários; `anon` nenhum; TRUNCATE revogado. Toda tabela nova precisa de GRANT na própria migration.
+- Helpers `is_active_user()` / `is_admin()` ficam no schema **`private`** (não exposto pela API). Usar `private.is_admin()` em novas políticas, sempre como `(select private.is_admin())`.
 
 ## Regras
 - PK `uuid` (`gen_random_uuid()`), datas `timestamptz default now()`.
@@ -47,7 +62,7 @@ profiles, companies, contacts, campaigns, campaign_leads, audits, lead_scores, s
 ## Etapas do pipeline (deals.stage)
 `new_lead, analyzing, qualified, outreach_ready, contacted, replied, meeting_scheduled, meeting_done, proposal_sent, negotiation, won, lost`
 
-## RLS (proposta inicial, single-tenant)
+## RLS (single-tenant)
 - Usuário autenticado com profile ativo: SELECT/INSERT/UPDATE em dados comerciais.
 - DELETE: só `admin` (e preferir arquivamento).
 - `services`, `integration_settings`, `ai_budgets`: escrita só `admin`.

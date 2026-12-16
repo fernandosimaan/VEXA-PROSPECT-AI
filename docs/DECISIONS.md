@@ -32,5 +32,12 @@ Motivo: segurança e separação dos workflows Vexa já ativos.
 **D-007 · 2026-12-16 · aprovada** — Single-tenant com papéis `admin` e `sales`.
 Motivo: uso interno da Vexa Flows.
 
+## Etapa 1
+**D-010 · 2026-12-16 · implementada** — Permissões de tabela concedidas explicitamente por migration (privilégio mínimo), sem depender dos padrões do Supabase.
+Motivo: projeto novo não concede SELECT/INSERT/UPDATE/DELETE aos papéis da API e concede TRUNCATE (que ignora RLS).
+
+**D-011 · 2026-12-16 · implementada** — Funções auxiliares de RLS no schema `private`; políticas usam `(select ...)`.
+Motivo: advisors do Supabase (não expor via `/rpc`; avaliar uma vez por consulta).
+
 ## Pendentes
 _(nenhuma)_

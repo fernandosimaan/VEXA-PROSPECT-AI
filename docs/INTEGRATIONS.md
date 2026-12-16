@@ -1,0 +1,36 @@
+# INTEGRATIONS — Vexa Prospect AI
+
+## Estado encontrado (16/12/2026)
+- **Supabase**: projeto dedicado **VEXA PROSPECT AI** (`ifwgmcwqcvbiswcbzxyi`, sa-east-1, org "Vexa Flows", Free). URL: `https://ifwgmcwqcvbiswcbzxyi.supabase.co`. O conector MCP do Claude hoje só acessa a outra organização (Agente Financeiro) — migrations são aplicadas pelo usuário (SQL Editor/CLI) até o conector ser autorizado na org "Vexa Flows".
+- **n8n**: instância existente e funcional (via MCP). Workflows Vexa ativos: `Vexa_Webhook_Stripe`, `Vexa_Assinaturas_Avisos`, `Agente_Financeiro`, `Gerar Relatorio PDF`. Não serão alterados.
+- **GitHub**: `fernandosimaan/VEXA-PROSPECT-AI` (público). Conta GitHub ainda não vinculada ao Claude — push feito pelo usuário até o vínculo.
+
+## Responsabilidades
+| Integração | Uso | Credencial |
+|---|---|---|
+| Supabase | Dados, Auth, RLS, histórico | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server) |
+| n8n | Orquestração, agendamento, campanhas | `N8N_BASE_URL`, `N8N_WEBHOOK_SECRET` |
+| Google Places (New) | Descoberta de empresas | `GOOGLE_PLACES_API_KEY` (usar só no n8n/servidor) |
+| Anthropic | Análise comercial complexa | `ANTHROPIC_API_KEY` |
+| OpenAI | Alternativa | `OPENAI_API_KEY` |
+| Gemini | Alternativa | `GOOGLE_AI_API_KEY` |
+| GitHub | Versionamento | — |
+
+## Contrato de webhook (CRM → n8n)
+```json
+{
+  "request_id": "uuid",
+  "operation": "campaign.start | audit.request | score.request | outreach.generate | execution.status",
+  "payload": {},
+  "requested_at": "ISO-8601"
+}
+```
+Headers: `X-Vexa-Timestamp`, `X-Vexa-Signature` (HMAC-SHA256 de `timestamp.body` com `N8N_WEBHOOK_SECRET`). n8n rejeita assinatura inválida ou timestamp > 5 min. Idempotência por `request_id`.
+
+## Workflows planejados (pastas em `n8n/`)
+WF01-hunter, WF02-auditor, WF03-lead-scoring, WF04-sdr, WF05-followup, WF06-analisador, WF07-relatorios. Prefixo de nome no n8n: `VPA_` para separar dos workflows existentes.
+
+## Restrições
+- Google Places: respeitar termos de uso, armazenamento (place_id pode ser guardado; demais campos com política de atualização) e atribuição.
+- Instagram: sem acesso a DMs sem integração oficial autorizada.
+- Nenhum envio de mensagem sem aprovação humana.

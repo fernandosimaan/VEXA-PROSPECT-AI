@@ -5,7 +5,8 @@
 - **n8n**: instância existente e funcional (via MCP). Workflows Vexa ativos: `Vexa_Webhook_Stripe`, `Vexa_Assinaturas_Avisos`, `Agente_Financeiro`, `Gerar Relatorio PDF`. Não serão alterados.
 - **GitHub**: `fernandosimaan/VEXA-PROSPECT-AI` (público). Conta GitHub ainda não vinculada ao Claude — push feito pelo usuário até o vínculo.
 
-- **Domínio**: `crm.vexaflows.com` (Cloudflare DNS → VPS `2.25.166.228`, mesmo host do n8n).
+- **Domínio**: `crm.vexaflows.com` (Cloudflare DNS only → VPS `2.25.166.228`, mesmo host do n8n).
+- **VPS** (diagnóstico 2026-12-16): Traefik `n8n-traefik-1` na rede `n8n_default`, certresolver `mytlschallenge` (Let's Encrypt HTTP-01 na porta 80, redireciona 80→443), entrypoint `websecure`. Também publica o WordPress (`vexaflows.com`). 3,8 GB RAM, 39 GB livres. CRM instalado em `/opt/vexa-prospect-ai`.
 
 ## Google Places (Hunter)
 - Endpoint: `POST https://places.googleapis.com/v1/places:searchText`, headers `X-Goog-Api-Key`, `X-Goog-FieldMask` (ver `src/lib/hunter/places.ts`).

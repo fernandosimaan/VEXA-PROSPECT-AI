@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-16 — Deploy
+- `Dockerfile`, `.dockerignore`, `deploy/` (compose com Traefik, `.env.example`, `diagnostico.sh`, `atualizar.sh`, README).
+
+## 2026-12-16 — Hunter (Google Places)
+- Migration `hunter`; `src/lib/hunter/*` (cliente Places, conversão, dedup, ações, consultas); telas `/campanhas`, `/campanhas/nova`, `/campanhas/[id]`.
+- Empresa mostra origem "Google Maps (Hunter)" e link para o Google Maps. `.env.example`: `HUNTER_MONTHLY_REQUEST_LIMIT`.
+
 ## 2026-12-16 — Etapa 4 (empresas e contatos)
 - Empresas: `/empresas` (busca, status, arquivadas, paginação), `/empresas/nova`, `/empresas/[id]` (dados, contatos, histórico), `/empresas/[id]/editar`, arquivar/restaurar, aviso de duplicata.
 - Contatos: `/contatos` (busca, paginação), adicionar na empresa, `/contatos/[id]/editar`, arquivar/restaurar.

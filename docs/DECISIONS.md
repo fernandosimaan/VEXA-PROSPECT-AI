@@ -76,5 +76,12 @@ Motivo: PostgREST não agrega por padrão; evita trazer linhas ao app; mesmas re
 **D-024 · 2026-12-16 · aprovada pelo usuário** — Ordem ajustada: Hunter (Google Places) antes do Pipeline (Etapa 5) e do n8n (Etapa 6). Primeira versão roda no próprio CRM (botão "Executar busca"); agendamento via n8n depois.
 Motivo: gerar leads reais cedo e economizar tokens; a base necessária (empresas, dedup, normalização) já existe.
 
+**D-025 · 2026-12-16 · decisão do usuário (risco aceito)** — Hunter grava nome, endereço, telefone e site vindos da Google Places API no CRM.
+Contexto: as políticas da Places API permitem guardar só o place ID por tempo indeterminado e orientam a não copiar/salvar nomes e endereços. O usuário foi informado e optou por gravar tudo (risco de suspensão da chave/conta). Mitigações: link "Google Maps" em cada empresa encontrada, origem identificada (`source = google_places`), field mask mínimo.
+
+**D-026 · 2026-12-16 · implementada** — Hunter v1 no próprio CRM: Text Search (New) com telefone/site (SKU Enterprise, 1.000 req/mês grátis), até 60 empresas por campanha (3 páginas), teto mensal `HUNTER_MONTHLY_REQUEST_LIMIT` (padrão 900) controlado por `places_usage`. Deduplicação: ID Google → domínio → telefone (nunca só por nome). Fechadas permanentemente são ignoradas.
+
+**D-027 · 2026-12-16 · implementada** — Deploy: imagem Docker multi-stage (node:22-alpine, usuário não-root, standalone), `deploy/docker-compose.yml` reutilizando o Traefik do n8n (rede externa + certresolver existentes), `deploy/atualizar.sh` (git pull + build + up). Healthcheck do container em `/login` (não depende do Supabase, para o Traefik não tirar o CRM do ar por instabilidade externa).
+
 ## Pendentes
 _(nenhuma)_

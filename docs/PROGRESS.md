@@ -13,7 +13,8 @@
 | Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
 | Pipeline | Pendente | — |
 | Integração n8n | Pendente | — |
-| Hunter | Pendente | — |
+| Hunter | Concluída (código + banco) | Chave configurada pelo usuário; 1ª busca pendente (testar já no domínio) |
+| Deploy VPS | Em andamento | Arquivos prontos; falta push GitHub + instalação no VPS |
 | Auditor | Pendente | — |
 | Lead Scoring | Pendente | — |
 | SDR | Pendente | — |
@@ -29,6 +30,8 @@
 - Etapa 3: login, logout, convite/recuperação via `/auth/confirm`, definir senha, perfil, papéis (Configurações só admin), proxy de sessão, Dashboard com 6 indicadores reais (RPC). 25 testes unitários.
 - Etapa 3 commitada (`35cf893`).
 - Etapa 4: empresas (lista com busca/filtro/paginação, cadastro, edição, detalhe, arquivar/restaurar, aviso de duplicata por site/telefone, histórico) e contatos (lista geral, adicionar na empresa, editar, arquivar/restaurar). Tipos do banco gerados em `src/types/database.ts`.
+- Etapa 4 commitada (`21e05e2`).
+- Hunter: migration `hunter` aplicada (google_maps_url, last_run_*, places_usage + places_usage_month); campanhas (lista, nova, detalhe com "Executar busca"), dedup em 3 níveis, controle de cota mensal.
 - Nenhuma alteração no n8n.
 
 ## Bloqueios / decisões pendentes do usuário

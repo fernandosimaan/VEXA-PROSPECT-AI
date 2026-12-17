@@ -7,6 +7,12 @@
 
 - **Domínio**: `crm.vexaflows.com` (Cloudflare DNS → VPS `2.25.166.228`, mesmo host do n8n).
 
+## Google Places (Hunter)
+- Endpoint: `POST https://places.googleapis.com/v1/places:searchText`, headers `X-Goog-Api-Key`, `X-Goog-FieldMask` (ver `src/lib/hunter/places.ts`).
+- Cobrança: telefone/site ⇒ SKU **Text Search Enterprise** (1.000 req/mês grátis; cada req ≤ 20 empresas). Uso registrado em `public.places_usage`.
+- Chave: só servidor (`GOOGLE_PLACES_API_KEY`), restrita à Places API (New); no VPS, restringir também por IP.
+- Termos: ver D-025.
+
 ## Responsabilidades
 | Integração | Uso | Credencial |
 |---|---|---|

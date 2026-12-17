@@ -29,7 +29,7 @@ export async function SystemStatus() {
       name: "Google Places",
       detail: "Descoberta de empresas",
       state: configured(process.env.GOOGLE_PLACES_API_KEY) ? "ok" : "pending",
-      note: "Etapa 7",
+      note: "Hunter",
     },
     {
       name: "Anthropic (Claude)",

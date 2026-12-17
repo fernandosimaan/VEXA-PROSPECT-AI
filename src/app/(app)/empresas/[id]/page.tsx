@@ -44,7 +44,8 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
     ["Telefone", company.phone ?? "—"],
     ["E-mail", company.email ? <a href={`mailto:${company.email}`} className="text-brand-600">{company.email}</a> : "—"],
     ["Endereço", [company.address, company.city && `${company.city}${company.state ? `/${company.state}` : ""}`].filter(Boolean).join(" · ") || "—"],
-    ["Origem", company.source === "manual" ? "Cadastro manual" : company.source],
+    ["Origem", company.source === "manual" ? "Cadastro manual" : company.source === "google_places" ? "Google Maps (Hunter)" : company.source],
+    ["Google Maps", link(company.google_maps_url, "Ver no Google Maps")],
     ["Cadastrada em", dt.format(new Date(company.created_at))],
   ];
 

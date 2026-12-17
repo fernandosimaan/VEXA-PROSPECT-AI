@@ -39,7 +39,7 @@ export const navigation: NavGroup[] = [
   },
   {
     title: "Prospecção",
-    items: [{ href: "/campanhas", label: "Campanhas", icon: Radar, stage: "Etapa 7", ready: false }],
+    items: [{ href: "/campanhas", label: "Campanhas", icon: Radar, ready: true }],
   },
   {
     title: "Sistema",

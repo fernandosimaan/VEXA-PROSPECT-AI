@@ -1,7 +1,7 @@
 # Banco — aplicação e validação
 
 Projeto: **VEXA PROSPECT AI** · ref `ifwgmcwqcvbiswcbzxyi` · sa-east-1
-Status: **9 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos arquivos = versões registradas no Supabase.
+Status: **10 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos arquivos = versões registradas no Supabase.
 
 ## Migrations
 | Versão | Conteúdo |
@@ -15,6 +15,7 @@ Status: **9 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos a
 | `20261216173021_service_catalog` | `services.deliverables/commercial_model`, `service_bundles`, `service_bundle_items` |
 | `20261216173056_seed_service_catalog` | Catálogo real da Vexa (gerado por `scripts/gen_catalog.py`, idempotente) |
 | `20261216183025_dashboard_metrics` | RPC `dashboard_metrics()` (security invoker; RLS aplica) |
+| `20261216214114_hunter` | `companies.google_maps_url`, `campaigns.last_run_*`, `places_usage`, RPC `places_usage_month()` |
 
 Novas migrations: criar arquivo em `supabase/migrations/` e aplicar via MCP ou `npx supabase db push` (após `npx supabase link --project-ref ifwgmcwqcvbiswcbzxyi`).
 

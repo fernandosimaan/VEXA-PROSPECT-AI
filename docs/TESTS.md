@@ -34,3 +34,8 @@
 | 2026-12-16 | 4 — CRM | Build: erro de prerender em `/empresas/[id]` (`usePathname` fora de Suspense) | Corrigido (D-023) |
 | 2026-12-16 | 4 — CRM | Lint, typecheck, build (23 páginas); rotas novas sem sessão → 307 login; parâmetros maliciosos na URL não quebram | OK |
 | 2026-12-16 | 4 — CRM | Usuário: cadastro, edição, contatos, histórico, duplicata, busca, arquivamento e Dashboard | OK |
+| 2026-12-16 | Hunter | `tests/db/hunter_check.sql` local e **Supabase real**: soma mensal por SKU, RLS (autor obrigatório, sem update, inativo=0, anon bloqueado) | OK |
+| 2026-12-16 | Hunter | Vitest: 55 testes (conversão Google→empresa, fechadas/inválidas ignoradas, URL não-http descartada, páginas por quantidade, dedup por ID/domínio/telefone, nunca por nome, repetidos no lote) | 55/55 OK |
+| 2026-12-16 | Hunter | Lint, typecheck, build (25 páginas); advisors de segurança sem alertas novos | OK |
+| — | Hunter | Chamada real à Places API e gravação no CRM | Pendente: chave do usuário + teste local (rede deste ambiente bloqueia places.googleapis.com) |
+| 2026-12-16 | Deploy | Simulação da imagem: `npm ci` limpo, build com build args, servidor standalone só com env de runtime → /login 200, ícones 200, rota protegida 307, healthcheck OK; contexto sem `.env.local` | OK |

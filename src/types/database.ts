@@ -414,6 +414,8 @@ export type Database = {
           created_by: string | null
           daily_limit: number | null
           id: string
+          last_run_at: string | null
+          last_run_summary: Json | null
           location: string | null
           name: string
           search_parameters: NonNullable<Json>
@@ -428,6 +430,8 @@ export type Database = {
           created_by?: string | null
           daily_limit?: number | null
           id?: string
+          last_run_at?: string | null
+          last_run_summary?: Json | null
           location?: string | null
           name: string
           search_parameters?: NonNullable<Json>
@@ -441,6 +445,8 @@ export type Database = {
           created_by?: string | null
           daily_limit?: number | null
           id?: string
+          last_run_at?: string | null
+          last_run_summary?: Json | null
           location?: string | null
           name?: string
           search_parameters?: NonNullable<Json>
@@ -468,6 +474,7 @@ export type Database = {
           created_by: string | null
           do_not_contact: boolean
           email: string | null
+          google_maps_url: string | null
           id: string
           instagram_url: string | null
           name: string
@@ -492,6 +499,7 @@ export type Database = {
           created_by?: string | null
           do_not_contact?: boolean
           email?: string | null
+          google_maps_url?: string | null
           id?: string
           instagram_url?: string | null
           name: string
@@ -515,6 +523,7 @@ export type Database = {
           created_by?: string | null
           do_not_contact?: boolean
           email?: string | null
+          google_maps_url?: string | null
           id?: string
           instagram_url?: string | null
           name?: string
@@ -923,6 +932,52 @@ export type Database = {
           },
         ]
       }
+      places_usage: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          requests: number
+          results: number
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          requests: number
+          results?: number
+          sku?: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          requests?: number
+          results?: number
+          sku?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "places_usage_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "places_usage_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           active: boolean
@@ -1220,6 +1275,7 @@ export type Database = {
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_domain: { Args: { url: string }; Returns: string }
       normalize_phone: { Args: { phone: string }; Returns: string }
+      places_usage_month: { Args: { p_sku?: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

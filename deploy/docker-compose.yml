@@ -1,0 +1,29 @@
+# Vexa Prospect AI — produção no VPS (mesmo Traefik do n8n).
+# Uso: ver deploy/README.md. Variáveis lidas de deploy/.env (não versionado).
+services:
+  crm:
+    build:
+      context: ..
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+    image: vexa-prospect-ai:latest
+    container_name: vexa-crm
+    restart: unless-stopped
+    environment:
+      GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
+      HUNTER_MONTHLY_REQUEST_LIMIT: ${HUNTER_MONTHLY_REQUEST_LIMIT:-900}
+    networks: [proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK}
+      - traefik.http.routers.vexacrm.rule=Host(`${CRM_DOMAIN}`)
+      - traefik.http.routers.vexacrm.entrypoints=${TRAEFIK_ENTRYPOINTS:-web,websecure}
+      - traefik.http.routers.vexacrm.tls=true
+      - traefik.http.routers.vexacrm.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.services.vexacrm.loadbalancer.server.port=3000
+
+networks:
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK}

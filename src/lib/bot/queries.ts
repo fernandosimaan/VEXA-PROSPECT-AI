@@ -1,0 +1,39 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import { brasiliaClock, dailyLimit } from "@/lib/bot/rules";
+import { instanceStatus, uazConfigured } from "@/lib/bot/uazapi";
+import { createGeminiProvider } from "@/lib/ai/providers/gemini";
+
+export async function getBotOverview() {
+  const supabase = await createClient();
+  const today = brasiliaClock(new Date()).date;
+  const dayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
+  const [{ data: settings }, { count: sentToday }, { data: conversations }, status] = await Promise.all([
+    supabase.from("bot_settings").select("*").eq("id", true).single(),
+    supabase.from("outreach_messages").select("id", { count: "exact", head: true }).eq("auto_approved", true).eq("status", "sent").gte("sent_at", dayStart),
+    supabase.from("conversations").select("id, phone, status, interest, summary, handoff_reason, last_inbound_at, last_outbound_at, updated_at, company:companies(id, name, lead_score)")
+      .order("updated_at", { ascending: false }).limit(40),
+    uazConfigured() ? instanceStatus() : Promise.resolve({ connected: false, detail: "UAZAPI_BASE_URL / UAZAPI_INSTANCE_TOKEN não configurados" }),
+  ]);
+  return {
+    settings: settings!,
+    sentToday: sentToday ?? 0,
+    limitToday: settings ? dailyLimit(settings.warmup_started_on, today, settings.daily_limit) : 0,
+    conversations: (conversations ?? []) as unknown as {
+      id: string; phone: string; status: string; interest: string | null; summary: string | null; handoff_reason: string | null;
+      last_inbound_at: string | null; last_outbound_at: string | null; updated_at: string; company: { id: string; name: string; lead_score: number | null } | null;
+    }[],
+    whatsapp: status,
+    gemini: createGeminiProvider().configured(),
+    geminiTier: (process.env.GEMINI_TIER ?? "free").trim(),
+  };
+}
+
+export async function getConversation(id: string) {
+  const supabase = await createClient();
+  const [{ data: conv }, { data: messages }] = await Promise.all([
+    supabase.from("conversations").select("*, company:companies(id, name, segment, city, lead_score)").eq("id", id).maybeSingle(),
+    supabase.from("conversation_messages").select("id, direction, kind, content, sent_by, created_at").eq("conversation_id", id).order("created_at").limit(300),
+  ]);
+  return conv ? { conv: conv as typeof conv & { company: { id: string; name: string; segment: string | null; city: string | null; lead_score: number | null } | null }, messages: messages ?? [] } : null;
+}

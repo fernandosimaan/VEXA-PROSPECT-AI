@@ -1,0 +1,69 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { getActionUser } from "@/lib/auth/user";
+import { fieldErrors, type FormState } from "@/lib/auth/validation";
+import { uuidSchema } from "@/lib/crm/validation";
+import { phoneSchema } from "@/lib/bot/rules";
+
+const settingsSchema = z.object({
+  replies_enabled: z.boolean(),
+  outreach_enabled: z.boolean(),
+  min_score: z.coerce.number().int().min(0, "Entre 0 e 100.").max(100, "Entre 0 e 100."),
+  daily_limit: z.coerce.number().int().min(1, "Mínimo 1.").max(200, "Máximo 200."),
+  owner_phone: z.union([z.literal(""), phoneSchema]),
+});
+
+export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const user = await getActionUser();
+  if (!user) return { message: "Sua sessão expirou. Entre novamente." };
+  if (user.role !== "admin") return { message: "Somente administradores configuram o bot." };
+  const values = {
+    replies_enabled: fd.get("replies_enabled") === "on", outreach_enabled: fd.get("outreach_enabled") === "on",
+    min_score: String(fd.get("min_score") ?? ""), daily_limit: String(fd.get("daily_limit") ?? ""),
+    owner_phone: String(fd.get("owner_phone") ?? "").replace(/\D/g, ""),
+  };
+  const parsed = settingsSchema.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: { ...values, replies_enabled: String(values.replies_enabled), outreach_enabled: String(values.outreach_enabled) } };
+  const d = parsed.data;
+  if (d.outreach_enabled && !d.owner_phone) return { errors: { owner_phone: "Informe seu número para receber os avisos antes de ligar os envios." } };
+
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from("bot_settings").select("outreach_enabled, enabled_by").eq("id", true).single();
+  const { error } = await supabase.from("bot_settings").update({
+    ...d, owner_phone: d.owner_phone || null,
+    // quem liga os envios automáticos responde pela aprovação automática das mensagens
+    enabled_by: d.outreach_enabled && !cur?.outreach_enabled ? user.id : (cur?.enabled_by ?? user.id),
+  }).eq("id", true);
+  if (error) return { message: "Não foi possível salvar." };
+  revalidatePath("/bot");
+  return { ok: true, message: "Configuração salva." };
+}
+
+export async function resumeBotAction(_p: FormState, _fd: FormData): Promise<FormState> {
+  void _fd;
+  const user = await getActionUser();
+  if (!user || user.role !== "admin") return { message: "Somente administradores." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("bot_settings").update({ paused_reason: null, paused_at: null }).eq("id", true);
+  if (error) return { message: "Não foi possível retomar." };
+  revalidatePath("/bot");
+  return { ok: true, message: "Envios automáticos retomados." };
+}
+
+/** Assumir (humano), devolver ao bot ou encerrar uma conversa. */
+export async function setConversationStatusAction(fd: FormData): Promise<void> {
+  const user = await getActionUser();
+  if (!user) return;
+  const id = uuidSchema.safeParse(fd.get("id"));
+  const status = String(fd.get("status") ?? "");
+  if (!id.success || !["bot", "human", "closed"].includes(status)) return;
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from("conversations").select("status").eq("id", id.data).maybeSingle();
+  if (!cur || cur.status === "opted_out") return; // quem pediu para sair não volta para o bot
+  await supabase.from("conversations").update({ status, handoff_reason: status === "human" ? "Assumida manualmente no CRM" : null }).eq("id", id.data);
+  revalidatePath("/bot");
+  revalidatePath(`/bot/${id.data}`);
+}

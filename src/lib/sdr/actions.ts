@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
-import { STAGE_IDS, type Stage } from "@/lib/crm/pipeline";
+import { advanceDeal } from "@/lib/crm/deal-flow";
 import { channelWarning, checkMessage, editOutreachSchema, type Channel } from "@/lib/sdr/sdr";
 import { generateOutreach } from "@/lib/sdr/run";
 
@@ -15,23 +15,6 @@ function refresh(companyId?: string | null) {
   revalidatePath("/abordagens");
   revalidatePath("/pipeline");
   if (companyId) revalidatePath(`/empresas/${companyId}`);
-}
-
-/** Leva a oportunidade aberta da empresa até `target` (nunca volta etapa). Cria uma se `create` e não houver. */
-async function advanceDeal(companyId: string, target: Stage, opts: { create: boolean; serviceId: string | null; userId: string }) {
-  const supabase = await createClient();
-  const { data: deal } = await supabase.from("deals").select("id, stage")
-    .eq("company_id", companyId).is("archived_at", null).not("stage", "in", "(won,lost)")
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (deal) {
-    if (STAGE_IDS.indexOf(deal.stage as Stage) < STAGE_IDS.indexOf(target))
-      await supabase.from("deals").update({ stage: target }).eq("id", deal.id);
-    return deal.id;
-  }
-  if (!opts.create) return null;
-  const { data } = await supabase.from("deals")
-    .insert({ company_id: companyId, stage: target, service_id: opts.serviceId, responsible_user: opts.userId }).select("id").single();
-  return data?.id ?? null;
 }
 
 export async function generateOutreachAction(_p: FormState, fd: FormData): Promise<FormState> {
@@ -81,7 +64,7 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
     if (msg.status !== "approved") return { message: "Aprove a mensagem antes de marcar como enviada." };
     const { error } = await supabase.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id.data);
     if (error) return { message: error.code === "23514" ? error.message : "Não foi possível marcar como enviada." };
-    const dealId = await advanceDeal(msg.company_id, "contacted", { create: true, serviceId: msg.service_id, userId: user.id });
+    const dealId = await advanceDeal(supabase, msg.company_id, "contacted", { create: true, serviceId: msg.service_id, userId: user.id });
     await supabase.from("interactions").insert({
       company_id: msg.company_id, deal_id: dealId, channel: msg.channel === "phone" ? "phone" : msg.channel,
       type: msg.channel === "phone" ? "call" : "message", direction: "outbound", content: msg.content,
@@ -95,7 +78,7 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
   const { error } = await supabase.from("outreach_messages")
     .update({ status, rejected_reason: status === "rejected" ? reason : null }).eq("id", id.data);
   if (error) return { message: error.code === "23514" ? error.message : "Não foi possível atualizar." };
-  if (status === "approved") await advanceDeal(msg.company_id, "outreach_ready", { create: false, serviceId: msg.service_id, userId: user.id });
+  if (status === "approved") await advanceDeal(supabase, msg.company_id, "outreach_ready", { create: false, serviceId: msg.service_id, userId: user.id });
   refresh(msg.company_id);
   return { ok: true, message: status === "approved" ? "Aprovada. Agora envie pelo botão e marque como enviada." : status === "rejected" ? (decision === "no_whatsapp" ? "Marcada como “número sem WhatsApp”. Gere outra abordagem por ligação ou e-mail." : "Descartada.") : "Voltou para rascunho." };
 }

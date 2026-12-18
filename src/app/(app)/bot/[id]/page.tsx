@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { getCurrentUser } from "@/lib/auth/user";
+import { setConversationStatusAction } from "@/lib/bot/actions";
+import { getConversation } from "@/lib/bot/queries";
+import { uuidSchema } from "@/lib/crm/validation";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export const metadata: Metadata = { title: "Conversa" };
+
+const STATUS: Record<string, { label: string; tone: "brand" | "warning" | "neutral" | "danger" }> = {
+  bot: { label: "Com o bot", tone: "brand" }, human: { label: "Com você", tone: "warning" },
+  closed: { label: "Encerrada", tone: "neutral" }, opted_out: { label: "Pediu para sair", tone: "danger" },
+};
+const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+const btn = "inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-brand-50";
+
+export default function ConversaPage({ params }: PageProps<"/bot/[id]">) {
+  return (
+    <>
+      <PageHeader title="Conversa no WhatsApp" description="Histórico completo. Para responder você mesmo, abra no WhatsApp do número do bot." />
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}><Content params={params} /></Suspense>
+    </>
+  );
+}
+
+async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] }) {
+  await getCurrentUser();
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) notFound();
+  const data = await getConversation(id);
+  if (!data) notFound();
+  const { conv, messages } = data;
+  const st = STATUS[conv.status] ?? STATUS.bot;
+  const action = (status: string, label: string) => (
+    <form action={setConversationStatusAction}>
+      <input type="hidden" name="id" value={conv.id} />
+      <input type="hidden" name="status" value={status} />
+      <button type="submit" className={btn}>{label}</button>
+    </form>
+  );
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      <Card>
+        <CardHeader
+          title={conv.company?.name ?? `+${conv.phone}`}
+          description={`+${conv.phone}${conv.company?.segment ? ` · ${conv.company.segment}` : ""}${conv.company?.lead_score != null ? ` · nota ${conv.company.lead_score}` : ""}`}
+          action={<Badge tone={st.tone}>{st.label}</Badge>}
+        />
+        <CardBody className="space-y-3">
+          {conv.summary && <p className="text-sm text-ink"><span className="font-medium">Resumo do bot:</span> {conv.summary}</p>}
+          {conv.handoff_reason && <p className="text-sm text-amber-700">{conv.handoff_reason}</p>}
+          <div className="flex flex-wrap gap-2">
+            {conv.status === "bot" && action("human", "Assumir (pausar o bot)")}
+            {(conv.status === "human" || conv.status === "closed") && action("bot", "Devolver ao bot")}
+            {conv.status !== "closed" && conv.status !== "opted_out" && action("closed", "Encerrar")}
+            {conv.company && <Link href={`/empresas/${conv.company.id}`} className={btn}>Ver empresa</Link>}
+          </div>
+        </CardBody>
+      </Card>
+      <ul className="space-y-2">
+        {messages.map((m) => (
+          <li key={m.id} className={`flex ${m.direction === "outbound" ? "justify-end" : "justify-start"}`}>
+            <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === "outbound" ? "bg-brand-600 text-white" : "border border-line bg-white text-ink"}`}>
+              <p className="whitespace-pre-wrap">{m.kind === "text" ? m.content : `[${m.kind === "audio" ? "áudio" : m.kind === "image" ? "imagem" : "mensagem"}]${m.content ? ` ${m.content}` : ""}`}</p>
+              <p className={`mt-1 text-[10px] ${m.direction === "outbound" ? "text-brand-100" : "text-muted"}`}>{m.sent_by === "bot" ? "Bot" : m.sent_by === "human" ? "Você" : "Cliente"} · {dt.format(new Date(m.created_at))}</p>
+            </div>
+          </li>
+        ))}
+        {messages.length === 0 && <li className="text-sm text-muted">Sem mensagens.</li>}
+      </ul>
+    </div>
+  );
+}

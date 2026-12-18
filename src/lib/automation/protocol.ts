@@ -41,6 +41,9 @@ export const internalRequestSchema = z.discriminatedUnion("operation", [
     ]),
   }),
   z.object({ request_id: uuid, operation: z.literal("execution.status"), payload: z.object({ request_id: uuid }) }),
+  z.object({ request_id: uuid, operation: z.literal("whatsapp.inbound"), payload: z.object({ body: z.record(z.string(), z.unknown()) }) }),
+  z.object({ request_id: uuid, operation: z.literal("whatsapp.process"), payload: z.object({ conversation_id: uuid, message_id: z.string().min(1).max(200) }) }),
+  z.object({ request_id: uuid, operation: z.literal("whatsapp.outreach_tick"), payload: z.object({}).optional() }),
   z.object({
     request_id: uuid, operation: z.literal("request.complete"),
     payload: z.object({ request_id: uuid, ok: z.boolean(), result: z.record(z.string(), z.unknown()).optional(), error: z.string().max(500).optional() }),

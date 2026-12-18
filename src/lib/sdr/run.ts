@@ -6,13 +6,13 @@ import { runAi } from "@/lib/ai/router";
 import { SDR_SYSTEM, buildSdrPrompt, channelWarning, checkMessage, pickChannel, sdrOutputSchema, serviceIdFromCode, type Channel, type SdrAudit } from "@/lib/sdr/sdr";
 
 const CHANNELS: Channel[] = ["whatsapp", "email", "phone"];
-export type SdrRun = { ok: boolean; message: string; code?: string; channel?: Channel; cost?: number };
+export type SdrRun = { ok: boolean; message: string; code?: string; outreachId?: string; channel?: Channel; cost?: number };
 
 /**
  * Gera o rascunho da primeira abordagem (tela e API interna). Nunca envia nada.
  * `senderId`: perfil cujo nome assina a mensagem; sem ele, usa o primeiro administrador ativo.
  */
-export async function generateOutreach(supabase: SupabaseClient<Database>, companyId: string, opts: { channel?: string; senderId?: string | null } = {}): Promise<SdrRun> {
+export async function generateOutreach(supabase: SupabaseClient<Database>, companyId: string, opts: { channel?: string; senderId?: string | null; botMode?: boolean } = {}): Promise<SdrRun> {
   const profileQuery = opts.senderId
     ? supabase.from("profiles").select("full_name, email").eq("id", opts.senderId).maybeSingle()
     : supabase.from("profiles").select("full_name, email").eq("role", "admin").eq("active", true).order("created_at").limit(1).maybeSingle();
@@ -37,7 +37,7 @@ export async function generateOutreach(supabase: SupabaseClient<Database>, compa
     result = await runAi({
       task: "sdr_draft",
       system: SDR_SYSTEM,
-      prompt: buildSdrPrompt({ company, audit: audit as unknown as SdrAudit, services: services ?? [], channel, sender }),
+      prompt: buildSdrPrompt({ company, audit: audit as unknown as SdrAudit, services: services ?? [], channel, sender, botMode: opts.botMode }),
       schema: sdrOutputSchema,
       toolName: "registrar_abordagem",
       toolDescription: "Registra o rascunho da primeira abordagem: diagnóstico interno, serviço, assunto, mensagem, perguntas de qualificação e próxima ação.",
@@ -50,7 +50,7 @@ export async function generateOutreach(supabase: SupabaseClient<Database>, compa
 
   const out = result.data;
   const serviceId = serviceIdFromCode(out.service, services ?? []);
-  const { error } = await supabase.from("outreach_messages").insert({
+  const { data: created, error } = await supabase.from("outreach_messages").insert({
     company_id: company.id,
     audit_id: audit.id,
     channel,
@@ -62,7 +62,7 @@ export async function generateOutreach(supabase: SupabaseClient<Database>, compa
     next_action: out.next_action,
     warnings: [channelWarning(channel, company.phone_normalized), ...checkMessage(out.message, channel)].filter((x): x is string => Boolean(x)),
     ai_log_id: result.logId,
-  });
+  }).select("id").single();
   if (error) return { ok: false, message: "A IA respondeu, mas não foi possível salvar o rascunho." };
-  return { ok: true, channel, cost: result.cost, message: `Rascunho criado (${channel === "whatsapp" ? "WhatsApp" : channel === "email" ? "e-mail" : "ligação"}) · custo US$ ${result.cost.toFixed(4)}. Revise e aprove.` };
+  return { ok: true, channel, outreachId: created?.id, cost: result.cost, message: `Rascunho criado (${channel === "whatsapp" ? "WhatsApp" : channel === "email" ? "e-mail" : "ligação"}) · custo US$ ${result.cost.toFixed(4)}. Revise e aprove.` };
 }

@@ -83,3 +83,8 @@
 - Página **Follow-up** (CRM): sugestões por prioridade com "Criar tarefa" / "Criar todas"; aviso no Dashboard.
 - Página **Relatórios** (Visão geral): período, KPIs de vendas, funil com conversões, desempenho, motivos de perda, custo de IA (6 meses) e campanhas.
 - Usuário autorizou seguir após a Etapa 11 (2026-12-18). Canal do bot confirmado: Orkesio (UazAPI, conta martzssolutionsshop; 1 de 2 inboxes em uso).
+
+## Bot WhatsApp (2026-12-18)
+- Migration `bot`; `src/lib/bot/` (regras, cliente UazAPI, motor de conversa e de primeiro contato); provedor Gemini; operações `whatsapp.inbound`, `whatsapp.process`, `whatsapp.outreach_tick`.
+- Página **Bot WhatsApp** (configuração, situação, conversas) e **conversa** (histórico, assumir/devolver/encerrar).
+- Workflows `VPA_WF05_Bot_Saida` e `VPA_WF06_Bot_Entrada` (inativos). Tudo começa desligado.

@@ -74,3 +74,7 @@
 | 2026-12-18 | 11 — Follow-up/Relatórios | Vitest `reports.test.ts` (6): chave de sugestão, tarefa (título, prioridade, vencimento em Brasília), período, percentuais, funil | 179/179 OK |
 | 2026-12-18 | 11 — Follow-up/Relatórios | Migration aplicada no Supabase real; dados reais: funil 20/6/1/1/0/0/0/0, IA US$ 0,0096 (9 chamadas), campanha "Teste 1" 19 encontradas, nota média 59; 1 sugestão (OdontoMaxx lead quente); build 34 páginas | OK |
 | 2026-12-18 | 11 — Follow-up/Relatórios | Teste de uso em produção | Pendente (usuário) |
+| 2026-12-18 | Bot WhatsApp | `tests/db/bot_check.sql` local: configuração única (só admin altera), conversa assumível por usuário ativo, mensagens só pelo servidor, id externo único, telefone validado, anon bloqueado | BOT_OK |
+| 2026-12-18 | Bot WhatsApp | Vitest `bot.test.ts` (31) + Gemini/bot em `ai.test.ts` (4) + operações em `automation.test.ts`: janela, aquecimento, intervalo, freio, "SAIR", webhook UazAPI (texto/áudio/imagem/ignorados), divisão da resposta, digitando, histórico, variantes de número; Gemini (pedido JSON + áudio, bloco de código, 429 com nova tentativa), custo zero no gratuito | 214/214 OK |
+| 2026-12-18 | Bot WhatsApp | Migration aplicada no Supabase real; build 36 páginas; workflows WF05/WF06 validados e criados inativos | OK |
+| 2026-12-18 | Bot WhatsApp | Conversa real (UazAPI + Gemini) e primeiro contato automático | Pendente (usuário: inbox nova + chaves) |

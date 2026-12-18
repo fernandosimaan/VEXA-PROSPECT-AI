@@ -1,0 +1,138 @@
+import { z } from "zod";
+
+// Bot de WhatsApp — regras puras (testadas em tests/unit/bot.test.ts). Ver docs/BOT_WHATSAPP.md.
+
+const TZ = "America/Sao_Paulo";
+
+/** Hora/minuto e dia da semana em Brasília. */
+export function brasiliaClock(now: Date): { weekday: number; minutes: number; date: string } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false, year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  const hour = Number(parts.hour) % 24;
+  return { weekday, minutes: hour * 60 + Number(parts.minute), date: `${parts.year}-${parts.month}-${parts.day}` };
+}
+
+/** Janela de primeiros contatos: seg–sex, 9h–12h e 13h–18h (Brasília). */
+export function inSendWindow(now: Date): boolean {
+  const { weekday, minutes } = brasiliaClock(now);
+  if (weekday < 1 || weekday > 5) return false;
+  return (minutes >= 9 * 60 && minutes < 12 * 60) || (minutes >= 13 * 60 && minutes < 18 * 60);
+}
+
+/** Limite do dia com aquecimento do número: semana 1 → 10, semana 2 → 20, depois o configurado. */
+export function dailyLimit(warmupStartedOn: string | null, today: string, configured: number): number {
+  if (!warmupStartedOn) return Math.min(10, configured);
+  const days = Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${warmupStartedOn}T12:00:00Z`)) / 86_400_000);
+  if (days < 7) return Math.min(10, configured);
+  if (days < 14) return Math.min(20, configured);
+  return configured;
+}
+
+/** Próximo envio: intervalo aleatório entre 4 e 12 minutos. */
+export function nextOutboundAt(now: Date, rand = Math.random()): Date {
+  const minutes = 4 + Math.floor(rand * 9); // 4..12
+  return new Date(now.getTime() + minutes * 60_000);
+}
+
+/** Freio: 3 erros de envio seguidos ou 3+ pedidos de saída no dia. */
+export function brakeReason(consecutiveErrors: number, optOutsToday: number): string | null {
+  if (consecutiveErrors >= 3) return "3 falhas de envio seguidas — verifique a conexão do número no Orkesio.";
+  if (optOutsToday >= 3) return "3 ou mais pedidos para não receber mensagens hoje — revise a abordagem antes de continuar.";
+  return null;
+}
+
+const OPT_OUT = /^\s*(sair|parar|pare|stop|cancelar|remover|descadastrar)\s*[.!]*\s*$|n[aã]o (quero|tenho interesse|me (mande|envie|chame))|me (tira|remove|exclui)|para de (mandar|enviar)/i;
+export const isOptOut = (text: string) => OPT_OUT.test(text.normalize("NFC"));
+
+export type InboundKind = "text" | "audio" | "image" | "other";
+export type Inbound = {
+  instanceToken: string; phone: string; messageId: string; kind: InboundKind | "ignore"; text: string; isGroup: boolean;
+};
+
+/** Normaliza o webhook da UazAPI (mesmos campos usados pelo Agente Financeiro). */
+export function parseInbound(body: unknown): Inbound | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const chat = (b.chat ?? {}) as Record<string, unknown>;
+  const msg = (b.message ?? {}) as Record<string, unknown>;
+  const chatId = String(chat.wa_chatid ?? msg.chatid ?? "");
+  const messageId = String(msg.messageid ?? msg.id ?? "");
+  if (!chatId || !messageId) return null;
+  const isGroup = chatId.endsWith("@g.us") || msg.isGroup === true;
+  const phone = chatId.split("@")[0].replace(/\D/g, "");
+  const alvo = [msg.type, msg.mediaType, msg.messageType].map((v) => String(v ?? "").toLowerCase()).join("|");
+  const text = String(msg.text ?? "").trim();
+  let kind: Inbound["kind"] = "other";
+  if (msg.fromMe === true || msg.wasSentByApi === true || isGroup) kind = "ignore";
+  else if (/reaction|protocolmessage|revoked/.test(alvo)) kind = "ignore";
+  else if (/ptt|audio/.test(alvo)) kind = "audio";
+  else if (/image/.test(alvo)) kind = "image";
+  else if (/(^|\|)(text|conversation)(\||$)|extendedtext|buttonsresponse|listresponse/.test(alvo)) kind = text ? "text" : "ignore";
+  return { instanceToken: String(b.token ?? ""), phone, messageId, kind, text, isGroup };
+}
+
+/** Divide a resposta em até 2 mensagens (parágrafos), sem markdown pesado. */
+export function splitReply(text: string): string[] {
+  const clean = text.replace(/\*\*/g, "*").replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, "$2").trim();
+  const parts = clean.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 2) return parts.length ? parts : [];
+  return [parts[0], parts.slice(1).join("\n\n")];
+}
+
+/** Atraso de "digitando" proporcional ao texto (1,5 s a 6 s). */
+export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, text.length * 35));
+
+// ---------- IA da conversa ----------
+export const botReplySchema = z.object({
+  reply: z.string().min(1).max(1200),
+  handoff: z.boolean(),
+  handoff_reason: z.string().max(300),
+  interest: z.enum(["none", "low", "medium", "high"]),
+  summary: z.string().max(600),
+});
+export type BotReply = z.infer<typeof botReplySchema>;
+
+export function botSystemPrompt(opts: { ownerName: string; catalog: string; company: string }) {
+  return `Você é o assistente virtual (inteligência artificial) da Vexa Flows, empresa de automação, IA e sistemas para negócios.
+Converse pelo WhatsApp com uma empresa que foi abordada pela Vexa. Responda SEMPRE em português do Brasil, em tom humano, cordial e direto.
+Regras obrigatórias:
+- Se perguntarem, deixe claro que você é um assistente virtual de IA da Vexa. Nunca finja ser humano.
+- Mensagens curtas: 1 a 3 frases (máx. ~350 caracteres). No máximo 1 pergunta por mensagem. Sem listas longas, sem markdown.
+- Objetivo: entender a necessidade, apresentar o serviço do catálogo que faz sentido, tirar dúvidas gerais e propor conversa com ${opts.ownerName}.
+- NUNCA fale preço, valor, orçamento, prazo, desconto, condições de pagamento, contrato ou garantias. Não prometa integrações nem resultados.
+- Transfira para ${opts.ownerName} (handoff=true) quando: perguntarem preço/valor/prazo/proposta; quiserem negociar ou fechar; pedirem para falar com uma pessoa; houver reclamação ou irritação; ou o assunto fugir do catálogo. Nesse caso, reply = avise com gentileza que ${opts.ownerName} vai continuar o atendimento por aqui em breve.
+- Se a pessoa não tiver interesse, agradeça e encerre sem insistir (interest="none").
+- Áudio e imagem: considere o conteúdo; se não entender, peça para escrever.
+- Use só as informações abaixo. Não invente dados da empresa nem do catálogo.
+Responda APENAS um JSON: {"reply": string, "handoff": boolean, "handoff_reason": string ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary": string (1-2 frases internas sobre a conversa até agora)}.
+
+## Sobre a empresa contatada
+${opts.company}
+
+## Catálogo da Vexa Flows (sem preços)
+${opts.catalog}`;
+}
+
+/** Histórico em texto para a IA (últimas mensagens). */
+export function transcript(messages: { direction: string; kind: string; content: string | null; sent_by?: string }[]): string {
+  return messages.map((m) => {
+    const who = m.direction === "inbound" ? "Cliente" : m.sent_by === "human" ? "Fernando (humano)" : "Assistente";
+    const body = m.kind === "text" ? (m.content ?? "") : `[${m.kind === "audio" ? "áudio" : m.kind === "image" ? "imagem" : "mensagem"}${m.content ? `: ${m.content}` : ""}]`;
+    return `${who}: ${body}`;
+  }).join("\n");
+}
+
+export const phoneSchema = z.string().regex(/^55\d{10,11}$/, "Use o formato 5561999998888 (com 55 e DDD).");
+
+/** Variantes do número brasileiro (com/sem o 9 do celular), para achar a empresa pelo WhatsApp. */
+export function phoneVariants(phone: string): string[] {
+  const p = phone.replace(/\D/g, "");
+  const out = new Set([p]);
+  if (/^55\d{2}9\d{8}$/.test(p)) out.add(p.slice(0, 4) + p.slice(5));
+  if (/^55\d{2}[6-9]\d{7}$/.test(p)) out.add(`${p.slice(0, 4)}9${p.slice(4)}`);
+  return [...out];
+}
+
+export const isMobileWhatsApp = (n: string | null | undefined) => /^55\d{2}9\d{8}$/.test(n ?? "");

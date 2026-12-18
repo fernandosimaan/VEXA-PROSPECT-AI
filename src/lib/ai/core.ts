@@ -4,7 +4,7 @@ import { z } from "zod";
 // O servidor monta as dependências reais em src/lib/ai/router.ts.
 
 export type ProviderId = "anthropic" | "openai" | "google";
-export type AiTask = "test" | "audit" | "lead_score" | "sdr_draft";
+export type AiTask = "test" | "audit" | "lead_score" | "sdr_draft" | "bot_reply";
 
 /** Pedido para um provedor: um sistema, um prompt e a forma exata da resposta (JSON Schema). */
 export type ProviderRequest = {
@@ -15,6 +15,8 @@ export type ProviderRequest = {
   toolDescription: string;
   jsonSchema: Record<string, unknown>;
   maxTokens: number;
+  /** Arquivos (áudio/imagem) em base64 — usados por provedores multimodais (Gemini). */
+  attachments?: { mimeType: string; data: string }[];
 };
 
 export type ProviderResult = { output: unknown; tokensInput: number; tokensOutput: number; model: string };
@@ -41,6 +43,10 @@ export const PRICES: Record<string, { input: number; output: number }> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-opus-5-5": { input: 4, output: 20 },
+  // Gemini (plano pago; no gratuito o custo registrado é zero — GEMINI_TIER=free)
+  "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
+  "gemini-3.1-flash-lite": { input: 0.25, output: 1.5 },
+  "gemini-2.5-flash-lite": { input: 0.1, output: 0.4 },
 };
 /** Modelo desconhecido: usa o preço mais alto da tabela (estimativa conservadora). */
 const FALLBACK_PRICE = { input: 4, output: 20 };
@@ -62,16 +68,19 @@ const DEFAULT_MODEL: Record<AiTask, string> = {
   // Haiku em tudo por padrão (orçamento baixo, D-036). Sonnet só por env AI_MODEL_<TAREFA>.
   audit: "claude-haiku-5-5",
   sdr_draft: "claude-haiku-5-5",
+  bot_reply: "gemini-3.5-flash-lite",
 };
 
 type Env = Record<string, string | undefined>;
 
 export function providerFor(task: AiTask, env: Env): ProviderId {
-  const v = (env[`AI_PROVIDER_${task.toUpperCase()}`] ?? env.AI_PROVIDER ?? "anthropic").trim();
+  const fallback = task === "bot_reply" ? "google" : (env.AI_PROVIDER ?? "anthropic");
+  const v = (env[`AI_PROVIDER_${task.toUpperCase()}`] ?? fallback).trim();
   return v === "openai" || v === "google" ? v : "anthropic";
 }
 
 export function modelFor(task: AiTask, env: Env): string {
+  if (task === "bot_reply" && env.GEMINI_MODEL?.trim()) return env.GEMINI_MODEL.trim();
   return (env[`AI_MODEL_${task.toUpperCase()}`] ?? "").trim() || DEFAULT_MODEL[task];
 }
 
@@ -119,6 +128,7 @@ export type AiCall<T extends z.ZodType> = {
   task: AiTask;
   system: string;
   prompt: string;
+  attachments?: { mimeType: string; data: string }[];
   schema: T;
   toolName: string;
   toolDescription: string;
@@ -142,9 +152,14 @@ export async function runAiCore<T extends z.ZodType>(deps: RouterDeps, call: AiC
 
   const model = modelFor(call.task, deps.env);
   const maxTokens = call.maxTokens ?? 1500;
-  const budget = await deps.loadBudget();
-  const gate = checkBudget(budget, worstCaseCost(model, call.system.length + call.prompt.length, maxTokens));
-  if (!gate.ok) throw new AiError("budget", gate.reason);
+  const free = providerId === "google" && (deps.env.GEMINI_TIER ?? "free").trim() === "free";
+  const cost = (m: string, i: number, o: number) => (free ? 0 : estimateCost(m, i, o));
+  // Gemini gratuito não gasta: não passa pelo orçamento (o limite do Google é por requisições)
+  if (!free) {
+    const budget = await deps.loadBudget();
+    const gate = checkBudget(budget, worstCaseCost(model, call.system.length + call.prompt.length, maxTokens));
+    if (!gate.ok) throw new AiError("budget", gate.reason);
+  }
 
   const started = now();
   const base = { provider: providerId, task_type: call.task, company_id: call.companyId ?? null, campaign_id: call.campaignId ?? null };
@@ -152,7 +167,7 @@ export async function runAiCore<T extends z.ZodType>(deps: RouterDeps, call: AiC
   try {
     result = await provider.generate({
       model, system: call.system, prompt: call.prompt, toolName: call.toolName, toolDescription: call.toolDescription,
-      jsonSchema: toToolSchema(call.schema), maxTokens,
+      jsonSchema: toToolSchema(call.schema), maxTokens, attachments: call.attachments,
     });
   } catch (err) {
     const e = err instanceof AiError ? err : new AiError("provider", "Falha ao consultar a IA.", String(err));
@@ -161,18 +176,18 @@ export async function runAiCore<T extends z.ZodType>(deps: RouterDeps, call: AiC
     const tIn = spent?.tokensInput ?? 0;
     const tOut = spent?.tokensOutput ?? 0;
     await deps.log({ ...base, model: spent?.model ?? model, tokens_input: tIn, tokens_output: tOut,
-      estimated_cost: estimateCost(spent?.model ?? model, tIn, tOut), execution_time_ms: now() - started,
+      estimated_cost: cost(spent?.model ?? model, tIn, tOut), execution_time_ms: now() - started,
       status: "error", error_message: `${e.code}: ${e.message}`.slice(0, 500) });
     throw e;
   }
 
-  const cost = estimateCost(result.model, result.tokensInput, result.tokensOutput);
-  const usage = { model: result.model, tokens_input: result.tokensInput, tokens_output: result.tokensOutput, estimated_cost: cost, execution_time_ms: now() - started };
+  const callCost = cost(result.model, result.tokensInput, result.tokensOutput);
+  const usage = { model: result.model, tokens_input: result.tokensInput, tokens_output: result.tokensOutput, estimated_cost: callCost, execution_time_ms: now() - started };
   const parsed = call.schema.safeParse(result.output);
   if (!parsed.success) {
     await deps.log({ ...base, ...usage, status: "error", error_message: `bad_output: ${parsed.error.message}`.slice(0, 500) });
     throw new AiError("bad_output", "A IA respondeu fora do formato esperado. Nada foi gravado; tente de novo.");
   }
   const logId = await deps.log({ ...base, ...usage, status: "success", error_message: null });
-  return { data: parsed.data, logId, cost, model: result.model, provider: providerId };
+  return { data: parsed.data, logId, cost: callCost, model: result.model, provider: providerId };
 }

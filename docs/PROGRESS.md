@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** Bot WhatsApp (D-037) — desenho. Etapa 11 liberada pelo usuário em 2026-12-18 ("pode continuar").
+**Etapa atual:** Bot WhatsApp — concluído no código, tudo desligado; aguardando inbox nova, chaves e teste do usuário. Etapa 11 liberada pelo usuário em 2026-12-18.
 
 | Fase | Status | Validação |
 |---|---|---|

@@ -9,6 +9,8 @@ Exports JSON (sem credenciais) em cada pasta — importar no n8n com "Import fro
 | `VPA_WF00_Teste_Integracao` | `oFxdEBnBZpPtHt7i` | Webhook `POST /webhook/vpa-integracao-teste` (header `x-vexa-key`) → confirma no CRM (`request.complete`). |
 | `VPA_WF02_Auditor` | `zm0QcnvkcN6Ky8AA` | Dias úteis 9h–17h, de hora em hora: `audit.request {pending_limit: 5}`. |
 | `VPA_WF04_SDR` | `4el7MWA1mkrkmPzD` | Dias úteis 10h e 15h: `outreach.generate {min_score: 70, limit: 5}` (só rascunhos). |
+| `VPA_WF05_Bot_Saida` | `mb4G5S6O5CKJEGo8` | A cada 5 min, dias úteis 9h–18h: `whatsapp.outreach_tick` (CRM aplica janela, intervalo, limites e freio). |
+| `VPA_WF06_Bot_Entrada` | `4BtSkiZrKzoCDjHo` | Webhook `POST /webhook/vpa-whatsapp-bot` (configurar no Orkesio) → `whatsapp.inbound` → espera 8 s → `whatsapp.process`. Sem header de autenticação: o CRM valida o token da instância que vem no corpo. |
 
 ## Credencial
 Todos usam **uma** credencial do tipo *Header Auth* chamada `VPA CRM key`:

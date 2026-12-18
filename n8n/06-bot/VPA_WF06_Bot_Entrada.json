@@ -1,0 +1,193 @@
+{
+  "name": "VPA_WF06_Bot_Entrada",
+  "nodes": [
+    {
+      "id": "413369ef-6f9b-4976-9fea-bb368b3e5ca8",
+      "name": "Mensagem do WhatsApp (Orkesio)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vpa-whatsapp-bot",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "fcbc4297-1054-493c-ad61-50b7bd2785ac"
+    },
+    {
+      "id": "3efccf3d-ab40-45e0-accd-db8245ac77ed",
+      "name": "CRM: grava mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://crm.vexaflows.com/api/internal/v1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF06_Bot_Entrada"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000006-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.inbound\", payload: { body: $json.body } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "f9e4e8cf-79b4-4243-a0c7-bea08d8a8c53",
+      "name": "Precisa responder?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "stored"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8d34bc64-2b9b-40ef-a1ef-70f09cc49704",
+      "name": "Espera 8 s (junta mensagens)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "webhookId": "2dc55047-4985-4af6-a78e-bb92ef090a67"
+    },
+    {
+      "id": "b558b6e3-380c-42e2-a859-a777ce6e0aed",
+      "name": "CRM: bot responde",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://crm.vexaflows.com/api/internal/v1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF06_Bot_Entrada"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000016-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.process\", payload: { conversation_id: $(\"CRM: grava mensagem\").item.json.conversation_id, message_id: $(\"CRM: grava mensagem\").item.json.message_id } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Mensagem do WhatsApp (Orkesio)": {
+      "main": [
+        [
+          {
+            "node": "CRM: grava mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: grava mensagem": {
+      "main": [
+        [
+          {
+            "node": "Precisa responder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Precisa responder?": {
+      "main": [
+        [
+          {
+            "node": "Espera 8 s (junta mensagens)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Espera 8 s (junta mensagens)": {
+      "main": [
+        [
+          {
+            "node": "CRM: bot responde",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}

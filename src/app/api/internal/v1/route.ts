@@ -3,12 +3,13 @@ import { revalidatePath } from "next/cache";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
 import { EXECUTION_HEADER, KEY_HEADER, STORED_OPERATIONS, WORKFLOW_HEADER, headerValue, internalRequestSchema, keyMatches, secretConfigured } from "@/lib/automation/protocol";
 import { executeOperation } from "@/lib/automation/execute";
+import { handleInbound, outreachTick, processConversation } from "@/lib/bot/engine";
 
 // API interna chamada pelo n8n. Autenticação por segredo compartilhado (header), payload validado,
 // idempotência por request_id e registro em automation_requests / automation_logs.
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const MAX_BODY = 20_000;
+const MAX_BODY = 300_000; // webhook do WhatsApp pode trazer miniaturas de mídia
 
 export async function POST(req: NextRequest) {
   const secret = process.env.N8N_WEBHOOK_SECRET;
@@ -45,6 +46,23 @@ export async function POST(req: NextRequest) {
     await db.from("automation_logs").insert({ workflow_name: workflow, execution_id: execution, request_id: data.id, status: r.payload.ok ? "success" : "error", error_message: r.payload.error ?? null, finished_at: new Date().toISOString() });
     revalidatePath("/automacoes");
     return json({ ok: true });
+  }
+
+  // Bot de WhatsApp (alto volume: não vira automation_request; idempotência pelo id da mensagem / reserva de horário)
+  if (r.operation === "whatsapp.inbound") {
+    const out = await handleInbound(db, r.payload.body);
+    if (out.status === "unauthorized") return json({ error: "instance_token_mismatch" }, 401);
+    return json(out);
+  }
+  if (r.operation === "whatsapp.process") {
+    const out = await processConversation(db, r.payload.conversation_id, r.payload.message_id);
+    revalidatePath("/bot");
+    return json(out);
+  }
+  if (r.operation === "whatsapp.outreach_tick") {
+    const out = await outreachTick(db);
+    if (out.status === "sent" || out.status === "paused") for (const p of ["/bot", "/abordagens", "/pipeline"]) revalidatePath(p);
+    return json(out);
   }
 
   if (!STORED_OPERATIONS.has(r.operation)) return json({ error: "unsupported_operation" }, 400);

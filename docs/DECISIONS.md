@@ -158,5 +158,14 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-053 · 2026-12-18 · implementada** — Relatórios em uma função (`report_overview(p_from)`, security invoker): funil (empresas cadastradas no período → analisadas → quentes → abordadas → responderam → reunião → proposta → fechadas, usando etapas alcançadas pelo histórico), vendas (fechadas no período: receita, taxa de ganho, ticket, ciclo, motivos de perda, por responsável), propostas, pipeline aberto, custo de IA (período, por tarefa, 6 meses) e campanhas. Cálculos conferidos com dados controlados (`tests/db/reports_check.sql`).
 
+## Bot WhatsApp (fase nova)
+**D-054 · 2026-12-18 · decisão do usuário** — Número novo dedicado (nova inbox Orkesio/UazAPI), Gemini plano gratuito (`gemini-3.5-flash-lite`, custo registrado zero e fora do orçamento da Anthropic; o Google pode usar as conversas), primeiro contato automático para nota ≥ 45, aviso de transferência por WhatsApp pessoal + tarefa urgente. Desenho em `docs/BOT_WHATSAPP.md`.
+
+**D-055 · 2026-12-18 · implementada** — Lógica do bot no CRM (`src/lib/bot/`): entrada grava sem IA e valida o token da instância; resposta ~8 s depois junta mensagens seguidas e reserva o lote (sem resposta duplicada); "SAIR" marca "não contatar"; falha da IA → conversa vai para humano com tarefa e aviso. Primeiro contato: janela seg–sex 9–12/13–18, 1 por vez a cada 4–12 min (reserva atômica), aquecimento 10→20→limite, freio por 3 falhas seguidas ou 3 saídas no dia (pausa + aviso), só celular, nunca abordado.
+
+**D-056 · 2026-12-18 · implementada** — Aprovação automática: mensagens do bot ficam com `auto_approved = true` e `approved_by` = administrador que ligou os envios automáticos (responsável pela regra). A trava do banco continua valendo (não contatar, envio só aprovado, enviada imutável).
+
+**D-057 · 2026-12-18 · implementada** — Contrato de IA ampliado: tarefa `bot_reply`, anexos (áudio/imagem em base64) e provedor Gemini (fetch, JSON). Gemini gratuito não passa pelo orçamento (o limite do Google é por requisições).
+
 ## Pendentes
 _(nenhuma)_

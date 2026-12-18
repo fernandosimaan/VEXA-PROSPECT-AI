@@ -59,11 +59,13 @@ const clip = (s: string | null | undefined, n: number) => (s ?? "").replace(/\s+
 
 export function buildSdrPrompt(opts: {
   company: { name: string; segment: string | null; city: string | null };
-  audit: SdrAudit; services: SdrService[]; channel: Channel; sender: string;
+  audit: SdrAudit; services: SdrService[]; channel: Channel; sender: string; botMode?: boolean;
 }) {
-  const { company, audit, services, channel, sender } = opts;
+  const { company, audit, services, channel, sender, botMode } = opts;
   const lines = [
-    `Remetente: ${sender}, da Vexa Flows.`,
+    botMode
+      ? `Remetente: assistente virtual (inteligência artificial) da Vexa Flows, que trabalha com ${sender}. Na primeira frase, apresente-se como assistente virtual da Vexa Flows (sem esconder que é IA). Não assine com nome de pessoa.`
+      : `Remetente: ${sender}, da Vexa Flows.`,
     CHANNEL_RULES[channel],
     "",
     `## Empresa: ${company.name}${company.segment ? ` · ${company.segment}` : ""}${company.city ? ` · ${company.city}` : ""}`,

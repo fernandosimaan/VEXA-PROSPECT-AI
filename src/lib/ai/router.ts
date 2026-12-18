@@ -7,13 +7,15 @@ import type { Database } from "@/types/database";
 type Db = SupabaseClient<Database>;
 import { positiveNumber, runAiCore, type AiCall, type AiProvider, type AiResult, type Budget, type ProviderId } from "@/lib/ai/core";
 import { createAnthropicProvider } from "@/lib/ai/providers/anthropic";
+import { createGeminiProvider } from "@/lib/ai/providers/gemini";
 
 /** Limite mensal padrão (USD) quando nenhum orçamento foi definido em Configurações. */
 export const defaultMonthlyBudget = () => positiveNumber(process.env.AI_MONTHLY_BUDGET_USD, 5);
 
 function providerById(id: ProviderId): AiProvider | null {
   if (id === "anthropic") return createAnthropicProvider();
-  return null; // OpenAI e Gemini: contrato pronto, implementação quando forem habilitados
+  if (id === "google") return createGeminiProvider();
+  return null; // OpenAI: contrato pronto, implementação quando for habilitado
 }
 
 export function aiConfigured(): boolean {

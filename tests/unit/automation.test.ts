@@ -29,6 +29,10 @@ describe("payload", () => {
     expect(ok({ request_id: rid, operation: "outreach.generate", payload: { min_score: 60, limit: 3 } })).toBe(true);
     expect(ok({ request_id: rid, operation: "execution.status", payload: { request_id: cid } })).toBe(true);
     expect(ok({ request_id: rid, operation: "request.complete", payload: { request_id: cid, ok: true, result: { a: 1 } } })).toBe(true);
+    expect(ok({ request_id: rid, operation: "whatsapp.inbound", payload: { body: { token: "x", message: {} } } })).toBe(true);
+    expect(ok({ request_id: rid, operation: "whatsapp.process", payload: { conversation_id: cid, message_id: "3EB0ABC" } })).toBe(true);
+    expect(ok({ request_id: rid, operation: "whatsapp.outreach_tick" })).toBe(true);
+    expect(ok({ request_id: rid, operation: "whatsapp.process", payload: { conversation_id: "x", message_id: "" } })).toBe(false);
   });
   it.each([
     ["sem request_id", { operation: "campaign.start", payload: { campaign_id: cid } }],

@@ -1,4 +1,5 @@
 import {
+  Bot,
   BarChart3,
   BellRing,
   Building2,
@@ -50,6 +51,7 @@ export const navigation: NavGroup[] = [
     items: [
       { href: "/campanhas", label: "Campanhas", icon: Radar, ready: true },
       { href: "/abordagens", label: "Abordagens", icon: MessageSquareText, ready: true },
+      { href: "/bot", label: "Bot WhatsApp", icon: Bot, ready: true },
     ],
   },
   {

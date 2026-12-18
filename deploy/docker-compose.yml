@@ -21,6 +21,11 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      UAZAPI_BASE_URL: ${UAZAPI_BASE_URL:-}
+      UAZAPI_INSTANCE_TOKEN: ${UAZAPI_INSTANCE_TOKEN:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_TIER: ${GEMINI_TIER:-free}
     networks: [proxy]
     labels:
       - traefik.enable=true

@@ -142,3 +142,42 @@ describe("orçamento (formulário)", () => {
     expect(aiBudgetSchema.safeParse({ month_limit: "abc", day_limit: "" }).success).toBe(false);
   });
 });
+
+import { createGeminiProvider } from "@/lib/ai/providers/gemini";
+describe("provedor Gemini e bot", () => {
+  const greq = { model: "gemini-3.5-flash-lite", system: "s", prompt: "p", toolName: "t", toolDescription: "d", jsonSchema: { type: "object" }, maxTokens: 100, attachments: [{ mimeType: "audio/ogg", data: "QUJD" }] };
+  it("monta pedido com JSON, áudio e lê uso", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"oi"}' }] } }], usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 5 } }), { status: 200 }));
+    const out = await createGeminiProvider({ apiKey: "g", fetchImpl: f as unknown as typeof fetch }).generate(greq);
+    expect(out).toEqual({ output: { reply: "oi" }, tokensInput: 30, tokensOutput: 5, model: "gemini-3.5-flash-lite" });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/models/gemini-3.5-flash-lite:generateContent");
+    expect(init.headers).toMatchObject({ "x-goog-api-key": "g" });
+    const body = JSON.parse(String(init.body));
+    expect(body.generationConfig.responseMimeType).toBe("application/json");
+    expect(body.contents[0].parts[1]).toEqual({ inline_data: { mime_type: "audio/ogg", data: "QUJD" } });
+  });
+  it("aceita JSON dentro de bloco de código; texto quebrado vira bad_output", async () => {
+    const ok = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '```json\n{"a":1}\n```' }] } }] }), { status: 200 }));
+    expect((await createGeminiProvider({ apiKey: "g", fetchImpl: ok as unknown as typeof fetch }).generate(greq)).output).toEqual({ a: 1 });
+    const bad = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "olá" }] } }] }), { status: 200 }));
+    await expect(createGeminiProvider({ apiKey: "g", fetchImpl: bad as unknown as typeof fetch }).generate(greq)).rejects.toMatchObject({ code: "bad_output" });
+  });
+  it("429 tenta de novo e explica o limite do gratuito", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 429 }));
+    await expect(createGeminiProvider({ apiKey: "g", fetchImpl: f as unknown as typeof fetch, retryDelayMs: 0 }).generate(greq)).rejects.toMatchObject({ code: "rate_limit" });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("bot usa Google + Gemini e custo zero no gratuito", async () => {
+    expect(providerFor("bot_reply", {})).toBe("google");
+    expect(modelFor("bot_reply", { GEMINI_MODEL: "gemini-2.5-flash-lite" })).toBe("gemini-2.5-flash-lite");
+    const logs: AiLogEntry[] = [];
+    const prov: AiProvider = { id: "google", configured: () => true, generate: async () => ({ output: { ok: true, message: "x" }, tokensInput: 1_000_000, tokensOutput: 0, model: "gemini-3.5-flash-lite" }) };
+    const d = { provider: () => prov, env: {}, loadBudget: async () => ({ monthLimit: 0.000001, dayLimit: null, spentMonth: 1, spentDay: 0 }), log: async (e: AiLogEntry) => (logs.push(e), null) };
+    const r = await runAiCore(d, { ...call, task: "bot_reply" });
+    expect(r.cost).toBe(0);
+    expect(logs[0]).toMatchObject({ provider: "google", estimated_cost: 0 });
+    const paid = await runAiCore({ ...d, env: { GEMINI_TIER: "paid" }, loadBudget: okBudget }, { ...call, task: "bot_reply" });
+    expect(paid.cost).toBe(0.3);
+  });
+});

@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { botReplySchema, brakeReason, brasiliaClock, dailyLimit, inSendWindow, isOptOut, nextOutboundAt, parseInbound, splitReply, transcript, typingDelayMs } from "@/lib/bot/rules";
+import { toToolSchema } from "@/lib/ai/core";
+
+describe("janela de envio (Brasília)", () => {
+  it.each([
+    ["2026-12-18T10:00:00-03:00", true],  // sexta 10h
+    ["2026-12-18T12:30:00-03:00", false], // almoço
+    ["2026-12-18T17:59:00-03:00", true],
+    ["2026-12-18T18:00:00-03:00", false],
+    ["2026-12-18T08:59:00-03:00", false],
+    ["2026-12-19T10:00:00-03:00", false], // sábado
+    ["2026-12-21T09:00:00-03:00", true],  // segunda
+  ])("%s → %s", (iso, ok) => expect(inSendWindow(new Date(iso))).toBe(ok));
+  it("data local correta perto da meia-noite UTC", () => expect(brasiliaClock(new Date("2026-12-19T02:00:00Z")).date).toBe("2026-12-18"));
+});
+
+describe("aquecimento e intervalo", () => {
+  it("limites por semana", () => {
+    expect(dailyLimit(null, "2026-12-18", 40)).toBe(10);
+    expect(dailyLimit("2026-12-18", "2026-12-24", 40)).toBe(10);
+    expect(dailyLimit("2026-12-18", "2026-12-25", 40)).toBe(20);
+    expect(dailyLimit("2026-12-18", "2027-01-01", 40)).toBe(40);
+    expect(dailyLimit("2026-12-18", "2027-01-01", 15)).toBe(15);
+    expect(dailyLimit(null, "2026-12-18", 5)).toBe(5);
+  });
+  it("intervalo entre 4 e 12 min", () => {
+    const now = new Date("2026-12-18T13:00:00Z");
+    expect((nextOutboundAt(now, 0).getTime() - now.getTime()) / 60000).toBe(4);
+    expect((nextOutboundAt(now, 0.999).getTime() - now.getTime()) / 60000).toBe(12);
+  });
+  it("freio", () => {
+    expect(brakeReason(2, 2)).toBeNull();
+    expect(brakeReason(3, 0)).toMatch(/falhas/);
+    expect(brakeReason(0, 3)).toMatch(/não receber/);
+  });
+});
+
+describe("saída (não contatar)", () => {
+  it.each(["SAIR", "sair.", "Parar", "não quero", "Nao tenho interesse", "me tira dessa lista", "para de mandar mensagem"])("%s → sai", (t) => expect(isOptOut(t)).toBe(true));
+  it.each(["quero saber mais", "pode parar de se preocupar, me explica melhor", "qual o valor?"])("%s → continua", (t) => expect(isOptOut(t)).toBe(false));
+});
+
+describe("webhook da UazAPI", () => {
+  const base = { token: "tk", chat: { wa_chatid: "5561999990000@s.whatsapp.net" }, message: { messageid: "M1", text: "Olá", messageType: "conversation", fromMe: false } };
+  it("texto", () => expect(parseInbound(base)).toEqual({ instanceToken: "tk", phone: "5561999990000", messageId: "M1", kind: "text", text: "Olá", isGroup: false }));
+  it("áudio e imagem", () => {
+    expect(parseInbound({ ...base, message: { ...base.message, text: "", messageType: "AudioMessage", mediaType: "ptt" } })?.kind).toBe("audio");
+    expect(parseInbound({ ...base, message: { ...base.message, text: "", messageType: "ImageMessage" } })?.kind).toBe("image");
+  });
+  it("ignora enviadas por nós, grupos, reações e texto vazio", () => {
+    expect(parseInbound({ ...base, message: { ...base.message, fromMe: true } })?.kind).toBe("ignore");
+    expect(parseInbound({ ...base, message: { ...base.message, wasSentByApi: true } })?.kind).toBe("ignore");
+    expect(parseInbound({ ...base, chat: { wa_chatid: "123@g.us" } })?.kind).toBe("ignore");
+    expect(parseInbound({ ...base, message: { ...base.message, messageType: "ReactionMessage" } })?.kind).toBe("ignore");
+    expect(parseInbound({ ...base, message: { ...base.message, text: "  " } })?.kind).toBe("ignore");
+  });
+  it("sem id → nulo", () => expect(parseInbound({ chat: {} })).toBeNull());
+});
+
+describe("resposta", () => {
+  it("divide em até 2 mensagens e limpa markdown", () => {
+    expect(splitReply("Oi!\n\nTudo bem?\n\nPosso ajudar?")).toEqual(["Oi!", "Tudo bem?\n\nPosso ajudar?"]);
+    expect(splitReply("Veja [site](https://x.com) **agora**")).toEqual(["Veja https://x.com *agora*"]);
+    expect(splitReply("   ")).toEqual([]);
+  });
+  it("digitando entre 1,5 e 6 s", () => {
+    expect(typingDelayMs("oi")).toBe(1500);
+    expect(typingDelayMs("x".repeat(1000))).toBe(6000);
+  });
+  it("histórico", () => expect(transcript([{ direction: "outbound", kind: "text", content: "Olá" }, { direction: "inbound", kind: "audio", content: null }]))
+    .toBe("Assistente: Olá\nCliente: [áudio]"));
+  it("schema", () => {
+    expect(botReplySchema.safeParse({ reply: "Oi", handoff: false, handoff_reason: "", interest: "low", summary: "" }).success).toBe(true);
+    expect(botReplySchema.safeParse({ reply: "Oi", handoff: "não", interest: "x" }).success).toBe(false);
+    expect(toToolSchema(botReplySchema)).toMatchObject({ type: "object" });
+  });
+});
+
+import { isMobileWhatsApp, phoneVariants } from "@/lib/bot/rules";
+describe("números", () => {
+  it("variantes com e sem 9", () => {
+    expect(phoneVariants("5561999990000").sort()).toEqual(["556199990000", "5561999990000"].sort());
+    expect(phoneVariants("556199990000").sort()).toEqual(["556199990000", "5561999990000"].sort());
+    expect(phoneVariants("556133334444")).toEqual(["556133334444"]);
+  });
+  it("celular", () => {
+    expect(isMobileWhatsApp("5561999990000")).toBe(true);
+    expect(isMobileWhatsApp("556133334444")).toBe(false);
+  });
+});

@@ -111,6 +111,15 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
 - 1ª mensagem: **totalmente automática** (exceção à regra "rascunho + aprovação humana" do manual, por decisão do usuário), personalizada pelo SDR a partir da auditoria.
 - O bot se apresenta como agente de IA da Vexa, mostra o catálogo, tira dúvidas e qualifica; **transfere para o humano** ao surgir preço, prazo, desconto, negociação, reclamação ou pedido de falar com pessoa.
 - Salvaguardas obrigatórias: limite diário de envios (começar baixo e subir aos poucos), intervalo aleatório entre envios, horário comercial, respeitar `do_not_contact`, opt-out por palavra ("SAIR") que marca não contatar, um único primeiro contato por empresa, tudo registrado em `interactions`, botão de pausar o bot.
+- Fila de envio distribuída ao longo do dia (detalhe combinado com o usuário em 2026-12-18):
+  - uma mensagem por vez, nunca em paralelo; intervalo aleatório (ex.: 4–12 min) entre primeiros contatos;
+  - janela 9h–18h (seg–sex), com pausa no almoço; nada em feriados/fim de semana;
+  - aquecimento do número: semana 1 ≈ 10/dia, semana 2 ≈ 20/dia, depois até ~40/dia (configurável em Configurações);
+  - "digitando…" proporcional ao tamanho do texto e leve atraso antes das respostas;
+  - texto sempre personalizado por empresa (nunca a mesma mensagem idêntica); sem link na 1ª mensagem;
+  - não responder conversas de leads em sequência rápida demais: respostas têm prioridade sobre novos contatos;
+  - freio automático: pausa os novos contatos se muitas mensagens falharem, se a taxa de "SAIR"/bloqueio subir ou se a API indicar restrição; avisa o usuário;
+  - leads só com telefone celular válido (WhatsApp); fixos são ignorados.
 
 ## Pendentes
 _(nenhuma)_

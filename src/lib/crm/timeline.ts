@@ -1,4 +1,5 @@
 import { COMPANY_STATUS_LABEL } from "@/lib/crm/validation";
+import { PROPOSAL_STATUS, STAGE_LABEL, TASK_STATUS } from "@/lib/crm/pipeline";
 
 // Textos da linha do tempo (activity_log). Puro e testável.
 
@@ -13,35 +14,47 @@ const FIELD: Record<string, string> = {
   position: "cargo", stage: "etapa", website_domain: "", phone_normalized: "", updated_at: "", archived_at: "",
 };
 
+// gênero gramatical: "a" = feminino, "o" = masculino
+const GENDER: Record<string, "a" | "o"> = {
+  companies: "a", contacts: "o", deals: "a", tasks: "a", interactions: "a", proposals: "a",
+  audits: "a", lead_scores: "a", outreach_messages: "a",
+};
+
 type Change = { old?: unknown; new?: unknown };
 type Entry = { entity_type: string; action: string; changes: unknown };
 
 const statusLabel = (v: unknown) => COMPANY_STATUS_LABEL[v as keyof typeof COMPANY_STATUS_LABEL] ?? String(v ?? "—");
+const stageLabel = (v: unknown) => STAGE_LABEL[v as keyof typeof STAGE_LABEL] ?? String(v ?? "—");
+function otherStatusLabel(entity: string, v: unknown): string {
+  const map = (entity === "tasks" ? TASK_STATUS : entity === "proposals" ? PROPOSAL_STATUS : {}) as Record<string, string>;
+  return map[String(v)] ?? String(v ?? "—");
+}
 
 export function describeActivity(e: Entry): { title: string; detail?: string } {
   const entity = ENTITY[e.entity_type] ?? e.entity_type;
+  const g = GENDER[e.entity_type] ?? "o";
   const ch = (e.changes ?? {}) as Record<string, Change & Record<string, unknown>>;
   const nameOf = () => (typeof (ch as Record<string, unknown>).name === "string" ? String((ch as Record<string, unknown>).name) : undefined);
 
   switch (e.action) {
     case "insert":
-      return { title: e.entity_type === "companies" ? "Empresa cadastrada" : `${entity} adicionado(a)`, detail: nameOf() };
+      return { title: e.entity_type === "companies" ? "Empresa cadastrada" : `${entity} adicionad${g}`, detail: nameOf() };
     case "archive":
-      return { title: `${entity} arquivado(a)` };
+      return { title: `${entity} arquivad${g}` };
     case "unarchive":
-      return { title: `${entity} restaurado(a)` };
+      return { title: `${entity} restaurad${g}` };
     case "delete":
-      return { title: `${entity} excluído(a)` };
+      return { title: `${entity} excluíd${g}` };
     case "status_change": {
       const s = ch.status;
-      const detail = e.entity_type === "companies" ? `${statusLabel(s?.old)} → ${statusLabel(s?.new)}` : `${String(s?.old ?? "—")} → ${String(s?.new ?? "—")}`;
+      const detail = e.entity_type === "companies" ? `${statusLabel(s?.old)} → ${statusLabel(s?.new)}` : `${otherStatusLabel(e.entity_type, s?.old)} → ${otherStatusLabel(e.entity_type, s?.new)}`;
       return { title: `Status ${e.entity_type === "companies" ? "da empresa" : `de ${entity.toLowerCase()}`} alterado`, detail };
     }
     case "stage_change":
-      return { title: "Etapa do pipeline alterada", detail: `${String(ch.stage?.old ?? "—")} → ${String(ch.stage?.new ?? "—")}` };
+      return { title: "Etapa do pipeline alterada", detail: `${stageLabel(ch.stage?.old)} → ${stageLabel(ch.stage?.new)}` };
     default: {
       const fields = Object.keys(ch).map((k) => FIELD[k] ?? k).filter(Boolean);
-      return { title: `${entity} atualizado(a)`, detail: fields.length ? `Campos: ${[...new Set(fields)].join(", ")}` : undefined };
+      return { title: `${entity} atualizad${g}`, detail: fields.length ? `Campos: ${[...new Set(fields)].join(", ")}` : undefined };
     }
   }
 }

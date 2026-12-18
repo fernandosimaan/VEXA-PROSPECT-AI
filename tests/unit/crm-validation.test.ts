@@ -78,6 +78,9 @@ describe("linha do tempo", () => {
     expect(describeActivity({ entity_type: "companies", action: "insert", changes: { name: "X" } })).toEqual({ title: "Empresa cadastrada", detail: "X" });
     expect(describeActivity({ entity_type: "companies", action: "status_change", changes: { status: { old: "new", new: "client" } } }).detail).toBe("Novo → Cliente");
     expect(describeActivity({ entity_type: "companies", action: "update", changes: { city: {}, website_domain: {}, website: {} } }).detail).toBe("Campos: cidade, site");
-    expect(describeActivity({ entity_type: "contacts", action: "archive", changes: {} }).title).toBe("Contato arquivado(a)");
+    expect(describeActivity({ entity_type: "contacts", action: "archive", changes: {} }).title).toBe("Contato arquivado");
+    expect(describeActivity({ entity_type: "deals", action: "insert", changes: {} }).title).toBe("Oportunidade adicionada");
+    expect(describeActivity({ entity_type: "deals", action: "stage_change", changes: { stage: { old: "new_lead", new: "qualified" } } }).detail).toMatch(/^[^_]+ → [^_]+$/);
+    expect(describeActivity({ entity_type: "tasks", action: "status_change", changes: { status: { old: "pending", new: "done" } } }).detail).toBe("Pendente → Concluída");
   });
 });

@@ -46,3 +46,5 @@
 
 ### Ajuste Etapa 5 — botão "Nova oportunidade"
 - `/pipeline/nova` com seletor de empresa; botão no cabeçalho do Pipeline, no estado vazio e na página da empresa (`?empresa=` pré-seleciona).
+- Linha do tempo: etapas e status de tarefas/propostas em português; concordância de gênero ("Oportunidade adicionada").
+- **Checkpoint 5 aprovado pelo usuário (2026-12-18).**

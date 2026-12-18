@@ -69,3 +69,4 @@
 - Nova página **Abordagens** (menu Prospecção): fila "Para aprovar", aprovadas, enviadas, descartadas.
 - Pipeline avança sozinho: aprovada → "Abordagem preparada"; enviada → "Contato realizado" + interação registrada.
 - SDR (ajuste após teste do usuário): mensagens mais curtas (WhatsApp ≤ 280 caracteres, e-mail ≤ 80 palavras, ligação ≤ 50 palavras; aviso acima de 400); aviso quando WhatsApp é escolhido para telefone fixo; botão "Número sem WhatsApp" (descarta com motivo).
+- **Checkpoint 9 aprovado pelo usuário (2026-12-18).**

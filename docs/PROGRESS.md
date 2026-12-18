@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 10 — SDR (concluída no código; aguardando teste do usuário — Checkpoint 9). Etapa 9 aprovada (Checkpoint 8, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 6 — Integração n8n (em andamento). Etapa 10 aprovada (Checkpoint 9, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -18,7 +18,7 @@
 | Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |
 | Auditor | Concluída | Testado pelo usuário em produção — Checkpoint 8 aprovado 2026-12-18 |
 | Lead Scoring | Concluída | Idem |
-| SDR | Concluída (código + banco) | Aguardando teste em produção (Checkpoint 9) |
+| SDR | Concluída | Testado pelo usuário em produção — Checkpoint 9 aprovado 2026-12-18 |
 | Follow-up | Pendente | — |
 | Relatórios | Pendente | — |
 

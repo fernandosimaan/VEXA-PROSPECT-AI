@@ -8,6 +8,7 @@ import { COMPANY_STATUS, COMPANY_STATUS_LABEL, COMPANY_STATUS_TONE, PAGE_SIZE, p
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListFilters } from "@/components/ui/list-filters";
+import { scoreBand } from "@/lib/auditor/audit";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +45,8 @@ async function CompanyList({ searchParams }: { searchParams: PageProps<"/empresa
   return (
     <>
       <ListFilters basePath="/empresas" q={p.q} placeholder="Buscar por nome, cidade, segmento ou site" status={p.status}
-        statusOptions={statusOptions} archived={p.archived} />
+        statusOptions={statusOptions} archived={p.archived} sort={p.sort === "score" ? "nota" : ""}
+        sortOptions={[{ value: "", label: "Mais recentes" }, { value: "nota", label: "Maior nota" }]} />
       {rows.length === 0 ? (
         <EmptyState icon={Building2}
           title={filtered ? "Nenhuma empresa encontrada" : "Nenhuma empresa cadastrada"}
@@ -54,7 +56,7 @@ async function CompanyList({ searchParams }: { searchParams: PageProps<"/empresa
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="border-b border-line bg-surface text-left text-xs font-medium uppercase tracking-wide text-muted">
-                <tr><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Segmento</th><th className="px-4 py-3">Cidade</th><th className="px-4 py-3">Status</th></tr>
+                <tr><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Segmento</th><th className="px-4 py-3">Cidade</th><th className="px-4 py-3">Nota</th><th className="px-4 py-3">Status</th></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((c) => (
@@ -65,6 +67,9 @@ async function CompanyList({ searchParams }: { searchParams: PageProps<"/empresa
                     </td>
                     <td className="px-4 py-3 text-muted">{c.segment ?? "—"}</td>
                     <td className="px-4 py-3 text-muted">{c.city ? `${c.city}${c.state ? `/${c.state}` : ""}` : "—"}</td>
+                    <td className="px-4 py-3">
+                      {c.lead_score != null ? <Badge tone={scoreBand(c.lead_score).tone}>{c.lead_score}</Badge> : <span className="text-xs text-muted">—</span>}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         <Badge tone={COMPANY_STATUS_TONE[c.status as keyof typeof COMPANY_STATUS_TONE] ?? "neutral"}>
@@ -81,7 +86,7 @@ async function CompanyList({ searchParams }: { searchParams: PageProps<"/empresa
           </div>
           <div className="border-t border-line px-4 py-3">
             <Pagination basePath="/empresas" page={p.page} total={total} pageSize={PAGE_SIZE}
-              params={{ q: p.q || undefined, status: p.status, arquivadas: p.archived ? "1" : undefined }} />
+              params={{ q: p.q || undefined, status: p.status, arquivadas: p.archived ? "1" : undefined, ordem: p.sort === "score" ? "nota" : undefined }} />
           </div>
         </div>
       )}

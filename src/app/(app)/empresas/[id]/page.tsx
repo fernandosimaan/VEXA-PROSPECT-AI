@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ContactForm } from "@/components/crm/contact-form";
 import { DealForm, ProposalForm, TaskForm } from "@/components/pipeline/forms";
 import { TaskList } from "@/components/pipeline/task-list";
+import { AnalysisCard } from "@/components/auditor/analysis-card";
+import { scoreBand } from "@/lib/auditor/audit";
 import { listCompanyDeals, listCompanyProposals, listCompanyTasks, listServiceOptions, listTeam } from "@/lib/crm/pipeline-queries";
 import { PROPOSAL_STATUS, PROPOSAL_TONE, STAGE_LABEL, formatDate, formatMoney, type ProposalStatus, type Stage } from "@/lib/crm/pipeline";
 
@@ -66,6 +68,7 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
           <h1 className="mt-1 truncate text-2xl font-bold tracking-tight text-ink">{company.name}</h1>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge tone={COMPANY_STATUS_TONE[status] ?? "neutral"}>{COMPANY_STATUS_LABEL[status] ?? company.status}</Badge>
+            {company.lead_score != null && <Badge tone={scoreBand(company.lead_score).tone}>Nota {company.lead_score} · {scoreBand(company.lead_score).label}</Badge>}
             {company.do_not_contact && <Badge tone="danger">Não contatar</Badge>}
             {company.archived_at && <Badge>Arquivada</Badge>}
           </div>
@@ -102,6 +105,10 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
               {company.notes && <div className="mt-5 border-t border-line pt-4"><p className="text-xs font-medium uppercase tracking-wide text-muted">Observações</p><p className="mt-1 whitespace-pre-wrap text-sm text-ink">{company.notes}</p></div>}
             </CardBody>
           </Card>
+
+          <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+            <AnalysisCard companyId={id} archived={Boolean(company.archived_at)} />
+          </Suspense>
 
           <Card>
             <CardHeader title={`Contatos (${contacts.length})`} />

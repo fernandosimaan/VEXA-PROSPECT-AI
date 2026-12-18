@@ -125,6 +125,7 @@ export function parseListParams(sp: Raw) {
     q: sanitizeSearch(first(sp.q)),
     status,
     archived: first(sp.arquivadas) === "1",
+    sort: first(sp.ordem) === "nota" ? ("score" as const) : ("recent" as const),
     page,
   };
 }

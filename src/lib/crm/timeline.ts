@@ -38,6 +38,8 @@ export function describeActivity(e: Entry): { title: string; detail?: string } {
 
   switch (e.action) {
     case "insert":
+      if (e.entity_type === "audits") return { title: "Análise de IA realizada", detail: (ch as Record<string, unknown>).version ? `Versão ${String((ch as Record<string, unknown>).version)}` : undefined };
+      if (e.entity_type === "lead_scores") return { title: "Nota do lead calculada", detail: (ch as Record<string, unknown>).score != null ? `${String((ch as Record<string, unknown>).score)}/100` : undefined };
       return { title: e.entity_type === "companies" ? "Empresa cadastrada" : `${entity} adicionad${g}`, detail: nameOf() };
     case "archive":
       return { title: `${entity} arquivad${g}` };

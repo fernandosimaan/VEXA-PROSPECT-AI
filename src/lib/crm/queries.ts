@@ -14,7 +14,7 @@ export async function listCompanies(p: ListParams) {
   const supabase = await createClient();
   let query = supabase
     .from("companies")
-    .select("id, name, city, state, segment, status, website_domain, phone, do_not_contact, archived_at, created_at", {
+    .select("id, name, city, state, segment, status, website_domain, phone, do_not_contact, archived_at, created_at, lead_score", {
       count: "exact",
     });
 
@@ -26,7 +26,10 @@ export async function listCompanies(p: ListParams) {
   }
 
   const [from, to] = range(p.page);
-  const { data, count, error } = await query.order("created_at", { ascending: false }).range(from, to);
+  query = p.sort === "score"
+    ? query.order("lead_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false })
+    : query.order("created_at", { ascending: false });
+  const { data, count, error } = await query.range(from, to);
   if (error) throw new Error(`Falha ao listar empresas: ${error.message}`);
   return { rows: data ?? [], total: count ?? 0 };
 }

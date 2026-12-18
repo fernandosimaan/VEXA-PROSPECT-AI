@@ -56,3 +56,8 @@
 - Deploy: `ANTHROPIC_API_KEY`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL_*` no compose.
 - Orçamento de IA: US$ 5/mês (~R$ 30), sem limite diário; Haiku como padrão em todas as tarefas (D-036).
 - Etapa 8 testada em produção pelo usuário: chamada real ao Claude OK (US$ 0,000096).
+
+## Etapa 9 — Auditor + Lead Scoring (2026-12-18)
+- Migration `auditor`; leitura segura do site; prompt com fontes e catálogo por código; saneamento anti-invenção; reaproveitamento por hash.
+- Empresa: cartão "Análise de IA e nota do lead" (resumo, serviços recomendados, fatos com fonte, hipóteses, cálculo da nota), selo de nota no topo.
+- Lista de empresas: coluna Nota e ordenação "Maior nota". Histórico: "Análise de IA realizada" / "Nota do lead calculada".

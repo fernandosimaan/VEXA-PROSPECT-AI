@@ -487,10 +487,12 @@ export type Database = {
           google_maps_url: string | null
           id: string
           instagram_url: string | null
+          lead_score: number | null
           name: string
           notes: string | null
           phone: string | null
           phone_normalized: string | null
+          scored_at: string | null
           segment: string | null
           source: string
           source_id: string | null
@@ -512,10 +514,12 @@ export type Database = {
           google_maps_url?: string | null
           id?: string
           instagram_url?: string | null
+          lead_score?: number | null
           name: string
           notes?: string | null
           phone?: string | null
           phone_normalized?: string | null
+          scored_at?: string | null
           segment?: string | null
           source?: string
           source_id?: string | null
@@ -536,10 +540,12 @@ export type Database = {
           google_maps_url?: string | null
           id?: string
           instagram_url?: string | null
+          lead_score?: number | null
           name?: string
           notes?: string | null
           phone?: string | null
           phone_normalized?: string | null
+          scored_at?: string | null
           segment?: string | null
           source?: string
           source_id?: string | null
@@ -788,6 +794,7 @@ export type Database = {
           audit_id: string | null
           company_id: string
           created_at: string
+          created_by: string | null
           criteria: NonNullable<Json>
           deterministic_score: number | null
           id: string
@@ -800,6 +807,7 @@ export type Database = {
           audit_id?: string | null
           company_id: string
           created_at?: string
+          created_by?: string | null
           criteria?: NonNullable<Json>
           deterministic_score?: number | null
           id?: string
@@ -811,6 +819,7 @@ export type Database = {
           audit_id?: string | null
           company_id?: string
           created_at?: string
+          created_by?: string | null
           criteria?: NonNullable<Json>
           deterministic_score?: number | null
           id?: string
@@ -830,6 +839,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_scores_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]

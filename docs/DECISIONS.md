@@ -121,5 +121,16 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
   - freio automático: pausa os novos contatos se muitas mensagens falharem, se a taxa de "SAIR"/bloqueio subir ou se a API indicar restrição; avisa o usuário;
   - leads só com telefone celular válido (WhatsApp); fixos são ignorados.
 
+## Etapa 9 — Auditor + Lead Scoring
+**D-038 · 2026-12-18 · implementada** — Fontes do Auditor: cadastro no CRM + site próprio da empresa lido pelo servidor (página inicial + até 2 internas: sobre/contato/serviços). Instagram/Facebook/Linktree/WhatsApp não são lidos (só o link é considerado). Proteção SSRF: só http/https nas portas 80/443, DNS checado contra IPs internos a cada redirecionamento, 10 s e 1,5 MB por página.
+
+**D-039 · 2026-12-18 · implementada** — Anti-alucinação: a IA só pode citar IDs de fonte fornecidos e serviços do catálogo por código (S1…); fatos com fonte inventada e serviços fora do catálogo são descartados antes de gravar. Hipóteses ficam separadas de fatos.
+
+**D-040 · 2026-12-18 · implementada** — Reaproveitamento: hash SHA-256 de (instruções + dados enviados). Se igual ao da última análise, não chama a IA (custo zero); botão "Refazer" força.
+
+**D-041 · 2026-12-18 · implementada** — Nota do lead = 40% regras fixas (celular 30, site no ar 20, HTTPS 5, Instagram 15, e-mail 10, WhatsApp/formulário no site 10, endereço 5, segmento 5) + 60% aderência estimada pela IA. "Não contatar" zera. Faixas: ≥70 quente, 45–69 morno, <45 frio. Nota copiada para `companies.lead_score` (trigger) para ordenar a lista.
+
+**D-042 · 2026-12-18 · implementada** — Análises e notas gravadas pelo usuário da sessão (RLS: autor = `auth.uid()`); alterar/excluir só admin. Histórico registra só versão/nota (não o conteúdo inteiro).
+
 ## Pendentes
 _(nenhuma)_

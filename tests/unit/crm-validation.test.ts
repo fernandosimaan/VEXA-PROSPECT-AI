@@ -59,7 +59,9 @@ describe("parâmetros de listagem", () => {
     expect(sanitizeSearch("%_*")).toBe("_");
   });
   it("página e status seguros", () => {
-    expect(parseListParams({ page: "-3", status: "hack" })).toEqual({ q: "", status: undefined, archived: false, page: 1 });
+    expect(parseListParams({ page: "-3", status: "hack" })).toEqual({ q: "", status: undefined, archived: false, sort: "recent", page: 1 });
+    expect(parseListParams({ ordem: "nota" }).sort).toBe("score");
+    expect(parseListParams({ ordem: "x" }).sort).toBe("recent");
     expect(parseListParams({ page: "2", status: "client", arquivadas: "1", q: "  dentista " }).page).toBe(2);
   });
 });
@@ -80,6 +82,8 @@ describe("linha do tempo", () => {
     expect(describeActivity({ entity_type: "companies", action: "update", changes: { city: {}, website_domain: {}, website: {} } }).detail).toBe("Campos: cidade, site");
     expect(describeActivity({ entity_type: "contacts", action: "archive", changes: {} }).title).toBe("Contato arquivado");
     expect(describeActivity({ entity_type: "deals", action: "insert", changes: {} }).title).toBe("Oportunidade adicionada");
+    expect(describeActivity({ entity_type: "audits", action: "insert", changes: { version: 2 } })).toEqual({ title: "Análise de IA realizada", detail: "Versão 2" });
+    expect(describeActivity({ entity_type: "lead_scores", action: "insert", changes: { score: 72 } })).toEqual({ title: "Nota do lead calculada", detail: "72/100" });
     expect(describeActivity({ entity_type: "deals", action: "stage_change", changes: { stage: { old: "new_lead", new: "qualified" } } }).detail).toMatch(/^[^_]+ → [^_]+$/);
     expect(describeActivity({ entity_type: "tasks", action: "status_change", changes: { status: { old: "pending", new: "done" } } }).detail).toBe("Pendente → Concluída");
   });

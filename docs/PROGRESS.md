@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 8 — Camada de IA concluída e testada em produção (2026-12-18). Próxima: 9 — Auditor + Lead Scoring. Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 9 — Auditor + Lead Scoring (concluída no código; aguardando teste do usuário em produção). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -13,11 +13,11 @@
 | Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
 | Pipeline, tarefas, propostas | Concluída | Testada pelo usuário em produção — Checkpoint 5 aprovado 2026-12-18 |
 | Integração n8n | Pendente | Adiada para depois do SDR (ordem combinada) |
-| Hunter | Concluída (código + banco) | 1ª busca real pendente (usuário testa no domínio) |
+| Hunter | Concluída | 1ª busca real OK em produção (19 empresas, 2026-12-18) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
 | Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |
-| Auditor | Pendente | — |
-| Lead Scoring | Pendente | — |
+| Auditor | Concluída (código + banco) | Aguardando teste com empresas reais em produção |
+| Lead Scoring | Concluída (código + banco) | Idem |
 | SDR | Pendente | — |
 | Follow-up | Pendente | — |
 | Relatórios | Pendente | — |
@@ -44,4 +44,4 @@
 2. GitHub não vinculado ao Claude → push manual ou vincular conta.
 
 ## Próxima etapa
-Teste da Etapa 8 pelo usuário → Etapa 9 — Auditor + Lead Scoring.
+Teste da Etapa 9 pelo usuário (Checkpoint 8 — Agentes de IA) → Etapa 10 — SDR.

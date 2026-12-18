@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 
 /** Filtros por GET (funcionam sem JavaScript; a URL guarda o estado). */
-export function ListFilters({ basePath, q, placeholder, status, statusOptions, archived }: {
+export function ListFilters({ basePath, q, placeholder, status, statusOptions, archived, sort, sortOptions }: {
   basePath: string; q: string; placeholder: string; status?: string;
   statusOptions?: { value: string; label: string }[]; archived: boolean;
+  sort?: string; sortOptions?: { value: string; label: string }[];
 }) {
   const input = "h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
   const active = Boolean(q || status || archived);
@@ -18,6 +19,11 @@ export function ListFilters({ basePath, q, placeholder, status, statusOptions, a
         <select name="status" defaultValue={status ?? ""} aria-label="Status" className={input}>
           <option value="">Todos os status</option>
           {statusOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      )}
+      {sortOptions && (
+        <select name="ordem" defaultValue={sort ?? ""} aria-label="Ordenar" className={input}>
+          {sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       )}
       <label className="flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm text-ink">

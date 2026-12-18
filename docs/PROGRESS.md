@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-16
-**Etapa atual:** Hunter — prospecção Google Places (em andamento; ordem ajustada com o usuário, ver D-024)
+**Etapa atual:** 5 — Pipeline, tarefas e propostas (em andamento)
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -13,8 +13,8 @@
 | Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
 | Pipeline | Pendente | — |
 | Integração n8n | Pendente | — |
-| Hunter | Concluída (código + banco) | Chave configurada pelo usuário; 1ª busca pendente (testar já no domínio) |
-| Deploy VPS | Em andamento | Arquivos prontos; falta push GitHub + instalação no VPS |
+| Hunter | Concluída (código + banco) | 1ª busca real pendente (usuário testa no domínio) |
+| Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
 | Auditor | Pendente | — |
 | Lead Scoring | Pendente | — |
 | SDR | Pendente | — |
@@ -35,7 +35,7 @@
 - Nenhuma alteração no n8n.
 
 ## Bloqueios / decisões pendentes do usuário
-0. **Site URL do Supabase está em `http://localhost:3000`** (teste local). Voltar para `https://crm.vexaflows.com` no deploy.
+0. Pós-deploy (usuário): Supabase Site URL → `https://crm.vexaflows.com`; chave Google Places restrita ao IP `2.25.166.228`.
 1. Aceitar convite de `vexaflows@gmail.com` (já promovido a admin). Desativar signup público e ativar proteção de senhas vazadas — ver `supabase/README.md`.
 2. GitHub não vinculado ao Claude → push manual ou vincular conta.
 

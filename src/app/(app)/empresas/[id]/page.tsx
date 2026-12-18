@@ -16,6 +16,7 @@ import { ContactForm } from "@/components/crm/contact-form";
 import { DealForm, ProposalForm, TaskForm } from "@/components/pipeline/forms";
 import { TaskList } from "@/components/pipeline/task-list";
 import { AnalysisCard } from "@/components/auditor/analysis-card";
+import { OutreachSection } from "@/components/sdr/outreach-section";
 import { scoreBand } from "@/lib/auditor/audit";
 import { listCompanyDeals, listCompanyProposals, listCompanyTasks, listServiceOptions, listTeam } from "@/lib/crm/pipeline-queries";
 import { PROPOSAL_STATUS, PROPOSAL_TONE, STAGE_LABEL, formatDate, formatMoney, type ProposalStatus, type Stage } from "@/lib/crm/pipeline";
@@ -108,6 +109,10 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
 
           <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
             <AnalysisCard companyId={id} archived={Boolean(company.archived_at)} />
+          </Suspense>
+
+          <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
+            <OutreachSection company={company} />
           </Suspense>
 
           <Card>

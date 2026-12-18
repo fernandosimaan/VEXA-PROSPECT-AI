@@ -62,3 +62,9 @@
 - Empresa: cartão "Análise de IA e nota do lead" (resumo, serviços recomendados, fatos com fonte, hipóteses, cálculo da nota), selo de nota no topo.
 - Lista de empresas: coluna Nota e ordenação "Maior nota". Histórico: "Análise de IA realizada" / "Nota do lead calculada".
 - **Checkpoint 8 aprovado pelo usuário (2026-12-18).** Custo real da análise: US$ 0,0014.
+
+## Etapa 10 — SDR (2026-12-18)
+- Migration `sdr` (campos da abordagem + trava `outreach_lock` + histórico sem texto).
+- Empresa: seção "Abordagem (SDR)" com gerar (canal sugerido), editar, aprovar/descartar, abrir no WhatsApp/e-mail, copiar, marcar como enviada.
+- Nova página **Abordagens** (menu Prospecção): fila "Para aprovar", aprovadas, enviadas, descartadas.
+- Pipeline avança sozinho: aprovada → "Abordagem preparada"; enviada → "Contato realizado" + interação registrada.

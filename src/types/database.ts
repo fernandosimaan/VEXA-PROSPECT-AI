@@ -863,11 +863,17 @@ export type Database = {
           created_at: string
           created_by: string | null
           deal_id: string | null
+          diagnosis: string | null
           id: string
+          next_action: string | null
+          qualification_questions: NonNullable<Json>
+          rejected_reason: string | null
           sent_at: string | null
+          service_id: string | null
           status: string
           subject: string | null
           updated_at: string
+          warnings: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -882,11 +888,17 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deal_id?: string | null
+          diagnosis?: string | null
           id?: string
+          next_action?: string | null
+          qualification_questions?: NonNullable<Json>
+          rejected_reason?: string | null
           sent_at?: string | null
+          service_id?: string | null
           status?: string
           subject?: string | null
           updated_at?: string
+          warnings?: NonNullable<Json>
         }
         Update: {
           ai_log_id?: string | null
@@ -900,11 +912,17 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deal_id?: string | null
+          diagnosis?: string | null
           id?: string
+          next_action?: string | null
+          qualification_questions?: NonNullable<Json>
+          rejected_reason?: string | null
           sent_at?: string | null
+          service_id?: string | null
           status?: string
           subject?: string | null
           updated_at?: string
+          warnings?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -954,6 +972,13 @@ export type Database = {
             columns: ["deal_id"]
             isOneToOne: false
             referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_messages_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
             referencedColumns: ["id"]
           },
         ]

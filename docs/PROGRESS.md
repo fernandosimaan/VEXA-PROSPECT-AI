@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 10 — SDR (em andamento). Etapa 9 aprovada (Checkpoint 8, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 10 — SDR (concluída no código; aguardando teste do usuário — Checkpoint 9). Etapa 9 aprovada (Checkpoint 8, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -18,7 +18,7 @@
 | Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |
 | Auditor | Concluída | Testado pelo usuário em produção — Checkpoint 8 aprovado 2026-12-18 |
 | Lead Scoring | Concluída | Idem |
-| SDR | Pendente | — |
+| SDR | Concluída (código + banco) | Aguardando teste em produção (Checkpoint 9) |
 | Follow-up | Pendente | — |
 | Relatórios | Pendente | — |
 
@@ -44,4 +44,4 @@
 2. GitHub não vinculado ao Claude → push manual ou vincular conta.
 
 ## Próxima etapa
-Teste da Etapa 9 pelo usuário (Checkpoint 8 — Agentes de IA) → Etapa 10 — SDR.
+Teste da Etapa 10 (Checkpoint 9 — SDR e abordagens) → Etapa 6 — Integração n8n (ordem combinada), depois Follow-up/Relatórios e Bot WhatsApp (D-037).

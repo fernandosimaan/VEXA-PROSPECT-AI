@@ -57,3 +57,7 @@
 | 2026-12-18 | 9 — Auditor | Vitest `auditor.test.ts` (42): site próprio × redes sociais, limpeza de utm, celular BR, bloqueio de IPs internos (SSRF), HTML→texto, sinais (WhatsApp/form/Instagram/e-mail/agendamento), links internos, prompt e fontes, saneamento (fonte/serviço inventado), notas e faixas, justificativa; timeline e ordenação | 146/146 OK |
 | 2026-12-18 | 9 — Auditor | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build OK | OK |
 | 2026-12-18 | 9 — Auditor | Análise real em produção pelo usuário: 6.023/1.672 tokens, US$ 0,0014 (Haiku), resultado aprovado | OK |
+| 2026-12-18 | 10 — SDR | `tests/db/sdr_check.sql` local: aprovação com autor, envio só de aprovada, edição de aprovada volta a rascunho, enviada imutável, não contatar bloqueia, histórico sem texto; regressões OK | SDR_OK |
+| 2026-12-18 | 10 — SDR | Vitest `sdr.test.ts` (14): canal por dados, prompt (remetente, canal, fatos, hipóteses, recomendado), schema, avisos (link/preço/garantia/tamanho/marcador), código de serviço, links wa.me/mailto, edição | 160/160 OK |
+| 2026-12-18 | 10 — SDR | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build (30 páginas); /abordagens sem sessão → 307 login | OK |
+| 2026-12-18 | 10 — SDR | Geração real com Claude + aprovar/enviar em produção | Pendente (usuário) |

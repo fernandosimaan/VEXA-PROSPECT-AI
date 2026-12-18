@@ -4,6 +4,7 @@ import {
   FileText,
   KanbanSquare,
   LayoutDashboard,
+  MessageSquareText,
   Radar,
   Settings,
   Users,
@@ -39,7 +40,10 @@ export const navigation: NavGroup[] = [
   },
   {
     title: "Prospecção",
-    items: [{ href: "/campanhas", label: "Campanhas", icon: Radar, ready: true }],
+    items: [
+      { href: "/campanhas", label: "Campanhas", icon: Radar, ready: true },
+      { href: "/abordagens", label: "Abordagens", icon: MessageSquareText, ready: true },
+    ],
   },
   {
     title: "Sistema",

@@ -1,5 +1,6 @@
 import { COMPANY_STATUS_LABEL } from "@/lib/crm/validation";
 import { PROPOSAL_STATUS, STAGE_LABEL, TASK_STATUS } from "@/lib/crm/pipeline";
+import { OUTREACH_STATUS } from "@/lib/sdr/sdr";
 
 // Textos da linha do tempo (activity_log). Puro e testável.
 
@@ -26,7 +27,7 @@ type Entry = { entity_type: string; action: string; changes: unknown };
 const statusLabel = (v: unknown) => COMPANY_STATUS_LABEL[v as keyof typeof COMPANY_STATUS_LABEL] ?? String(v ?? "—");
 const stageLabel = (v: unknown) => STAGE_LABEL[v as keyof typeof STAGE_LABEL] ?? String(v ?? "—");
 function otherStatusLabel(entity: string, v: unknown): string {
-  const map = (entity === "tasks" ? TASK_STATUS : entity === "proposals" ? PROPOSAL_STATUS : {}) as Record<string, string>;
+  const map = (entity === "tasks" ? TASK_STATUS : entity === "proposals" ? PROPOSAL_STATUS : entity === "outreach_messages" ? OUTREACH_STATUS : {}) as Record<string, string>;
   return map[String(v)] ?? String(v ?? "—");
 }
 
@@ -39,6 +40,7 @@ export function describeActivity(e: Entry): { title: string; detail?: string } {
   switch (e.action) {
     case "insert":
       if (e.entity_type === "audits") return { title: "Análise de IA realizada", detail: (ch as Record<string, unknown>).version ? `Versão ${String((ch as Record<string, unknown>).version)}` : undefined };
+      if (e.entity_type === "outreach_messages") return { title: "Abordagem gerada (rascunho)" };
       if (e.entity_type === "lead_scores") return { title: "Nota do lead calculada", detail: (ch as Record<string, unknown>).score != null ? `${String((ch as Record<string, unknown>).score)}/100` : undefined };
       return { title: e.entity_type === "companies" ? "Empresa cadastrada" : `${entity} adicionad${g}`, detail: nameOf() };
     case "archive":

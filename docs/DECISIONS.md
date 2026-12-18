@@ -132,5 +132,14 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
 
 **D-042 · 2026-12-18 · implementada** — Análises e notas gravadas pelo usuário da sessão (RLS: autor = `auth.uid()`); alterar/excluir só admin. Histórico registra só versão/nota (não o conteúdo inteiro).
 
+## Etapa 10 — SDR
+**D-043 · 2026-12-18 · implementada** — SDR gera, a partir da última auditoria: diagnóstico interno, serviço principal (código do catálogo), assunto (e-mail), mensagem, 3–5 perguntas de qualificação e próxima ação. Canal sugerido pelos dados: celular → WhatsApp; e-mail → e-mail; só fixo → roteiro de ligação (o usuário pode trocar).
+
+**D-044 · 2026-12-18 · implementada** — Fluxo humano: rascunho → aprovar/descartar → enviar pelo próprio WhatsApp/e-mail (link pronto wa.me/mailto ou copiar) → "Marcar como enviada". Nenhum envio automático nesta etapa (o envio automático fica para o bot, D-037). Banco garante: aprovação com autor, envio só de aprovada, "não contatar" bloqueia, mensagem aprovada editada volta a rascunho, enviada imutável.
+
+**D-045 · 2026-12-18 · implementada** — Pipeline acompanha a abordagem: aprovar leva a oportunidade aberta para "Abordagem preparada"; marcar enviada leva para "Contato realizado" (cria a oportunidade se não houver) e registra a interação de saída. Nunca volta etapa.
+
+**D-046 · 2026-12-18 · implementada** — Avisos automáticos para o revisor (sem bloquear): link, preço/percentual/garantia, texto longo para WhatsApp, marcador [nome]. Histórico guarda só canal/status (não o texto).
+
 ## Pendentes
 _(nenhuma)_

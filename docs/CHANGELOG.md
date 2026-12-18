@@ -43,3 +43,6 @@
 ## 2026-12-16 — Etapa 0
 - Criada estrutura do projeto e documentação permanente (CLAUDE.md, docs/*).
 - Criados `.env.example`, `.gitignore`, `README.md`.
+
+### Ajuste Etapa 5 — botão "Nova oportunidade"
+- `/pipeline/nova` com seletor de empresa; botão no cabeçalho do Pipeline, no estado vazio e na página da empresa (`?empresa=` pré-seleciona).

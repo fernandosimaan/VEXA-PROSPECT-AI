@@ -18,8 +18,8 @@ function useForm(action: (s: FormState, fd: FormData) => Promise<FormState>, res
 }
 const valueOf = (state: FormState, initial: Vals) => (k: string) => (state.ok ? undefined : state.values?.[k]) ?? initial[k] ?? "";
 
-export function DealForm({ initial, services, contacts, team, next, focusLost }: {
-  initial: Vals; services: Opt[]; contacts: Opt[]; team: Opt[]; next?: string; focusLost?: boolean;
+export function DealForm({ initial, services, contacts, team, next, focusLost, companies }: {
+  initial: Vals; services: Opt[]; contacts: Opt[]; team: Opt[]; next?: string; focusLost?: boolean; companies?: Opt[];
 }) {
   const editing = Boolean(initial.id);
   const { state, formAction, ref } = useForm(saveDealAction, !editing);
@@ -27,7 +27,11 @@ export function DealForm({ initial, services, contacts, team, next, focusLost }:
   const e = state.errors ?? {};
   return (
     <form ref={ref} action={formAction} noValidate className="space-y-4">
-      <input type="hidden" name="company_id" value={initial.company_id ?? ""} />
+      {companies ? (
+        <SelectField label="Empresa *" name="company_id" defaultValue={v("company_id")} options={opts(companies, "— Selecione a empresa —")} error={e.company_id} />
+      ) : (
+        <input type="hidden" name="company_id" value={initial.company_id ?? ""} />
+      )}
       {editing && <input type="hidden" name="id" value={initial.id ?? ""} />}
       {next && <input type="hidden" name="next" value={next} />}
       {state.message && <FormAlert tone={state.ok ? "success" : "error"}>{state.message}</FormAlert>}

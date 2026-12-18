@@ -70,7 +70,10 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
             {company.archived_at && <Badge>Arquivada</Badge>}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/pipeline/nova?empresa=${id}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+            + Nova oportunidade
+          </Link>
           <Link href={`/empresas/${id}/editar`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-brand-50">
             <Pencil className="size-4" aria-hidden /> Editar
           </Link>

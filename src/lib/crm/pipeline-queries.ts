@@ -91,3 +91,10 @@ export async function listCompanyContactOptions(companyId: string) {
   const { data } = await supabase.from("contacts").select("id, name").eq("company_id", companyId).is("archived_at", null).order("name");
   return data ?? [];
 }
+
+/** Empresas ativas para seleção (não arquivadas). */
+export async function listCompanyOptions() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("companies").select("id, name, city").is("archived_at", null).order("name").limit(1000);
+  return (data ?? []).map((c) => ({ id: c.id, name: c.city ? `${c.name} — ${c.city}` : c.name }));
+}

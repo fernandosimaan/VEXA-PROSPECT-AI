@@ -44,3 +44,6 @@
 | 2026-12-18 | 5 — Pipeline | `tests/db/pipeline_check.sql` (Postgres local, mesmas migrations): criar/mover oportunidade, tarefa herda empresa, concluir/reabrir, proposta enviada sincroniza sem regredir, coerência entre empresas, receita no dashboard, arquivar sim/excluir não, histórico | 11/11 OK |
 | 2026-12-18 | 5 — Pipeline | Mesmo script no Supabase real | Pendente: o conector pediu confirmação do usuário e expirou |
 | 2026-12-18 | 5 — Pipeline | Lint, typecheck, build (28 páginas) | OK |
+
+### Ajuste Etapa 5 — Nova oportunidade
+- typecheck, lint, 78 testes unitários e build OK; rota `/pipeline/nova` gerada. Teste manual em produção: pendente (usuário).

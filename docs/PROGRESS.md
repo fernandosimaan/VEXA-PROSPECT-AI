@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 8 — Camada de IA (em andamento). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 8 — Camada de IA (concluída no código; aguardando chave Anthropic + teste do usuário). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -15,6 +15,7 @@
 | Integração n8n | Pendente | Adiada para depois do SDR (ordem combinada) |
 | Hunter | Concluída (código + banco) | 1ª busca real pendente (usuário testa no domínio) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
+| Camada de IA | Concluída (código + banco) | Aguardando `ANTHROPIC_API_KEY` no VPS e "Testar conexão" pelo usuário |
 | Auditor | Pendente | — |
 | Lead Scoring | Pendente | — |
 | SDR | Pendente | — |
@@ -34,6 +35,7 @@
 - Hunter: migration `hunter` aplicada (google_maps_url, last_run_*, places_usage + places_usage_month); campanhas (lista, nova, detalhe com "Executar busca"), dedup em 3 níveis, controle de cota mensal.
 - Etapa 5: Kanban de 12 etapas (arrastar/soltar + "Mover para" no celular; "Perdido" exige motivo), edição de oportunidade, tarefas (filtros, concluir/cancelar/reabrir, atrasadas), propostas (status, envio sincroniza oportunidade), seções na página da empresa. Sem migration nova.
 - Etapa 5 aprovada; ajuste "Nova oportunidade" pelo Pipeline (`7a3c610`); histórico com etapas/status em português.
+- Etapa 8: migration `ai_layer` aplicada; `src/lib/ai` (contrato, roteador, Claude, custos, orçamento); seção "Inteligência artificial" em Configurações.
 - Nenhuma alteração no n8n.
 
 ## Bloqueios / decisões pendentes do usuário
@@ -42,4 +44,4 @@
 2. GitHub não vinculado ao Claude → push manual ou vincular conta.
 
 ## Próxima etapa
-Etapa 8 — Camada de IA (contrato, router, provedor Claude, logs, custos e limites).
+Teste da Etapa 8 pelo usuário → Etapa 9 — Auditor + Lead Scoring.

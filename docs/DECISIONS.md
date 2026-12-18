@@ -90,5 +90,18 @@ Contexto: as políticas da Places API permitem guardar só o place ID por tempo 
 
 **D-030 · 2026-12-18 · combinado** — Com o CRM em produção, cada etapa é publicada no `main` para o usuário testar em crm.vexaflows.com; o checkpoint é registrado após o teste.
 
+## Etapa 8 — Camada de IA
+**D-031 · 2026-12-18 · implementada** — Contrato único `AiProvider` + roteador (`src/lib/ai/core.ts`). Quem chama (Auditor, Scoring, SDR) só usa `runAi()`; trocar Claude por OpenAI/Gemini é configuração (`AI_PROVIDER`, `AI_PROVIDER_<TAREFA>`). Só o Claude está implementado; os outros retornam "não configurado" (nada simulado).
+Motivo: requisito do manual (provedores substituíveis) sem gastar tokens com código que ainda não será usado.
+
+**D-032 · 2026-12-18 · implementada** — Claude via `fetch` na Messages API, sem SDK. Saída estruturada por ferramenta com `tool_choice` forçado + validação zod; saída fora do formato é descartada (não grava resultado) e registrada como erro.
+Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no CRM.
+
+**D-033 · 2026-12-18 · implementada** — Modelos padrão por custo: Lead Scoring e teste = `claude-haiku-5-5` (US$ 0,10/0,50 por milhão); Auditor e SDR = `claude-sonnet-5-5` (US$ 2/10). Troca por env `AI_MODEL_<TAREFA>`.
+
+**D-034 · 2026-12-18 · implementada** — Orçamento: limite mensal global (padrão US$ 10 via `AI_MONTHLY_BUDGET_USD`, editável em Configurações) e diário opcional, em `ai_budgets`. Antes de cada chamada calcula-se o **pior caso** (entrada estimada + saída máxima); se passar do limite, bloqueia sem chamar. Custo real registrado em `ai_logs` (inclusive em falhas que consumiram tokens). Uma nova tentativa automática só para 429/529/5xx.
+
+**D-035 · 2026-12-18 · implementada** — `ai_logs` gravado pelo próprio usuário da sessão (RLS: autor = `auth.uid()`, sem update/delete), como `places_usage`. Service role continua fora do app.
+
 ## Pendentes
 _(nenhuma)_

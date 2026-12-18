@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SystemStatus } from "@/components/system-status";
+import { AiSettings } from "@/components/ai/ai-settings";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -27,11 +28,14 @@ async function AdminOnly() {
   const user = await getCurrentUser();
   if (!isAdmin(user)) return <AccessDenied />;
   return (
-    <Card className="min-w-0 max-w-2xl">
-      <CardHeader title="Integrações" description="Conexão verificada em tempo real." />
-      <CardBody>
-        <SystemStatus />
-      </CardBody>
-    </Card>
+    <div className="space-y-6">
+      <Card className="min-w-0 max-w-2xl">
+        <CardHeader title="Integrações" description="Conexão verificada em tempo real." />
+        <CardBody>
+          <SystemStatus />
+        </CardBody>
+      </Card>
+      <AiSettings />
+    </div>
   );
 }

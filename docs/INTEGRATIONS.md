@@ -43,3 +43,10 @@ WF01-hunter, WF02-auditor, WF03-lead-scoring, WF04-sdr, WF05-followup, WF06-anal
 - Google Places: respeitar termos de uso, armazenamento (place_id pode ser guardado; demais campos com política de atualização) e atribuição.
 - Instagram: sem acesso a DMs sem integração oficial autorizada.
 - Nenhum envio de mensagem sem aprovação humana.
+
+## Camada de IA (Etapa 8)
+- Código: `src/lib/ai/core.ts` (contrato, preços, orçamento, roteador), `providers/anthropic.ts`, `router.ts` (`runAi`, server-only).
+- Claude: `POST https://api.anthropic.com/v1/messages`, `anthropic-version: 2023-06-01`, timeout 90 s, ferramenta forçada para JSON.
+- Configuração no VPS (`deploy/.env`): `ANTHROPIC_API_KEY` (obrigatória), `AI_MONTHLY_BUDGET_USD` (padrão 10), `AI_MODEL_AUDIT|LEAD_SCORE|SDR_DRAFT` (opcionais). Depois: `bash atualizar.sh`.
+- Créditos: a API da Anthropic é pré-paga (console.anthropic.com → Billing). Sem saldo, o teste mostra "Conta sem créditos".
+- Limite no próprio console da Anthropic (spend limit) é uma segunda proteção recomendada, além do orçamento do CRM.

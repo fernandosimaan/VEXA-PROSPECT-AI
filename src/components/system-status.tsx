@@ -35,7 +35,7 @@ export async function SystemStatus() {
       name: "Anthropic (Claude)",
       detail: "Camada de IA",
       state: configured(process.env.ANTHROPIC_API_KEY) ? "ok" : "pending",
-      note: "Etapa 8",
+      note: "Camada de IA",
     },
   ];
 

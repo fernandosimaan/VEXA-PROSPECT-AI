@@ -98,6 +98,7 @@ export type Database = {
           campaign_id: string | null
           company_id: string | null
           created_at: string
+          created_by: string | null
           error_message: string | null
           estimated_cost: number
           execution_time_ms: number | null
@@ -115,6 +116,7 @@ export type Database = {
           campaign_id?: string | null
           company_id?: string | null
           created_at?: string
+          created_by?: string | null
           error_message?: string | null
           estimated_cost?: number
           execution_time_ms?: number | null
@@ -131,6 +133,7 @@ export type Database = {
           campaign_id?: string | null
           company_id?: string | null
           created_at?: string
+          created_by?: string | null
           error_message?: string | null
           estimated_cost?: number
           execution_time_ms?: number | null
@@ -156,6 +159,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_logs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1272,6 +1282,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_spend: { Args: { p_period?: string }; Returns: number }
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       normalize_domain: { Args: { url: string }; Returns: string }
       normalize_phone: { Args: { phone: string }; Returns: string }

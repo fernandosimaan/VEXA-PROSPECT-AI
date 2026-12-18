@@ -48,3 +48,9 @@
 - `/pipeline/nova` com seletor de empresa; botão no cabeçalho do Pipeline, no estado vazio e na página da empresa (`?empresa=` pré-seleciona).
 - Linha do tempo: etapas e status de tarefas/propostas em português; concordância de gênero ("Oportunidade adicionada").
 - **Checkpoint 5 aprovado pelo usuário (2026-12-18).**
+
+## Etapa 8 — Camada de IA (2026-12-18)
+- Migration `ai_layer`: `ai_logs.created_by`, gravação pelo autor, RPC `ai_spend`.
+- `src/lib/ai/`: contrato `AiProvider`, roteador `runAi` (orçamento, validação zod, log), provedor Claude (fetch, ferramenta forçada, nova tentativa), preços.
+- Configurações → "Inteligência artificial": gasto do mês/dia, limites, testar conexão, últimas chamadas.
+- Deploy: `ANTHROPIC_API_KEY`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL_*` no compose.

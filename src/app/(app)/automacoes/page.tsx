@@ -88,7 +88,7 @@ async function Content() {
                 <tbody className="divide-y divide-line">
                   {rows.map((r) => {
                     const st = STATUS[r.status] ?? STATUS.pending;
-                    const dur = r.started_at && r.finished_at ? Math.round((+new Date(r.finished_at) - +new Date(r.started_at)) / 1000) : null;
+                    const dur = r.finished_at ? Math.max(0, Math.round((+new Date(r.finished_at) - +new Date(r.started_at ?? r.requested_at)) / 1000)) : null;
                     return (
                       <tr key={r.id}>
                         <td className="whitespace-nowrap py-2 pr-3 text-muted">{dt.format(new Date(r.requested_at))}</td>

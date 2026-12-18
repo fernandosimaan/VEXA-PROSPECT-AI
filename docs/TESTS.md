@@ -66,5 +66,6 @@
 | 2026-12-18 | 6 — n8n | Vitest `automation.test.ts` (12): tamanho mínimo e comparação do segredo, payloads válidos/recusados (operação desconhecida, lote > 10, campos misturados, nota fora da faixa, id com injeção), cabeçalhos | 173/173 OK |
 | 2026-12-18 | 6 — n8n | HTTP no build de produção: sem segredo → 503; chave errada/ausente → 401; JSON inválido → 400; payload inválido → 400; > 20 KB → 413; sem service role → 503; GET → 405; páginas seguem exigindo login | OK |
 | 2026-12-18 | 6 — n8n | Migration aplicada no Supabase real; refatoração Hunter/Auditor/SDR sem regressão (lint, typecheck, build 32 páginas); 3 workflows validados pelo SDK do n8n e criados inativos | OK |
-| 2026-12-18 | 6 — n8n | Teste ponta a ponta CRM → n8n → CRM e execução real de WF02/WF04 | Pendente (segredos do usuário) |
+| 2026-12-18 | 6 — n8n | Execução real de WF02/WF04 | Pendente (usuário) |
 | 2026-12-18 | 6 — n8n | 1º teste do usuário: n8n recebeu e chamou o CRM (chave OK), mas o CRM gravou com a chave publishable colada em SUPABASE_SERVICE_ROLE_KEY (PATCH 401 nos logs do Supabase). Ajuste: Automações detecta chave pública; API devolve erro de banco em vez de 404 | Corrigir .env |
+| 2026-12-18 | 6 — n8n | Teste ponta a ponta CRM → n8n (VPA_WF00) → CRM em produção pelo usuário: "Concluída · n8n respondeu" | OK |

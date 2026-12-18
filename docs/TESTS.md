@@ -40,3 +40,7 @@
 | — | Hunter | Chamada real à Places API e gravação no CRM | Pendente: chave do usuário + teste local (rede deste ambiente bloqueia places.googleapis.com) |
 | 2026-12-16 | Deploy | Simulação da imagem: `npm ci` limpo, build com build args, servidor standalone só com env de runtime → /login 200, ícones 200, rota protegida 307, healthcheck OK; contexto sem `.env.local` | OK |
 | 2026-12-18 | Deploy | Usuário: `bash atualizar.sh` no VPS → https://crm.vexaflows.com com HTTPS, login, Dashboard; Status: Supabase conectado (626 ms), Google Places conectado | OK |
+| 2026-12-18 | 5 — Pipeline | Vitest: 78 testes (12 etapas, valores em R$ com milhar/decimal, datas no fuso de Brasília, atrasadas, schemas de oportunidade/tarefa/proposta, "Perdido" exige motivo) | 78/78 OK |
+| 2026-12-18 | 5 — Pipeline | `tests/db/pipeline_check.sql` (Postgres local, mesmas migrations): criar/mover oportunidade, tarefa herda empresa, concluir/reabrir, proposta enviada sincroniza sem regredir, coerência entre empresas, receita no dashboard, arquivar sim/excluir não, histórico | 11/11 OK |
+| 2026-12-18 | 5 — Pipeline | Mesmo script no Supabase real | Pendente: o conector pediu confirmação do usuário e expirou |
+| 2026-12-18 | 5 — Pipeline | Lint, typecheck, build (28 páginas) | OK |

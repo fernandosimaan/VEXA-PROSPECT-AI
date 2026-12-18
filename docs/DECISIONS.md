@@ -83,5 +83,12 @@ Contexto: as políticas da Places API permitem guardar só o place ID por tempo 
 
 **D-027 · 2026-12-16 · implementada** — Deploy: imagem Docker multi-stage (node:22-alpine, usuário não-root, standalone), `deploy/docker-compose.yml` reutilizando o Traefik do n8n (rede externa + certresolver existentes), `deploy/atualizar.sh` (git pull + build + up). Healthcheck do container em `/login` (não depende do Supabase, para o Traefik não tirar o CRM do ar por instabilidade externa).
 
+## Etapa 5
+**D-028 · 2026-12-18 · implementada** — Kanban com HTML5 drag-and-drop nativo + `useOptimistic` (sem biblioteca nova) e seletor "Mover para" em telas pequenas. Mover para "Perdido" abre a edição (motivo obrigatório).
+
+**D-029 · 2026-12-18 · implementada** — Proposta marcada como "Enviada" grava `sent_at`, copia o valor para a oportunidade e a move para "Proposta enviada" **somente** se ela ainda estiver numa etapa anterior (nunca regride).
+
+**D-030 · 2026-12-18 · combinado** — Com o CRM em produção, cada etapa é publicada no `main` para o usuário testar em crm.vexaflows.com; o checkpoint é registrado após o teste.
+
 ## Pendentes
 _(nenhuma)_

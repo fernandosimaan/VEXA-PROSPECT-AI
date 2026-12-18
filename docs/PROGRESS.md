@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-16
-**Etapa atual:** 5 — Pipeline, tarefas e propostas (em andamento)
+**Etapa atual:** 5 — Pipeline, tarefas e propostas (concluída, aguardando teste do usuário + Checkpoint 5)
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -11,7 +11,7 @@
 | Autenticação | Concluída | Testada pelo usuário (recuperação de senha → login) — Checkpoint 3 aprovado 2026-12-16 |
 | Dashboard | Concluída | Aprovada 2026-12-16 |
 | Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
-| Pipeline | Pendente | — |
+| Pipeline, tarefas, propostas | Concluída | Aguardando teste do usuário em produção (Checkpoint 5) |
 | Integração n8n | Pendente | — |
 | Hunter | Concluída (código + banco) | 1ª busca real pendente (usuário testa no domínio) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
@@ -32,6 +32,7 @@
 - Etapa 4: empresas (lista com busca/filtro/paginação, cadastro, edição, detalhe, arquivar/restaurar, aviso de duplicata por site/telefone, histórico) e contatos (lista geral, adicionar na empresa, editar, arquivar/restaurar). Tipos do banco gerados em `src/types/database.ts`.
 - Etapa 4 commitada (`21e05e2`).
 - Hunter: migration `hunter` aplicada (google_maps_url, last_run_*, places_usage + places_usage_month); campanhas (lista, nova, detalhe com "Executar busca"), dedup em 3 níveis, controle de cota mensal.
+- Etapa 5: Kanban de 12 etapas (arrastar/soltar + "Mover para" no celular; "Perdido" exige motivo), edição de oportunidade, tarefas (filtros, concluir/cancelar/reabrir, atrasadas), propostas (status, envio sincroniza oportunidade), seções na página da empresa. Sem migration nova.
 - Nenhuma alteração no n8n.
 
 ## Bloqueios / decisões pendentes do usuário

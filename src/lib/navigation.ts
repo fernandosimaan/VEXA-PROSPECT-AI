@@ -32,9 +32,9 @@ export const navigation: NavGroup[] = [
     items: [
       { href: "/empresas", label: "Empresas", icon: Building2, ready: true },
       { href: "/contatos", label: "Contatos", icon: Users, ready: true },
-      { href: "/pipeline", label: "Pipeline", icon: KanbanSquare, stage: "Etapa 5", ready: false },
-      { href: "/tarefas", label: "Tarefas", icon: ClipboardList, stage: "Etapa 5", ready: false },
-      { href: "/propostas", label: "Propostas", icon: FileText, stage: "Etapa 5", ready: false },
+      { href: "/pipeline", label: "Pipeline", icon: KanbanSquare, ready: true },
+      { href: "/tarefas", label: "Tarefas", icon: ClipboardList, ready: true },
+      { href: "/propostas", label: "Propostas", icon: FileText, ready: true },
     ],
   },
   {

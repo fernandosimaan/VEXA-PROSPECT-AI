@@ -13,6 +13,10 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { FormAlert } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContactForm } from "@/components/crm/contact-form";
+import { DealForm, ProposalForm, TaskForm } from "@/components/pipeline/forms";
+import { TaskList } from "@/components/pipeline/task-list";
+import { listCompanyDeals, listCompanyProposals, listCompanyTasks, listServiceOptions, listTeam } from "@/lib/crm/pipeline-queries";
+import { PROPOSAL_STATUS, PROPOSAL_TONE, STAGE_LABEL, formatDate, formatMoney, type ProposalStatus, type Stage } from "@/lib/crm/pipeline";
 
 export const metadata: Metadata = { title: "Empresa" };
 
@@ -32,7 +36,12 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
   if (!uuidSchema.safeParse(id).success) notFound();
   const company = await getCompany(id);
   if (!company) notFound();
-  const [contacts, timeline] = await Promise.all([listCompanyContacts(id), getCompanyTimeline(id)]);
+  const [contacts, timeline, deals, tasks, proposals, services, team] = await Promise.all([
+    listCompanyContacts(id), getCompanyTimeline(id), listCompanyDeals(id), listCompanyTasks(id), listCompanyProposals(id), listServiceOptions(), listTeam(),
+  ]);
+  const contactOpts = contacts.map((c) => ({ id: c.id, name: c.name }));
+  const dealOpts = deals.map((d) => ({ id: d.id, name: `${STAGE_LABEL[d.stage as Stage]} · ${formatMoney(d.proposal_value ?? d.estimated_value)}${d.service ? ` · ${d.service.name}` : ""}` }));
+  const openTasks = tasks.filter((t) => t.status === "pending").length;
   const status = company.status as keyof typeof COMPANY_STATUS_LABEL;
   const link = (href: string | null, label: string | null) =>
     href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-600 hover:text-brand-700">{label ?? href}<ExternalLink className="size-3" aria-hidden /></a> : "—";
@@ -117,6 +126,63 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
                 <p className="mb-3 text-sm font-semibold text-ink">Novo contato</p>
                 <ContactForm mode="create" initial={{ company_id: id }} />
               </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={`Oportunidades (${deals.length})`} />
+            <CardBody className="space-y-4">
+              {deals.length > 0 && (
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {deals.map((d) => (
+                    <li key={d.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/pipeline/${d.id}`} className="font-medium text-ink hover:text-brand-600">{STAGE_LABEL[d.stage as Stage]}</Link>
+                        <p className="truncate text-xs text-muted">{[d.service?.name, d.responsible?.full_name || d.responsible?.email, d.expected_close_date && `previsão ${formatDate(d.expected_close_date)}`].filter(Boolean).join(" · ") || "—"}</p>
+                      </div>
+                      <span className="font-medium text-ink">{formatMoney(d.proposal_value ?? d.estimated_value)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <details className="group rounded-lg border border-dashed border-line p-3" open={deals.length === 0}>
+                <summary className="cursor-pointer text-sm font-semibold text-brand-600">+ Nova oportunidade</summary>
+                <div className="mt-3"><DealForm initial={{ company_id: id }} services={services} contacts={contactOpts} team={team} /></div>
+              </details>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={`Tarefas (${openTasks} pendentes)`} />
+            <CardBody className="space-y-4">
+              {tasks.length > 0 && <TaskList tasks={tasks} showCompany={false} />}
+              <details className="rounded-lg border border-dashed border-line p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-brand-600">+ Nova tarefa</summary>
+                <div className="mt-3"><TaskForm initial={{ company_id: id }} team={team} deals={dealOpts} /></div>
+              </details>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={`Propostas (${proposals.length})`} />
+            <CardBody className="space-y-4">
+              {proposals.length > 0 && (
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {proposals.map((p) => (
+                    <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/propostas/${p.id}`} className="font-medium text-ink hover:text-brand-600">{formatMoney(p.value)}</Link>
+                        <p className="truncate text-xs text-muted">{[p.service?.name, p.valid_until && `válida até ${formatDate(p.valid_until)}`].filter(Boolean).join(" · ") || "—"}</p>
+                      </div>
+                      <Badge tone={PROPOSAL_TONE[p.status as ProposalStatus] ?? "neutral"}>{PROPOSAL_STATUS[p.status as ProposalStatus] ?? p.status}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <details className="rounded-lg border border-dashed border-line p-3">
+                <summary className="cursor-pointer text-sm font-semibold text-brand-600">+ Nova proposta</summary>
+                <div className="mt-3"><ProposalForm initial={{ company_id: id }} services={services} deals={dealOpts} /></div>
+              </details>
             </CardBody>
           </Card>
         </div>

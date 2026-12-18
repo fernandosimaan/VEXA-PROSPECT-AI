@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 2026-12-18 — Etapa 5 (pipeline, tarefas, propostas)
+- `/pipeline` (Kanban), `/pipeline/[id]`, `/tarefas`, `/tarefas/[id]`, `/propostas`, `/propostas/[id]`; seções na página da empresa.
+- `src/lib/crm/pipeline*.ts`, `src/components/pipeline/*`; `tests/unit/pipeline.test.ts`, `tests/db/pipeline_check.sql`.
+
 ## 2026-12-16 — Deploy
 - `Dockerfile`, `.dockerignore`, `deploy/` (compose com Traefik, `.env.example`, `diagnostico.sh`, `atualizar.sh`, README).
 

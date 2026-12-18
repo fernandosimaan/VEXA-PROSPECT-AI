@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSdrPrompt, checkMessage, editOutreachSchema, mailtoLink, pickChannel, sdrOutputSchema, serviceIdFromCode, whatsappLink } from "@/lib/sdr/sdr";
+import { buildSdrPrompt, channelWarning, checkMessage, editOutreachSchema, mailtoLink, pickChannel, sdrOutputSchema, serviceIdFromCode, whatsappLink } from "@/lib/sdr/sdr";
 import { toToolSchema } from "@/lib/ai/core";
 
 describe("canal", () => {
@@ -36,8 +36,17 @@ describe("verificação da mensagem", () => {
     ["resultado garantido", "preço"], ["Olá [nome]", "marcador"],
   ])("%s → aviso de %s", (t, kind) => expect(checkMessage(t, "whatsapp").join(" ")).toMatch(kind === "link" ? /link/ : kind === "preço" ? /preço/ : /marcador/));
   it("longa só avisa no WhatsApp", () => {
-    expect(checkMessage("a".repeat(800), "whatsapp")).toHaveLength(1);
-    expect(checkMessage("a".repeat(800), "email")).toHaveLength(0);
+    expect(checkMessage("a".repeat(450), "whatsapp")).toHaveLength(1);
+    expect(checkMessage("a".repeat(450), "email")).toHaveLength(0);
+  });
+});
+
+describe("aviso de canal", () => {
+  it("fixo no WhatsApp avisa; celular não; outros canais não", () => {
+    expect(channelWarning("whatsapp", "556132445566")).toMatch(/fixo/);
+    expect(channelWarning("whatsapp", null)).toMatch(/sem telefone/);
+    expect(channelWarning("whatsapp", "5561999990000")).toBeNull();
+    expect(channelWarning("phone", "556132445566")).toBeNull();
   });
 });
 

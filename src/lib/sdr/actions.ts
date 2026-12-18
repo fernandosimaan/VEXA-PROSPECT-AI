@@ -8,7 +8,7 @@ import { uuidSchema } from "@/lib/crm/validation";
 import { STAGE_IDS, type Stage } from "@/lib/crm/pipeline";
 import { AiError } from "@/lib/ai/core";
 import { runAi } from "@/lib/ai/router";
-import { SDR_SYSTEM, buildSdrPrompt, checkMessage, editOutreachSchema, pickChannel, sdrOutputSchema, serviceIdFromCode, type Channel, type SdrAudit } from "@/lib/sdr/sdr";
+import { SDR_SYSTEM, buildSdrPrompt, channelWarning, checkMessage, editOutreachSchema, pickChannel, sdrOutputSchema, serviceIdFromCode, type Channel, type SdrAudit } from "@/lib/sdr/sdr";
 
 const SESSION = "Sua sessão expirou. Entre novamente.";
 const CHANNELS: Channel[] = ["whatsapp", "email", "phone"];
@@ -87,7 +87,7 @@ export async function generateOutreachAction(_p: FormState, fd: FormData): Promi
     service_id: serviceId,
     qualification_questions: out.qualification_questions,
     next_action: out.next_action,
-    warnings: checkMessage(out.message, channel),
+    warnings: [channelWarning(channel, company.phone_normalized), ...checkMessage(out.message, channel)].filter((x): x is string => Boolean(x)),
     ai_log_id: result.logId,
   });
   if (error) return { message: "A IA respondeu, mas não foi possível salvar o rascunho." };
@@ -104,13 +104,13 @@ export async function saveOutreachAction(_p: FormState, fd: FormData): Promise<F
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
-  const { data: cur } = await supabase.from("outreach_messages").select("company_id, channel, status").eq("id", id.data).maybeSingle();
+  const { data: cur } = await supabase.from("outreach_messages").select("company_id, channel, status, company:companies(phone_normalized)").eq("id", id.data).maybeSingle();
   if (!cur) return { message: "Abordagem não encontrada." };
   if (cur.status === "sent") return { message: "Mensagem já enviada não pode ser alterada." };
   const { error } = await supabase.from("outreach_messages").update({
     subject: parsed.data.subject || null,
     content: parsed.data.content,
-    warnings: checkMessage(parsed.data.content, cur.channel as Channel),
+    warnings: [channelWarning(cur.channel as Channel, cur.company?.phone_normalized ?? null), ...checkMessage(parsed.data.content, cur.channel as Channel)].filter((x): x is string => Boolean(x)),
   }).eq("id", id.data);
   if (error) return { message: "Não foi possível salvar." };
   refresh(cur.company_id);
@@ -122,7 +122,7 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
   if (!user) return { message: SESSION };
   const id = uuidSchema.safeParse(fd.get("id"));
   const decision = String(fd.get("decision") ?? "");
-  if (!id.success || !["approve", "reject", "reopen", "sent"].includes(decision)) return { message: "Ação inválida." };
+  if (!id.success || !["approve", "reject", "reopen", "sent", "no_whatsapp"].includes(decision)) return { message: "Ação inválida." };
 
   const supabase = await createClient();
   const { data: msg } = await supabase.from("outreach_messages").select("company_id, channel, content, status, service_id").eq("id", id.data).maybeSingle();
@@ -141,12 +141,12 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
     return { ok: true, message: "Registrado como enviada. A oportunidade foi para “Contato realizado”." };
   }
 
-  const status = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "draft";
-  const reason = String(fd.get("reason") ?? "").trim().slice(0, 300) || null;
+  const status = decision === "approve" ? "approved" : decision === "reject" || decision === "no_whatsapp" ? "rejected" : "draft";
+  const reason = decision === "no_whatsapp" ? "Número sem WhatsApp" : String(fd.get("reason") ?? "").trim().slice(0, 300) || null;
   const { error } = await supabase.from("outreach_messages")
     .update({ status, rejected_reason: status === "rejected" ? reason : null }).eq("id", id.data);
   if (error) return { message: error.code === "23514" ? error.message : "Não foi possível atualizar." };
   if (status === "approved") await advanceDeal(msg.company_id, "outreach_ready", { create: false, serviceId: msg.service_id, userId: user.id });
   refresh(msg.company_id);
-  return { ok: true, message: status === "approved" ? "Aprovada. Agora envie pelo botão e marque como enviada." : status === "rejected" ? "Descartada." : "Voltou para rascunho." };
+  return { ok: true, message: status === "approved" ? "Aprovada. Agora envie pelo botão e marque como enviada." : status === "rejected" ? (decision === "no_whatsapp" ? "Marcada como “número sem WhatsApp”. Gere outra abordagem por ligação ou e-mail." : "Descartada.") : "Voltou para rascunho." };
 }

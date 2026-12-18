@@ -73,6 +73,7 @@ export function OutreachItem({ m, phone, email, showCompany }: { m: OutreachRow;
             {channel === "email" && email && <a href={mailtoLink(email, m.subject ?? "", m.content)} className={linkBtn}><Mail className="size-4" aria-hidden /> Abrir no e-mail</a>}
             <button type="button" onClick={copy} className={linkBtn}><Copy className="size-4" aria-hidden /> {copied ? "Copiado!" : "Copiar"}</button>
             {decision("sent", <><Send className="size-4" aria-hidden /> Marcar como enviada</>, "primary")}
+            {channel === "whatsapp" && decision("no_whatsapp", <><X className="size-4" aria-hidden /> Número sem WhatsApp</>)}
             {decision("reopen", <><RotateCcw className="size-4" aria-hidden /> Voltar a rascunho</>)}
           </>
         )}

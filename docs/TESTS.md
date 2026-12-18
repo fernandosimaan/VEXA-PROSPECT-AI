@@ -61,3 +61,4 @@
 | 2026-12-18 | 10 — SDR | Vitest `sdr.test.ts` (14): canal por dados, prompt (remetente, canal, fatos, hipóteses, recomendado), schema, avisos (link/preço/garantia/tamanho/marcador), código de serviço, links wa.me/mailto, edição | 160/160 OK |
 | 2026-12-18 | 10 — SDR | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build (30 páginas); /abordagens sem sessão → 307 login | OK |
 | 2026-12-18 | 10 — SDR | Geração real com Claude + aprovar/enviar em produção | Pendente (usuário) |
+| 2026-12-18 | 10 — SDR | Usuário em produção: geração OK (402 caracteres); número fixo sem WhatsApp detectado no envio → ajustes: mensagens mais curtas, aviso de fixo, botão "Número sem WhatsApp"; 161 testes OK | Ajustado |

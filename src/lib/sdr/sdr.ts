@@ -28,9 +28,9 @@ export const sdrOutputSchema = z.object({
 export type SdrOutput = z.infer<typeof sdrOutputSchema>;
 
 const CHANNEL_RULES: Record<Channel, string> = {
-  whatsapp: "Canal: WhatsApp. Mensagem curta (até ~500 caracteres), 2 a 4 frases, tom humano e cordial, sem formatação pesada, no máximo 1 emoji. Termine com uma pergunta simples de permissão para continuar a conversa. subject = \"\".",
-  email: "Canal: e-mail. Assunto curto e específico (sem caixa alta, sem clickbait). Corpo com até ~120 palavras, parágrafos curtos, assinatura com o nome do remetente.",
-  phone: "Canal: ligação. message = roteiro de abertura falado (até ~80 palavras): apresentação, motivo do contato ligado a um fato observado, pedido de 2 minutos. subject = \"\".",
+  whatsapp: "Canal: WhatsApp. Mensagem CURTA: no máximo 280 caracteres, 2 ou 3 frases (saudação + apresentação em meia frase, 1 detalhe específico da empresa ligado ao serviço, 1 pergunta simples de permissão). Tom humano e cordial, sem formatação, no máximo 1 emoji. A frase de respeito a quem não quer contato pode ser curta (ex.: \"sem compromisso\"). subject = \"\".",
+  email: "Canal: e-mail. Assunto curto e específico (sem caixa alta, sem clickbait). Corpo com no máximo 80 palavras, 2 parágrafos curtos, assinatura com o nome do remetente.",
+  phone: "Canal: ligação. message = roteiro de abertura falado com no máximo 50 palavras: apresentação, motivo ligado a um fato observado, pedido de 2 minutos. subject = \"\".",
 };
 
 export const SDR_SYSTEM = `Você é o SDR da Vexa Flows (automação, IA e sistemas). Escreve a PRIMEIRA abordagem comercial para uma empresa, a partir da auditoria fornecida.
@@ -86,12 +86,19 @@ export function buildSdrPrompt(opts: {
   return lines.join("\n");
 }
 
+/** Aviso de canal: WhatsApp escolhido para telefone que não é celular. */
+export function channelWarning(channel: Channel, phoneNormalized: string | null): string | null {
+  if (channel !== "whatsapp") return null;
+  if (!phoneNormalized) return "Empresa sem telefone: não há número para o WhatsApp.";
+  return isMobileBR(phoneNormalized) ? null : "Telefone fixo: provavelmente não tem WhatsApp. Confira antes de enviar ou use ligação/e-mail.";
+}
+
 /** Avisos para o revisor humano (não bloqueiam): link, preço/garantia, tamanho, placeholder. */
 export function checkMessage(text: string, channel: Channel): string[] {
   const w: string[] = [];
   if (/https?:\/\/|www\.|\.com(\.br)?\b/i.test(text)) w.push("Contém link — evite na primeira mensagem.");
   if (/R\$\s?\d|\breais\b|\d+\s?%|desconto|gr[aá]tis|garant/i.test(text)) w.push("Menciona preço, percentual, desconto ou garantia — revise.");
-  if (channel === "whatsapp" && text.length > 700) w.push("Longa para WhatsApp (mais de 700 caracteres).");
+  if (channel === "whatsapp" && text.length > 400) w.push("Longa para WhatsApp (mais de 400 caracteres).");
   if (/\[[^\]]+\]|\{[^}]+\}|<nome>|XXX/i.test(text)) w.push("Tem marcador para preencher (ex.: [nome]).");
   return w;
 }

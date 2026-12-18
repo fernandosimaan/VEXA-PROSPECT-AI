@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 11 — Follow-up e relatórios (concluída no código; aguardando teste do usuário). Etapa 6 aprovada (Checkpoint 6, 2026-12-18).
+**Etapa atual:** Bot WhatsApp (D-037) — desenho. Etapa 11 liberada pelo usuário em 2026-12-18 ("pode continuar").
 
 | Fase | Status | Validação |
 |---|---|---|

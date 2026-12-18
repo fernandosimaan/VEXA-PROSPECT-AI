@@ -82,3 +82,4 @@
 - Migration `reports`: `tasks.suggestion_key`, `followup_suggestions()`, `report_overview()`, `deal_reached_stages()`.
 - Página **Follow-up** (CRM): sugestões por prioridade com "Criar tarefa" / "Criar todas"; aviso no Dashboard.
 - Página **Relatórios** (Visão geral): período, KPIs de vendas, funil com conversões, desempenho, motivos de perda, custo de IA (6 meses) e campanhas.
+- Usuário autorizou seguir após a Etapa 11 (2026-12-18). Canal do bot confirmado: Orkesio (UazAPI, conta martzssolutionsshop; 1 de 2 inboxes em uso).

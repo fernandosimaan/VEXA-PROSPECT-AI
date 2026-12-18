@@ -18,6 +18,9 @@ services:
       AI_MODEL_AUDIT: ${AI_MODEL_AUDIT:-}
       AI_MODEL_LEAD_SCORE: ${AI_MODEL_LEAD_SCORE:-}
       AI_MODEL_SDR_DRAFT: ${AI_MODEL_SDR_DRAFT:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
     networks: [proxy]
     labels:
       - traefik.enable=true

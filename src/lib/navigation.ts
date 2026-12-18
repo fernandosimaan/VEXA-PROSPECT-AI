@@ -8,6 +8,7 @@ import {
   Radar,
   Settings,
   Users,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,7 +48,10 @@ export const navigation: NavGroup[] = [
   },
   {
     title: "Sistema",
-    items: [{ href: "/configuracoes", label: "Configurações", icon: Settings, ready: true }],
+    items: [
+      { href: "/automacoes", label: "Automações", icon: Workflow, ready: true },
+      { href: "/configuracoes", label: "Configurações", icon: Settings, ready: true },
+    ],
   },
 ];
 

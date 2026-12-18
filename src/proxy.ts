@@ -56,7 +56,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Tudo exceto arquivos estáticos, imagens otimizadas, ícones e /brand.
-    "/((?!_next/static|_next/image|icon.png|apple-icon.png|favicon.ico|brand/|robots.txt).*)",
+    // Tudo exceto arquivos estáticos, imagens otimizadas, ícones, /brand e a API interna
+    // (/api/internal se autentica sozinha pelo segredo do n8n; não usa sessão).
+    "/((?!_next/static|_next/image|icon.png|apple-icon.png|favicon.ico|brand/|robots.txt|api/internal/).*)",
   ],
 };

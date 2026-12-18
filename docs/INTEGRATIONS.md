@@ -25,19 +25,13 @@
 | Gemini | Alternativa | `GOOGLE_AI_API_KEY` |
 | GitHub | Versionamento | — |
 
-## Contrato de webhook (CRM → n8n)
-```json
-{
-  "request_id": "uuid",
-  "operation": "campaign.start | audit.request | score.request | outreach.generate | execution.status",
-  "payload": {},
-  "requested_at": "ISO-8601"
-}
-```
-Headers: `X-Vexa-Timestamp`, `X-Vexa-Signature` (HMAC-SHA256 de `timestamp.body` com `N8N_WEBHOOK_SECRET`). n8n rejeita assinatura inválida ou timestamp > 5 min. Idempotência por `request_id`.
-
-## Workflows planejados (pastas em `n8n/`)
-WF01-hunter, WF02-auditor, WF03-lead-scoring, WF04-sdr, WF05-followup, WF06-analisador, WF07-relatorios. Prefixo de nome no n8n: `VPA_` para separar dos workflows existentes.
+## Integração n8n (Etapa 6 — implementada, ver D-047 a D-050)
+- **n8n → CRM**: `POST https://crm.vexaflows.com/api/internal/v1` com header `x-vexa-key` (= `N8N_WEBHOOK_SECRET`, 32+ caracteres; opcionais `x-vexa-workflow`, `x-vexa-execution`).
+  Corpo `{ request_id (uuid), operation, payload }`. Operações: `campaign.start {campaign_id}`, `audit.request {company_id[, force]} | {pending_limit ≤ 10}`, `outreach.generate {company_id} | {min_score, limit ≤ 10}`, `execution.status {request_id}`, `request.complete {request_id, ok, result?, error?}`.
+  Respostas: 401 chave errada · 400 JSON/payload inválido · 413 > 20 KB · 503 integração/service role não configurados · 200 `{status, result}`; mesmo `request_id` → `duplicate: true` sem reexecutar.
+- **CRM → n8n**: teste em Automações → `POST N8N_WEBHOOK_URL` (header `x-vexa-key`) → workflow `VPA_WF00` confirma com `request.complete`.
+- O n8n **não** acessa o Supabase: o CRM grava tudo com a service role (só no servidor). Registro em `automation_requests` + `automation_logs`; tela **Automações** (admin).
+- Workflows criados (inativos) e exports JSON em `n8n/` — ver `n8n/README.md`.
 
 ## Restrições
 - Google Places: respeitar termos de uso, armazenamento (place_id pode ser guardado; demais campos com política de atualização) e atribuição.

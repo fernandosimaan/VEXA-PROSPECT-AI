@@ -70,3 +70,9 @@
 - Pipeline avança sozinho: aprovada → "Abordagem preparada"; enviada → "Contato realizado" + interação registrada.
 - SDR (ajuste após teste do usuário): mensagens mais curtas (WhatsApp ≤ 280 caracteres, e-mail ≤ 80 palavras, ligação ≤ 50 palavras; aviso acima de 400); aviso quando WhatsApp é escolhido para telefone fixo; botão "Número sem WhatsApp" (descarta com motivo).
 - **Checkpoint 9 aprovado pelo usuário (2026-12-18).**
+
+## Etapa 6 — Integração n8n (2026-12-18)
+- API interna `/api/internal/v1` (segredo `x-vexa-key`, validação, idempotência, logs) com `campaign.start`, `audit.request`, `outreach.generate`, `execution.status`, `request.complete`.
+- Hunter/Auditor/SDR extraídos para funções reutilizáveis (`run.ts`); cliente service role só no servidor.
+- Página **Automações** (admin): configuração, teste CRM → n8n → CRM, últimas execuções.
+- Migration `automation`. Workflows `VPA_WF00`, `VPA_WF02`, `VPA_WF04` criados inativos no n8n; exports em `n8n/`.

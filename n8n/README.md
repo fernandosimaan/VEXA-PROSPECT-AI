@@ -1,0 +1,21 @@
+# Workflows n8n — Vexa Prospect AI
+
+Criados em 2026-12-18 na instância `https://n8n.vexaflows.com` (projeto pessoal "Vexa Flows"), **inativos**.
+Exports JSON (sem credenciais) em cada pasta — importar no n8n com "Import from file". Os workflows existentes
+(`Agente_Financeiro`, `Vexa_Webhook_Stripe`, `Vexa_Assinaturas_Avisos`, `Gerar Relatorio PDF`) não foram tocados.
+
+| Workflow | ID | O que faz |
+|---|---|---|
+| `VPA_WF00_Teste_Integracao` | `oFxdEBnBZpPtHt7i` | Webhook `POST /webhook/vpa-integracao-teste` (header `x-vexa-key`) → confirma no CRM (`request.complete`). |
+| `VPA_WF02_Auditor` | `zm0QcnvkcN6Ky8AA` | Dias úteis 9h–17h, de hora em hora: `audit.request {pending_limit: 5}`. |
+| `VPA_WF04_SDR` | `4el7MWA1mkrkmPzD` | Dias úteis 10h e 15h: `outreach.generate {min_score: 70, limit: 5}` (só rascunhos). |
+
+## Credencial
+Todos usam **uma** credencial do tipo *Header Auth* chamada `VPA CRM key`:
+- Name: `x-vexa-key`
+- Value: o mesmo valor de `N8N_WEBHOOK_SECRET` do `deploy/.env` do CRM.
+
+## Contrato
+`POST https://crm.vexaflows.com/api/internal/v1` · header `x-vexa-key` · opcionais `x-vexa-workflow`, `x-vexa-execution`.
+Corpo: `{ request_id (uuid), operation, payload }`. Mesmo `request_id` nunca executa duas vezes.
+Ver `src/lib/automation/protocol.ts`.

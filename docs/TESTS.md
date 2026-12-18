@@ -63,3 +63,7 @@
 | 2026-12-18 | 10 — SDR | Geração real com Claude + aprovar/enviar em produção | Pendente (usuário) |
 | 2026-12-18 | 10 — SDR | Usuário em produção: geração OK (402 caracteres); número fixo sem WhatsApp detectado no envio → ajustes: mensagens mais curtas, aviso de fixo, botão "Número sem WhatsApp"; 161 testes OK | Ajustado |
 | 2026-12-18 | 10 — SDR | Limpeza autorizada pelo usuário: removidos do Supabase os 3 registros do teste da Odontotal (abordagem "enviada", interação, oportunidade) e suas linhas no histórico; análise e nota mantidas | OK |
+| 2026-12-18 | 6 — n8n | Vitest `automation.test.ts` (12): tamanho mínimo e comparação do segredo, payloads válidos/recusados (operação desconhecida, lote > 10, campos misturados, nota fora da faixa, id com injeção), cabeçalhos | 173/173 OK |
+| 2026-12-18 | 6 — n8n | HTTP no build de produção: sem segredo → 503; chave errada/ausente → 401; JSON inválido → 400; payload inválido → 400; > 20 KB → 413; sem service role → 503; GET → 405; páginas seguem exigindo login | OK |
+| 2026-12-18 | 6 — n8n | Migration aplicada no Supabase real; refatoração Hunter/Auditor/SDR sem regressão (lint, typecheck, build 32 páginas); 3 workflows validados pelo SDK do n8n e criados inativos | OK |
+| 2026-12-18 | 6 — n8n | Teste ponta a ponta CRM → n8n → CRM e execução real de WF02/WF04 | Pendente (segredos do usuário) |

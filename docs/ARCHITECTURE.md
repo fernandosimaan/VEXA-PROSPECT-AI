@@ -30,10 +30,11 @@ Usuário ─► Next.js (UI + server actions)
 ```
 
 ### Direção das chamadas
-1. **CRM → n8n**: o CRM grava um registro em `automation_requests` e chama o webhook do n8n com `{request_id, operation, payload, requested_at}` + assinatura HMAC (`N8N_WEBHOOK_SECRET`).
-2. **n8n → CRM**: para tarefas de IA, o n8n chama `/api/internal/ai/*` (autenticado por segredo). A IA roda no app, não no n8n.
-3. **n8n → Supabase**: grava resultados com service role (credencial no n8n) e atualiza `automation_requests`.
-4. **CRM** lê o resultado do Supabase.
+(Atualizado na Etapa 6 — D-047/D-048.)
+1. **n8n → CRM**: agendamentos chamam `/api/internal/v1` (header `x-vexa-key`); o CRM executa Hunter/Auditor/SDR e grava no Supabase com a service role.
+2. **CRM → n8n**: o CRM registra em `automation_requests` e chama o webhook do n8n (mesmo segredo); o n8n responde com `request.complete`.
+3. O n8n não tem credencial do Supabase. A IA roda no app, não no n8n.
+4. **CRM** mostra execuções em Automações.
 
 ### Por que a IA fica no app e não no n8n (ver D-003)
 - Um único ponto de contrato, validação de schema (Zod), logs de custo e limite de gasto.

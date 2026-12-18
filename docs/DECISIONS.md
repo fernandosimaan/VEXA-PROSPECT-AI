@@ -141,5 +141,15 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
 
 **D-046 · 2026-12-18 · implementada** — Avisos automáticos para o revisor (sem bloquear): link, preço/percentual/garantia, texto longo para WhatsApp, marcador [nome]. Histórico guarda só canal/status (não o texto).
 
+## Etapa 6 — Integração n8n
+**D-047 · 2026-12-18 · implementada** — O n8n só orquestra (agenda e chama); toda regra de negócio fica no CRM. O n8n chama `/api/internal/v1` e o CRM grava no Supabase com a service role (só no servidor). Substitui o item "n8n → Supabase com service role" da arquitetura: a chave mais poderosa fica em um lugar só.
+Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenciais espalhadas.
+
+**D-048 · 2026-12-18 · implementada** — Autenticação por segredo compartilhado no header `x-vexa-key` (≥ 32 caracteres, comparação em tempo constante, HTTPS) em vez de HMAC. No n8n o segredo fica numa credencial criptografada (Header Auth); HMAC exigiria o segredo em texto no workflow. Proteção contra repetição: `request_id` único (idempotência) — o mesmo pedido nunca executa duas vezes.
+
+**D-049 · 2026-12-18 · implementada** — Refatoração sem mudar comportamento: Hunter, Auditor e SDR viraram funções com o cliente do banco injetado (`run.ts`), usadas pelos botões (sessão do usuário) e pela API interna (service role, autor nulo = automação). Lotes com no máximo 10 itens por chamada; param ao bater orçamento/configuração.
+
+**D-050 · 2026-12-18 · implementada** — Workflows criados inativos no n8n (prefixo `VPA_`): WF00 teste, WF02 Auditor (dias úteis 9–17h, 5 por hora), WF04 SDR (10h e 15h, até 5 rascunhos de leads com nota ≥ 70). Hunter agendado fica para depois: repetir a mesma busca traz as mesmas 60 empresas; precisa de campanhas com várias regiões/termos. Observado: o Agente Financeiro usa **UazAPI** — candidata natural para o bot (D-037).
+
 ## Pendentes
 _(nenhuma)_

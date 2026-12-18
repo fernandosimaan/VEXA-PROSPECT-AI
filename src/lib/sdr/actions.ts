@@ -6,12 +6,10 @@ import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
 import { STAGE_IDS, type Stage } from "@/lib/crm/pipeline";
-import { AiError } from "@/lib/ai/core";
-import { runAi } from "@/lib/ai/router";
-import { SDR_SYSTEM, buildSdrPrompt, channelWarning, checkMessage, editOutreachSchema, pickChannel, sdrOutputSchema, serviceIdFromCode, type Channel, type SdrAudit } from "@/lib/sdr/sdr";
+import { channelWarning, checkMessage, editOutreachSchema, type Channel } from "@/lib/sdr/sdr";
+import { generateOutreach } from "@/lib/sdr/run";
 
 const SESSION = "Sua sessão expirou. Entre novamente.";
-const CHANNELS: Channel[] = ["whatsapp", "email", "phone"];
 
 function refresh(companyId?: string | null) {
   revalidatePath("/abordagens");
@@ -41,58 +39,9 @@ export async function generateOutreachAction(_p: FormState, fd: FormData): Promi
   if (!user) return { message: SESSION };
   const id = uuidSchema.safeParse(fd.get("company_id"));
   if (!id.success) return { message: "Empresa inválida." };
-
-  const supabase = await createClient();
-  const [{ data: company }, { data: audit }, { data: services }, { data: profile }] = await Promise.all([
-    supabase.from("companies").select("id, name, segment, city, phone_normalized, email, do_not_contact, archived_at").eq("id", id.data).maybeSingle(),
-    supabase.from("audits").select("id, summary, observed_facts, hypotheses, opportunities, recommended_service_id")
-      .eq("company_id", id.data).order("version", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("services").select("id, name, description, problems_solved, deliverables").eq("active", true).order("name"),
-    supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
-  ]);
-  if (!company) return { message: "Empresa não encontrada." };
-  if (company.archived_at) return { message: "Empresa arquivada." };
-  if (company.do_not_contact) return { message: "Empresa marcada como “não contatar”: nenhuma abordagem é gerada." };
-  if (!audit) return { message: "Faça primeiro a “Análise com IA”: o SDR escreve a partir dela." };
-
-  const chosen = String(fd.get("channel") ?? "");
-  const channel: Channel = CHANNELS.includes(chosen as Channel) ? (chosen as Channel) : pickChannel(company);
-  const sender = profile?.full_name?.trim() || profile?.email?.split("@")[0] || "Equipe Vexa Flows";
-
-  let result;
-  try {
-    result = await runAi({
-      task: "sdr_draft",
-      system: SDR_SYSTEM,
-      prompt: buildSdrPrompt({ company, audit: audit as unknown as SdrAudit, services: services ?? [], channel, sender }),
-      schema: sdrOutputSchema,
-      toolName: "registrar_abordagem",
-      toolDescription: "Registra o rascunho da primeira abordagem: diagnóstico interno, serviço, assunto, mensagem, perguntas de qualificação e próxima ação.",
-      maxTokens: 1200,
-      companyId: company.id,
-    });
-  } catch (err) {
-    return { message: err instanceof AiError ? err.userMessage : "Falha inesperada ao gerar a abordagem." };
-  }
-
-  const out = result.data;
-  const serviceId = serviceIdFromCode(out.service, services ?? []);
-  const { error } = await supabase.from("outreach_messages").insert({
-    company_id: company.id,
-    audit_id: audit.id,
-    channel,
-    subject: channel === "email" ? out.subject.trim() || null : null,
-    content: out.message.trim(),
-    diagnosis: out.diagnosis,
-    service_id: serviceId,
-    qualification_questions: out.qualification_questions,
-    next_action: out.next_action,
-    warnings: [channelWarning(channel, company.phone_normalized), ...checkMessage(out.message, channel)].filter((x): x is string => Boolean(x)),
-    ai_log_id: result.logId,
-  });
-  if (error) return { message: "A IA respondeu, mas não foi possível salvar o rascunho." };
-  refresh(company.id);
-  return { ok: true, message: `Rascunho criado (${channel === "whatsapp" ? "WhatsApp" : channel === "email" ? "e-mail" : "ligação"}) · custo US$ ${result.cost.toFixed(4)}. Revise e aprove.` };
+  const r = await generateOutreach(await createClient(), id.data, { channel: String(fd.get("channel") ?? ""), senderId: user.id });
+  if (r.ok) refresh(id.data);
+  return { ok: r.ok, message: r.message };
 }
 
 export async function saveOutreachAction(_p: FormState, fd: FormData): Promise<FormState> {

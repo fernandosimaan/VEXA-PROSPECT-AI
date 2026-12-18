@@ -1,0 +1,78 @@
+{
+  "name": "VPA_WF00_Teste_Integracao",
+  "nodes": [
+    {
+      "id": "ece4a661-ff82-44aa-b44e-6628dea4c9c8",
+      "name": "Confirma no CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://crm.vexaflows.com/api/internal/v1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF00_Teste_Integracao"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: $json.body.request_id, operation: \"request.complete\", payload: { request_id: $json.body.request_id, ok: true, result: { n8n: \"ok\", received_at: $now.toISO(), execution_id: String($execution.id) } } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "6c509f0a-f332-41f5-8103-560d2969c641",
+      "name": "Recebe do CRM",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "options": {},
+        "path": "vpa-integracao-teste",
+        "responseMode": "onReceived"
+      },
+      "webhookId": "7b625e58-2258-4f43-a735-54b075c35a02",
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Recebe do CRM": {
+      "main": [
+        [
+          {
+            "node": "Confirma no CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}

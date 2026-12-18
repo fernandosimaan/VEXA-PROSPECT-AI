@@ -76,3 +76,4 @@
 - Hunter/Auditor/SDR extraídos para funções reutilizáveis (`run.ts`); cliente service role só no servidor.
 - Página **Automações** (admin): configuração, teste CRM → n8n → CRM, últimas execuções.
 - Migration `automation`. Workflows `VPA_WF00`, `VPA_WF02`, `VPA_WF04` criados inativos no n8n; exports em `n8n/`.
+- **Checkpoint 6 aprovado pelo usuário (2026-12-18).**

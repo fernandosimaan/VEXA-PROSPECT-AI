@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 6 — Integração n8n (concluída no código; aguardando configuração de segredos + teste do usuário — Checkpoint 6). Etapa 10 aprovada (Checkpoint 9, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 11 — Follow-up e relatórios (em andamento). Etapa 6 aprovada (Checkpoint 6, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -12,7 +12,7 @@
 | Dashboard | Concluída | Aprovada 2026-12-16 |
 | Empresas e contatos | Concluída | Testada pelo usuário — Checkpoint 4 aprovado 2026-12-16 |
 | Pipeline, tarefas, propostas | Concluída | Testada pelo usuário em produção — Checkpoint 5 aprovado 2026-12-18 |
-| Integração n8n | Concluída (código + banco + workflows inativos) | Aguardando segredos no VPS/n8n e teste (Checkpoint 6) |
+| Integração n8n | Concluída | Ponta a ponta + WF02 testados em produção — Checkpoint 6 aprovado 2026-12-18 |
 | Hunter | Concluída | 1ª busca real OK em produção (19 empresas, 2026-12-18) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
 | Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |

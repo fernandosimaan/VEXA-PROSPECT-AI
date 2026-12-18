@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 11 — Follow-up e relatórios (concluída no código; aguardando teste do usuário). Etapa 6 aprovada (Checkpoint 6, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 11 — Follow-up e relatórios (concluída no código; aguardando teste do usuário). Etapa 6 aprovada (Checkpoint 6, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|

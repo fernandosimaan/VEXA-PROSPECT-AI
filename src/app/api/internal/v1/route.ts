@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
     const { data, error } = await db.from("automation_requests")
       .update({ status: r.payload.ok ? "done" : "error", result: (r.payload.result ?? {}) as never, error_message: r.payload.error ?? null, finished_at: new Date().toISOString() })
       .eq("idempotency_key", r.payload.request_id).in("status", ["pending", "running"]).select("id").maybeSingle();
-    if (error || !data) return json({ error: "not_found_or_finished" }, 404);
+    if (error) return json({ error: "database_error", detail: error.message.slice(0, 200) }, 500);
+    if (!data) return json({ error: "not_found_or_finished" }, 404);
     await db.from("automation_logs").insert({ workflow_name: workflow, execution_id: execution, request_id: data.id, status: r.payload.ok ? "success" : "error", error_message: r.payload.error ?? null, finished_at: new Date().toISOString() });
     revalidatePath("/automacoes");
     return json({ ok: true });

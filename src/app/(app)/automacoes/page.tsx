@@ -5,7 +5,7 @@ import { CheckCircle2, CircleDashed } from "lucide-react";
 import { getCurrentUser, isAdmin } from "@/lib/auth/user";
 import { secretConfigured } from "@/lib/automation/protocol";
 import { listAutomationRequests } from "@/lib/automation/queries";
-import { adminConfigured } from "@/lib/supabase/admin";
+import { adminKeyStatus } from "@/lib/supabase/admin";
 import { AccessDenied } from "@/components/access-denied";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -53,9 +53,10 @@ async function Content() {
   const user = await getCurrentUser();
   if (!isAdmin(user)) return <AccessDenied />;
   const rows = await listAutomationRequests();
+  const adminKey = adminKeyStatus();
   const checks = [
     { label: "Segredo compartilhado (N8N_WEBHOOK_SECRET)", ok: secretConfigured(process.env.N8N_WEBHOOK_SECRET) },
-    { label: "Chave de serviço do Supabase (SUPABASE_SERVICE_ROLE_KEY)", ok: adminConfigured() },
+    { label: adminKey === "public_key" ? "Chave de serviço do Supabase (SUPABASE_SERVICE_ROLE_KEY): foi colada a chave pública (sb_publishable_). Use a chave secret (sb_secret_)." : "Chave de serviço do Supabase (SUPABASE_SERVICE_ROLE_KEY)", ok: adminKey === "ok" },
     { label: "URL do webhook de teste do n8n (N8N_WEBHOOK_URL)", ok: Boolean(process.env.N8N_WEBHOOK_URL?.trim()) },
   ];
   const ready = checks.every((c) => c.ok);

@@ -1253,6 +1253,7 @@ export type Database = {
           id: string
           priority: string
           status: string
+          suggestion_key: string | null
           title: string
           updated_at: string
         }
@@ -1269,6 +1270,7 @@ export type Database = {
           id?: string
           priority?: string
           status?: string
+          suggestion_key?: string | null
           title: string
           updated_at?: string
         }
@@ -1284,6 +1286,7 @@ export type Database = {
           id?: string
           priority?: string
           status?: string
+          suggestion_key?: string | null
           title?: string
           updated_at?: string
         }
@@ -1325,9 +1328,32 @@ export type Database = {
     Functions: {
       ai_spend: { Args: { p_period?: string }; Returns: number }
       dashboard_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      deal_reached_stages: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          company_id: string
+          deal_id: string
+          stage: string
+        }[]
+      }
+      followup_suggestions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          company_id: string
+          company_name: string
+          days: number
+          deal_id: string
+          detail: string
+          key: string
+          kind: string
+          priority: string
+          title: string
+        }[]
+      }
       normalize_domain: { Args: { url: string }; Returns: string }
       normalize_phone: { Args: { phone: string }; Returns: string }
       places_usage_month: { Args: { p_sku?: string }; Returns: number }
+      report_overview: { Args: { p_from: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

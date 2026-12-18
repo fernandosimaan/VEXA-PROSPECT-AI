@@ -1,4 +1,6 @@
 import {
+  BarChart3,
+  BellRing,
   Building2,
   ClipboardList,
   FileText,
@@ -27,11 +29,15 @@ export type NavGroup = { title: string; items: NavItem[] };
 export const navigation: NavGroup[] = [
   {
     title: "Visão geral",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, ready: true }],
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, ready: true },
+      { href: "/relatorios", label: "Relatórios", icon: BarChart3, ready: true },
+    ],
   },
   {
     title: "CRM",
     items: [
+      { href: "/acompanhamento", label: "Follow-up", icon: BellRing, ready: true },
       { href: "/empresas", label: "Empresas", icon: Building2, ready: true },
       { href: "/contatos", label: "Contatos", icon: Users, ready: true },
       { href: "/pipeline", label: "Pipeline", icon: KanbanSquare, ready: true },

@@ -151,5 +151,12 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-050 · 2026-12-18 · implementada** — Workflows criados inativos no n8n (prefixo `VPA_`): WF00 teste, WF02 Auditor (dias úteis 9–17h, 5 por hora), WF04 SDR (10h e 15h, até 5 rascunhos de leads com nota ≥ 70). Hunter agendado fica para depois: repetir a mesma busca traz as mesmas 60 empresas; precisa de campanhas com várias regiões/termos. Observado: o Agente Financeiro usa **UazAPI** — candidata natural para o bot (D-037).
 
+## Etapa 11 — Follow-up e relatórios
+**D-051 · 2026-12-18 · implementada** — Follow-up por regras fixas no banco (`followup_suggestions()`, sem IA): abordagem enviada sem resposta há 3+ dias; oportunidade parada além do prazo da etapa (novo/análise 7 d, qualificado 5, abordagem preparada 3, contato 5, respondeu 2, reunião marcada 7, reunião feita 3, proposta 5, negociação 7); rascunho esperando 2+ dias; proposta sem retorno 5+ dias ou vencendo em 3; lead quente (≥ 70) sem abordagem. Exclui "não contatar" e arquivadas.
+
+**D-052 · 2026-12-18 · implementada** — Sugestão vira tarefa com `tasks.suggestion_key` (índice único enquanto pendente): não duplica e some da lista até a tarefa ser concluída/cancelada. Vencimento pela prioridade (alta: amanhã; média: 2 dias; baixa: 3). As tarefas são criadas a partir do cálculo do banco, nunca de dados do navegador.
+
+**D-053 · 2026-12-18 · implementada** — Relatórios em uma função (`report_overview(p_from)`, security invoker): funil (empresas cadastradas no período → analisadas → quentes → abordadas → responderam → reunião → proposta → fechadas, usando etapas alcançadas pelo histórico), vendas (fechadas no período: receita, taxa de ganho, ticket, ciclo, motivos de perda, por responsável), propostas, pipeline aberto, custo de IA (período, por tarefa, 6 meses) e campanhas. Cálculos conferidos com dados controlados (`tests/db/reports_check.sql`).
+
 ## Pendentes
 _(nenhuma)_

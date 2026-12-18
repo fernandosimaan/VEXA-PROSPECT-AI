@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 11 — Follow-up e relatórios (em andamento). Etapa 6 aprovada (Checkpoint 6, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 11 — Follow-up e relatórios (concluída no código; aguardando teste do usuário). Etapa 6 aprovada (Checkpoint 6, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -19,8 +19,8 @@
 | Auditor | Concluída | Testado pelo usuário em produção — Checkpoint 8 aprovado 2026-12-18 |
 | Lead Scoring | Concluída | Idem |
 | SDR | Concluída | Testado pelo usuário em produção — Checkpoint 9 aprovado 2026-12-18 |
-| Follow-up | Pendente | — |
-| Relatórios | Pendente | — |
+| Follow-up | Concluída (código + banco) | Aguardando teste em produção |
+| Relatórios | Concluída (código + banco) | Aguardando teste em produção |
 
 ## Estado atual
 - Etapa 0 commitada localmente (`cb581d6`); remoto `origin` configurado, **push pendente** (GitHub não vinculado ao Claude).
@@ -44,4 +44,4 @@
 2. GitHub não vinculado ao Claude → push manual ou vincular conta.
 
 ## Próxima etapa
-Teste da Etapa 10 (Checkpoint 9 — SDR e abordagens) → Etapa 6 — Integração n8n (ordem combinada), depois Follow-up/Relatórios e Bot WhatsApp (D-037).
+Teste da Etapa 11 → Bot WhatsApp (D-037, fase nova) e Auditoria final (Etapa 12 / Checkpoint 10).

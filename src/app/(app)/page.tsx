@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { BellRing } from "lucide-react";
+import { getSuggestions } from "@/lib/reports/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +14,10 @@ export default function DashboardPage() {
     <>
       <PageHeader title="Dashboard" description="Visão geral da operação comercial, com dados reais do banco." />
 
+      <Suspense fallback={null}>
+        <FollowupBanner />
+      </Suspense>
+
       <Suspense fallback={<MetricsSkeleton />}>
         <DashboardMetrics />
       </Suspense>
@@ -19,6 +26,20 @@ export default function DashboardPage() {
         <AdminStatus />
       </Suspense>
     </>
+  );
+}
+
+/** Aviso de acompanhamentos pendentes (só aparece se houver). */
+async function FollowupBanner() {
+  await getCurrentUser();
+  const items = await getSuggestions();
+  if (items.length === 0) return null;
+  const high = items.filter((i) => i.priority === "high").length;
+  return (
+    <Link href="/acompanhamento" className="mb-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 hover:bg-amber-100">
+      <BellRing className="size-5 shrink-0" aria-hidden />
+      <span><b>{items.length}</b> acompanhamento(s) pendente(s){high ? `, ${high} com prioridade alta` : ""}. Ver Follow-up →</span>
+    </Link>
   );
 }
 

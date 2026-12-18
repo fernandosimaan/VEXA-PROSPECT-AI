@@ -77,3 +77,8 @@
 - Página **Automações** (admin): configuração, teste CRM → n8n → CRM, últimas execuções.
 - Migration `automation`. Workflows `VPA_WF00`, `VPA_WF02`, `VPA_WF04` criados inativos no n8n; exports em `n8n/`.
 - **Checkpoint 6 aprovado pelo usuário (2026-12-18).**
+
+## Etapa 11 — Follow-up e relatórios (2026-12-18)
+- Migration `reports`: `tasks.suggestion_key`, `followup_suggestions()`, `report_overview()`, `deal_reached_stages()`.
+- Página **Follow-up** (CRM): sugestões por prioridade com "Criar tarefa" / "Criar todas"; aviso no Dashboard.
+- Página **Relatórios** (Visão geral): período, KPIs de vendas, funil com conversões, desempenho, motivos de perda, custo de IA (6 meses) e campanhas.

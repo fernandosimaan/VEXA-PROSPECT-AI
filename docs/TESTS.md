@@ -70,3 +70,7 @@
 | 2026-12-18 | 6 — n8n | 1º teste do usuário: n8n recebeu e chamou o CRM (chave OK), mas o CRM gravou com a chave publishable colada em SUPABASE_SERVICE_ROLE_KEY (PATCH 401 nos logs do Supabase). Ajuste: Automações detecta chave pública; API devolve erro de banco em vez de 404 | Corrigir .env |
 | 2026-12-18 | 6 — n8n | Teste ponta a ponta CRM → n8n (VPA_WF00) → CRM em produção pelo usuário: "Concluída · n8n respondeu" | OK |
 | 2026-12-18 | 6 — n8n | VPA_WF02_Auditor executado pelo usuário: audit.request lote 5 → 5/5 concluídas em 57 s (notas 43, 69, 47, 45, 81) | OK |
+| 2026-12-18 | 11 — Follow-up/Relatórios | `tests/db/reports_check.sql` local com dados controlados: 5 sugestões corretas (exclui respondida e "não contatar"), tarefa esconde sugestão e não duplica, funil 6/4/3/2/1/1/2/1, vendas (1 ganha, 1 perdida, receita 1000, 50%), motivos, IA (0,75; 2 chamadas; 1 erro), propostas e campanha (3/3/61,7/2/1/1/1); regressões OK | REPORTS_OK |
+| 2026-12-18 | 11 — Follow-up/Relatórios | Vitest `reports.test.ts` (6): chave de sugestão, tarefa (título, prioridade, vencimento em Brasília), período, percentuais, funil | 179/179 OK |
+| 2026-12-18 | 11 — Follow-up/Relatórios | Migration aplicada no Supabase real; dados reais: funil 20/6/1/1/0/0/0/0, IA US$ 0,0096 (9 chamadas), campanha "Teste 1" 19 encontradas, nota média 59; 1 sugestão (OdontoMaxx lead quente); build 34 páginas | OK |
+| 2026-12-18 | 11 — Follow-up/Relatórios | Teste de uso em produção | Pendente (usuário) |

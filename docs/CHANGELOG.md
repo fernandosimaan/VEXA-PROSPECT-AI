@@ -55,3 +55,4 @@
 - Configurações → "Inteligência artificial": gasto do mês/dia, limites, testar conexão, últimas chamadas.
 - Deploy: `ANTHROPIC_API_KEY`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL_*` no compose.
 - Orçamento de IA: US$ 5/mês (~R$ 30), sem limite diário; Haiku como padrão em todas as tarefas (D-036).
+- Etapa 8 testada em produção pelo usuário: chamada real ao Claude OK (US$ 0,000096).

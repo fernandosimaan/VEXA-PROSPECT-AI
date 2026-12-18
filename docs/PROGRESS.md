@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 8 — Camada de IA (concluída no código; aguardando chave Anthropic + teste do usuário). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 8 — Camada de IA concluída e testada em produção (2026-12-18). Próxima: 9 — Auditor + Lead Scoring. Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -15,7 +15,7 @@
 | Integração n8n | Pendente | Adiada para depois do SDR (ordem combinada) |
 | Hunter | Concluída (código + banco) | 1ª busca real pendente (usuário testa no domínio) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
-| Camada de IA | Concluída (código + banco) | Aguardando `ANTHROPIC_API_KEY` no VPS e "Testar conexão" pelo usuário |
+| Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |
 | Auditor | Pendente | — |
 | Lead Scoring | Pendente | — |
 | SDR | Pendente | — |

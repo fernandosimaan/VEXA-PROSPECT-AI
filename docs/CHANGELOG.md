@@ -61,3 +61,4 @@
 - Migration `auditor`; leitura segura do site; prompt com fontes e catálogo por código; saneamento anti-invenção; reaproveitamento por hash.
 - Empresa: cartão "Análise de IA e nota do lead" (resumo, serviços recomendados, fatos com fonte, hipóteses, cálculo da nota), selo de nota no topo.
 - Lista de empresas: coluna Nota e ordenação "Maior nota". Histórico: "Análise de IA realizada" / "Nota do lead calculada".
+- **Checkpoint 8 aprovado pelo usuário (2026-12-18).** Custo real da análise: US$ 0,0014.

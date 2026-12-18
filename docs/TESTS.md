@@ -56,4 +56,4 @@
 | 2026-12-18 | 9 — Auditor | `tests/db/auditor_check.sql` local: versão, autor, nota copiada para a empresa, histórico resumido (sem "Empresa atualizada"), imutável para vendedor, inativo bloqueado; regressão pipeline/hunter/ai/métricas OK | AUDITOR_OK |
 | 2026-12-18 | 9 — Auditor | Vitest `auditor.test.ts` (42): site próprio × redes sociais, limpeza de utm, celular BR, bloqueio de IPs internos (SSRF), HTML→texto, sinais (WhatsApp/form/Instagram/e-mail/agendamento), links internos, prompt e fontes, saneamento (fonte/serviço inventado), notas e faixas, justificativa; timeline e ordenação | 146/146 OK |
 | 2026-12-18 | 9 — Auditor | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build OK | OK |
-| 2026-12-18 | 9 — Auditor | Análise real (site + Claude) com empresas do Hunter | Pendente (produção, usuário) |
+| 2026-12-18 | 9 — Auditor | Análise real em produção pelo usuário: 6.023/1.672 tokens, US$ 0,0014 (Haiku), resultado aprovado | OK |

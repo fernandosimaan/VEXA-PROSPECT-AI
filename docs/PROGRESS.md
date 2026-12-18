@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 9 — Auditor + Lead Scoring (concluída no código; aguardando teste do usuário em produção). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
+**Etapa atual:** 10 — SDR (em andamento). Etapa 9 aprovada (Checkpoint 8, 2026-12-18). Etapa 5 aprovada (Checkpoint 5, 2026-12-18).
 
 | Fase | Status | Validação |
 |---|---|---|
@@ -16,8 +16,8 @@
 | Hunter | Concluída | 1ª busca real OK em produção (19 empresas, 2026-12-18) |
 | Deploy VPS | Concluída | No ar em https://crm.vexaflows.com (2026-12-18): HTTPS, login, Supabase e Google Places conectados |
 | Camada de IA | Concluída | Chamada real OK em produção (2026-12-18) |
-| Auditor | Concluída (código + banco) | Aguardando teste com empresas reais em produção |
-| Lead Scoring | Concluída (código + banco) | Idem |
+| Auditor | Concluída | Testado pelo usuário em produção — Checkpoint 8 aprovado 2026-12-18 |
+| Lead Scoring | Concluída | Idem |
 | SDR | Pendente | — |
 | Follow-up | Pendente | — |
 | Relatórios | Pendente | — |

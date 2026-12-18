@@ -51,3 +51,4 @@
 | 2026-12-18 | 8 — IA | Vitest `ai.test.ts` (26): preços/custo, pior caso, modelo/provedor por tarefa, orçamento, roteador (sucesso, não configurado, bloqueio, saída inválida, erro registrado), provedor Claude com fetch simulado **só no teste** (pedido, 401, 400, sem créditos, 529 + nova tentativa, resposta cortada, rede), schema de ferramenta, formulário | 104/104 OK |
 | 2026-12-18 | 8 — IA | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build OK | OK |
 | 2026-12-18 | 8 — IA | Chamada real ao Claude ("Testar conexão") | Pendente (chave do usuário) |
+| 2026-12-18 | 8 — IA | Orçamento gravado no Supabase real: global/mês US$ 5,00 ativo, sem limite diário; modelos padrão Haiku; 104 testes OK | OK |

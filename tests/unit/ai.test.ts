@@ -14,7 +14,7 @@ describe("preços e custo", () => {
 
 describe("configuração por tarefa", () => {
   it("modelos padrão e sobrescrita por env", () => {
-    expect(modelFor("audit", {})).toBe("claude-sonnet-5-5");
+    expect(modelFor("audit", {})).toBe("claude-haiku-5-5");
     expect(modelFor("lead_score", {})).toBe("claude-haiku-5-5");
     expect(modelFor("audit", { AI_MODEL_AUDIT: "claude-opus-5-5" })).toBe("claude-opus-5-5");
   });

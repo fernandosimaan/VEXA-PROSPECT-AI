@@ -103,5 +103,7 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
 
 **D-035 · 2026-12-18 · implementada** — `ai_logs` gravado pelo próprio usuário da sessão (RLS: autor = `auth.uid()`, sem update/delete), como `places_usage`. Service role continua fora do app.
 
+**D-036 · 2026-12-18 · decisão do usuário** — Orçamento de IA ≈ R$ 30/mês, sem limite diário. Gravado como **US$ 5,00/mês** em `ai_budgets` (dólar ≈ R$ 5,55 em 18/12/2026; folga para IOF/spread do cartão). Todas as tarefas passam a usar `claude-haiku-5-5` por padrão (substitui D-033); Sonnet fica opcional por env. Observação: a assinatura Claude Pro **não** cobre a API — créditos da API são pagos à parte no console.
+
 ## Pendentes
 _(nenhuma)_

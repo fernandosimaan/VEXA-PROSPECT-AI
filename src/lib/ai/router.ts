@@ -5,7 +5,7 @@ import { positiveNumber, runAiCore, type AiCall, type AiProvider, type AiResult,
 import { createAnthropicProvider } from "@/lib/ai/providers/anthropic";
 
 /** Limite mensal padrão (USD) quando nenhum orçamento foi definido em Configurações. */
-export const defaultMonthlyBudget = () => positiveNumber(process.env.AI_MONTHLY_BUDGET_USD, 10);
+export const defaultMonthlyBudget = () => positiveNumber(process.env.AI_MONTHLY_BUDGET_USD, 5);
 
 function providerById(id: ProviderId): AiProvider | null {
   if (id === "anthropic") return createAnthropicProvider();

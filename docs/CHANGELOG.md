@@ -54,3 +54,4 @@
 - `src/lib/ai/`: contrato `AiProvider`, roteador `runAi` (orçamento, validação zod, log), provedor Claude (fetch, ferramenta forçada, nova tentativa), preços.
 - Configurações → "Inteligência artificial": gasto do mês/dia, limites, testar conexão, últimas chamadas.
 - Deploy: `ANTHROPIC_API_KEY`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL_*` no compose.
+- Orçamento de IA: US$ 5/mês (~R$ 30), sem limite diário; Haiku como padrão em todas as tarefas (D-036).

@@ -59,8 +59,9 @@ export function worstCaseCost(model: string, inputChars: number, maxTokens: numb
 const DEFAULT_MODEL: Record<AiTask, string> = {
   test: "claude-haiku-5-5",
   lead_score: "claude-haiku-5-5",
-  audit: "claude-sonnet-5-5",
-  sdr_draft: "claude-sonnet-5-5",
+  // Haiku em tudo por padrão (orçamento baixo, D-036). Sonnet só por env AI_MODEL_<TAREFA>.
+  audit: "claude-haiku-5-5",
+  sdr_draft: "claude-haiku-5-5",
 };
 
 type Env = Record<string, string | undefined>;

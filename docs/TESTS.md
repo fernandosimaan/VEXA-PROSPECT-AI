@@ -62,3 +62,4 @@
 | 2026-12-18 | 10 — SDR | Migration aplicada no Supabase real; advisors sem alertas novos; lint, typecheck, build (30 páginas); /abordagens sem sessão → 307 login | OK |
 | 2026-12-18 | 10 — SDR | Geração real com Claude + aprovar/enviar em produção | Pendente (usuário) |
 | 2026-12-18 | 10 — SDR | Usuário em produção: geração OK (402 caracteres); número fixo sem WhatsApp detectado no envio → ajustes: mensagens mais curtas, aviso de fixo, botão "Número sem WhatsApp"; 161 testes OK | Ajustado |
+| 2026-12-18 | 10 — SDR | Limpeza autorizada pelo usuário: removidos do Supabase os 3 registros do teste da Odontotal (abordagem "enviada", interação, oportunidade) e suas linhas no histórico; análise e nota mantidas | OK |

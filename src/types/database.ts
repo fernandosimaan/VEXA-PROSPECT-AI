@@ -350,6 +350,60 @@ export type Database = {
           },
         ]
       }
+      bot_settings: {
+        Row: {
+          daily_limit: number
+          enabled_by: string | null
+          id: boolean
+          min_score: number
+          next_outbound_at: string | null
+          outreach_enabled: boolean
+          owner_phone: string | null
+          paused_at: string | null
+          paused_reason: string | null
+          replies_enabled: boolean
+          updated_at: string
+          warmup_started_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          daily_limit?: number
+          enabled_by?: string | null
+          id?: boolean
+          min_score?: number
+          next_outbound_at?: string | null
+          outreach_enabled?: boolean
+          owner_phone?: string | null
+          paused_at?: string | null
+          paused_reason?: string | null
+          replies_enabled?: boolean
+          updated_at?: string
+          warmup_started_on?: string | null
+        }
+        Update: {
+          daily_limit?: number
+          enabled_by?: string | null
+          id?: boolean
+          min_score?: number
+          next_outbound_at?: string | null
+          outreach_enabled?: boolean
+          owner_phone?: string | null
+          paused_at?: string | null
+          paused_reason?: string | null
+          replies_enabled?: boolean
+          updated_at?: string
+          warmup_started_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_settings_enabled_by_fkey"
+            columns: ["enabled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_leads: {
         Row: {
           campaign_id: string
@@ -610,6 +664,112 @@ export type Database = {
           },
         ]
       }
+      conversation_messages: {
+        Row: {
+          ai_log_id: string | null
+          content: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          external_id: string | null
+          id: string
+          kind: string
+          processed: boolean
+          sent_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_log_id?: string | null
+          content?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          external_id?: string | null
+          id?: string
+          kind?: string
+          processed?: boolean
+          sent_by?: string
+        }
+        Update: {
+          ai_log_id?: string | null
+          content?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          external_id?: string | null
+          id?: string
+          kind?: string
+          processed?: boolean
+          sent_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversation_messages_ai_log_id_fkey"
+            columns: ["ai_log_id"]
+            isOneToOne: false
+            referencedRelation: "ai_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversation_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conversations: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          handoff_reason: string | null
+          id: string
+          interest: string | null
+          last_inbound_at: string | null
+          last_outbound_at: string | null
+          phone: string
+          status: string
+          summary: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          handoff_reason?: string | null
+          id?: string
+          interest?: string | null
+          last_inbound_at?: string | null
+          last_outbound_at?: string | null
+          phone: string
+          status?: string
+          summary?: string | null
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          handoff_reason?: string | null
+          id?: string
+          interest?: string | null
+          last_inbound_at?: string | null
+          last_outbound_at?: string | null
+          phone?: string
+          status?: string
+          summary?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversations_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deals: {
         Row: {
           archived_at: string | null
@@ -856,6 +1016,7 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           audit_id: string | null
+          auto_approved: boolean
           channel: string
           company_id: string
           contact_id: string | null
@@ -881,6 +1042,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           audit_id?: string | null
+          auto_approved?: boolean
           channel: string
           company_id: string
           contact_id?: string | null
@@ -905,6 +1067,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           audit_id?: string | null
+          auto_approved?: boolean
           channel?: string
           company_id?: string
           contact_id?: string | null

@@ -16,6 +16,7 @@ Cada etapa termina com teste, atualização de PROGRESS/CHANGELOG/TESTS e pedido
 | 9 | Auditor + Lead Scoring | Análise com fatos/hipóteses/fontes, score determinístico + IA | 8 |
 | 10 | SDR | Rascunhos, aprovação humana | 9 — SDR e abordagens |
 | 11 | Follow-up + Relatórios | Oportunidades paradas, sugestões, relatórios, custos IA | — |
+| 11b | Bot WhatsApp (D-037) | n8n + Z-API/UazAPI + Gemini: 1ª mensagem automática, conversa (texto/áudio/imagem), catálogo, transferência para humano, salvaguardas | Novo checkpoint |
 | 12 | Auditoria final | Relatório priorizado, correções autorizadas | 10 — Sistema completo |
 
 ## Testes por camada

@@ -105,5 +105,12 @@ Motivo: nenhuma dependência nova; resposta sempre validada antes de entrar no C
 
 **D-036 · 2026-12-18 · decisão do usuário** — Orçamento de IA ≈ R$ 30/mês, sem limite diário. Gravado como **US$ 5,00/mês** em `ai_budgets` (dólar ≈ R$ 5,55 em 18/12/2026; folga para IOF/spread do cartão). Todas as tarefas passam a usar `claude-haiku-5-5` por padrão (substitui D-033); Sonnet fica opcional por env. Observação: a assinatura Claude Pro **não** cobre a API — créditos da API são pagos à parte no console.
 
+**D-037 · 2026-12-18 · escopo definido pelo usuário (a implementar após SDR + n8n)** — Bot de atendimento no WhatsApp, ponta a ponta, orquestrado pelo n8n:
+- Canal: API não oficial (Z-API ou UazAPI — confirmar qual). Risco aceito: banimento do número → usar número dedicado, não o principal.
+- IA da conversa: **Gemini** (entende áudio e imagem nativamente; mais barato). Claude segue no Auditor/Scoring/SDR.
+- 1ª mensagem: **totalmente automática** (exceção à regra "rascunho + aprovação humana" do manual, por decisão do usuário), personalizada pelo SDR a partir da auditoria.
+- O bot se apresenta como agente de IA da Vexa, mostra o catálogo, tira dúvidas e qualifica; **transfere para o humano** ao surgir preço, prazo, desconto, negociação, reclamação ou pedido de falar com pessoa.
+- Salvaguardas obrigatórias: limite diário de envios (começar baixo e subir aos poucos), intervalo aleatório entre envios, horário comercial, respeitar `do_not_contact`, opt-out por palavra ("SAIR") que marca não contatar, um único primeiro contato por empresa, tudo registrado em `interactions`, botão de pausar o bot.
+
 ## Pendentes
 _(nenhuma)_

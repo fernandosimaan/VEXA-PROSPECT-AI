@@ -88,3 +88,6 @@
 - Migration `bot`; `src/lib/bot/` (regras, cliente UazAPI, motor de conversa e de primeiro contato); provedor Gemini; operações `whatsapp.inbound`, `whatsapp.process`, `whatsapp.outreach_tick`.
 - Página **Bot WhatsApp** (configuração, situação, conversas) e **conversa** (histórico, assumir/devolver/encerrar).
 - Workflows `VPA_WF05_Bot_Saida` e `VPA_WF06_Bot_Entrada` (inativos). Tudo começa desligado.
+
+## Etapa 12 — Auditoria final (2026-12-19)
+- Relatório `docs/AUDIT.md` com 8 pontos por prioridade; nenhuma correção aplicada sem autorização.

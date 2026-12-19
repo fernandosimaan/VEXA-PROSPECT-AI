@@ -94,3 +94,4 @@
 - Auditoria: correções 1 (backup diário), 4 (limite de logs) e 6 (anon sem EXECUTE) aplicadas com autorização.
 - Backup: cópia automática para o Google Drive a cada 14 dias (rclone, escopo drive.file).
 - Página pública `/privacidade` (exigida pelo Google para publicar o acesso de backup ao Drive).
+- Bot: avisos para mais de um sócio (Fernando e Bertrand).

@@ -174,5 +174,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-060 · 2026-12-19 · implementada** — Cópia externa do backup no Google Drive a cada 14 dias via rclone (Docker) no próprio VPS, escopo `drive.file`, retenção 120 dias. Descartado n8n: o container do n8n não enxerga a pasta de backups e a credencial Google existente é só do Sheets.
 
+**D-061 · 2026-12-19 · implementada** — Avisos do bot para vários sócios: `bot_settings.notify_phones` (até 5). Todos recebem transferências/pausas, nunca são vinculados a empresas nem abordados (com e sem o 9). `owner_phone` fica como legado sincronizado (migration não destrutiva).
+
 ## Pendentes
 _(nenhuma)_

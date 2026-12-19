@@ -357,6 +357,7 @@ export type Database = {
           id: boolean
           min_score: number
           next_outbound_at: string | null
+          notify_phones: string[]
           outreach_enabled: boolean
           owner_phone: string | null
           paused_at: string | null
@@ -372,6 +373,7 @@ export type Database = {
           id?: boolean
           min_score?: number
           next_outbound_at?: string | null
+          notify_phones?: string[]
           outreach_enabled?: boolean
           owner_phone?: string | null
           paused_at?: string | null
@@ -386,6 +388,7 @@ export type Database = {
           id?: boolean
           min_score?: number
           next_outbound_at?: string | null
+          notify_phones?: string[]
           outreach_enabled?: boolean
           owner_phone?: string | null
           paused_at?: string | null

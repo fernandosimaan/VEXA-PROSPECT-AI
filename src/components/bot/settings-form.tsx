@@ -5,11 +5,11 @@ import { resumeBotAction, saveBotSettingsAction } from "@/lib/bot/actions";
 import type { FormState } from "@/lib/auth/validation";
 import { CheckboxField, Field, FormAlert, SubmitButton } from "@/components/ui/form";
 
-type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; owner_phone: string | null };
+type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[] };
 
 export function BotSettingsForm({ s }: { s: S }) {
   const [state, action] = useActionState<FormState, FormData>(saveBotSettingsAction, {});
-  const v = (k: keyof S) => state.values?.[k] ?? String(s[k] ?? "");
+  const v = (k: keyof S) => state.values?.[k] ?? (Array.isArray(s[k]) ? (s[k] as string[]).join(", ") : String(s[k] ?? ""));
   return (
     <form action={action} className="space-y-4">
       {state.message && <FormAlert tone={state.ok ? "success" : "error"}>{state.message}</FormAlert>}
@@ -20,8 +20,9 @@ export function BotSettingsForm({ s }: { s: S }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Nota mínima" name="min_score" inputMode="numeric" defaultValue={v("min_score")} error={state.errors?.min_score} />
         <Field label="Limite diário (após aquecimento)" name="daily_limit" inputMode="numeric" defaultValue={v("daily_limit")} error={state.errors?.daily_limit} />
-        <Field label="Seu WhatsApp para avisos" name="owner_phone" placeholder="5561999998888" defaultValue={v("owner_phone")} error={state.errors?.owner_phone} />
-      </div>
+        </div>
+      <Field label="WhatsApps dos sócios para avisos" name="notify_phones" placeholder="5561999998888, 5561988887777" defaultValue={v("notify_phones")} error={state.errors?.notify_phones}
+        hint="Separe por vírgula. Esses números recebem os avisos e nunca são abordados nem ligados a empresas." />
       <SubmitButton pendingText="Salvando…">Salvar configuração</SubmitButton>
     </form>
   );

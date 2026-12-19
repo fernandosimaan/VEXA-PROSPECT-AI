@@ -40,7 +40,7 @@ async function Content() {
     { label: "Número no Orkesio (UAZAPI_BASE_URL e UAZAPI_INSTANCE_TOKEN)", ok: uazConfigured() },
     { label: `WhatsApp conectado — ${o.whatsapp.detail}`, ok: o.whatsapp.connected },
     { label: `Gemini (GEMINI_API_KEY) — plano ${o.geminiTier === "free" ? "gratuito" : "pago"}`, ok: o.gemini },
-    { label: "Seu WhatsApp para avisos", ok: Boolean(o.settings.owner_phone) },
+    { label: "WhatsApp dos sócios para avisos", ok: (o.settings.notify_phones?.length ?? 0) > 0 },
   ];
 
   return (

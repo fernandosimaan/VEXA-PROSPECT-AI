@@ -28,8 +28,11 @@ async function ownerName(db: Db, userId: string | null): Promise<string> {
 
 async function notifyOwner(db: Db, text: string) {
   const s = await settingsOf(db);
-  if (!s.owner_phone || !uazConfigured()) return;
-  try { await sendText(s.owner_phone, text.slice(0, 1500)); } catch { /* aviso é melhor esforço */ }
+  const phones = partnerPhones(s);
+  if (phones.length === 0 || !uazConfigured()) return;
+  for (const to of phones) {
+    try { await sendText(to, text.slice(0, 1500)); } catch { /* aviso é melhor esforço: um número com falha não impede os outros */ }
+  }
 }
 
 async function saveOutbound(db: Db, conversationId: string, text: string, externalId: string | null, aiLogId: string | null = null) {
@@ -46,9 +49,16 @@ export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opte
  * - se o bot já abordou este número, a empresa abordada;
  * - senão, só se exatamente UMA empresa ativa tiver esse telefone.
  */
-export async function resolveCompany(db: Db, phone: string, ownerPhone: string | null): Promise<{ companyId: string | null; contacted: boolean; reason: string }> {
+/** Números dos sócios (avisos). Aceita o campo legado owner_phone para compatibilidade. */
+export function partnerPhones(s: { notify_phones?: string[] | null; owner_phone?: string | null }): string[] {
+  const list = s.notify_phones?.length ? s.notify_phones : s.owner_phone ? [s.owner_phone] : [];
+  return [...new Set(list)];
+}
+
+export async function resolveCompany(db: Db, phone: string, ownerPhones: string | string[] | null): Promise<{ companyId: string | null; contacted: boolean; reason: string }> {
   const variants = phoneVariants(phone);
-  if (ownerPhone && variants.includes(ownerPhone)) return { companyId: null, contacted: false, reason: "número do dono" };
+  const partners = (Array.isArray(ownerPhones) ? ownerPhones : ownerPhones ? [ownerPhones] : []).flatMap(phoneVariants);
+  if (variants.some((v) => partners.includes(v))) return { companyId: null, contacted: false, reason: "número de sócio" };
   const { data: matches } = await db.from("companies").select("id").in("phone_normalized", variants).is("archived_at", null).limit(5);
   const ids = (matches ?? []).map((m) => m.id);
   if (ids.length === 0) return { companyId: null, contacted: false, reason: "número sem cadastro" };
@@ -69,7 +79,7 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
 
   let { data: conv } = await db.from("conversations").select("id, company_id, status, last_inbound_at").in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
   if (!conv) {
-    const link = await resolveCompany(db, p.phone, s.owner_phone);
+    const link = await resolveCompany(db, p.phone, partnerPhones(s));
     const { data: created } = await db.from("conversations")
       .insert({ phone: p.phone, company_id: link.companyId, summary: link.companyId ? null : `Sem vínculo com empresa (${link.reason}).` })
       .select("id, company_id, status, last_inbound_at").single();
@@ -250,9 +260,10 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   const busyPhones = new Set((convs ?? []).map((x) => x.phone));
   const sentPhones = new Set(mobiles.filter((c) => used.has(c.id)).flatMap((c) => phoneVariants(c.phone_normalized!)));
   // nunca o número do dono; nunca um telefone que já tem conversa ou já recebeu abordagem (mesmo em outra empresa)
+  const partners = new Set(partnerPhones(s).flatMap(phoneVariants));
   const lead = mobiles.find((c) => {
     const v = phoneVariants(c.phone_normalized!);
-    return !used.has(c.id) && !v.some((x) => busyPhones.has(x) || sentPhones.has(x) || x === s.owner_phone);
+    return !used.has(c.id) && !v.some((x) => busyPhones.has(x) || sentPhones.has(x) || partners.has(x));
   });
   if (!lead) return { status: "skipped", reason: "nenhum lead elegível agora" };
 

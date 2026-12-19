@@ -91,3 +91,4 @@
 | 2026-12-19 | 12 — Backup Drive | `/privacidade` pública: 200 sem login (build de produção), rota privada `/bot` continua redirecionando para login; `npm run check` OK | OK |
 | 2026-12-19 | 12 — Backup Drive | Produção: backup diário ativo no VPS e primeira cópia enviada ao Google Drive (vexaflows@gmail.com), confirmada pelo usuário | OK |
 | 2026-12-19 | Bot (produção) | Conversa real com Gemini 3.5 Flash-Lite: 4 respostas com sucesso (~0,8 s, custo 0), 2 mensagens seguidas agrupadas numa resposta, conversa sem vínculo com empresa (D-058) e encerrada ao "não sei se tenho interesse". Falta: áudio e passagem para humano | OK parcial |
+| 2026-12-19 | Bot | Vários sócios (notify_phones): 5 testes novos (aviso aos dois, falha em um não impede o outro, sócio nunca vinculado nem abordado, com/sem 9); 254/254 unitários, `npm run check` OK, bot_check local OK; migration aplicada no Supabase, constraint recusa número inválido | OK |

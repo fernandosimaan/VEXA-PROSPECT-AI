@@ -13,7 +13,7 @@ const settingsSchema = z.object({
   outreach_enabled: z.boolean(),
   min_score: z.coerce.number().int().min(0, "Entre 0 e 100.").max(100, "Entre 0 e 100."),
   daily_limit: z.coerce.number().int().min(1, "Mínimo 1.").max(200, "Máximo 200."),
-  owner_phone: z.union([z.literal(""), phoneSchema]),
+  notify_phones: z.array(phoneSchema).max(5, "No máximo 5 números."),
 });
 
 export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promise<FormState> {
@@ -23,17 +23,22 @@ export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promis
   const values = {
     replies_enabled: fd.get("replies_enabled") === "on", outreach_enabled: fd.get("outreach_enabled") === "on",
     min_score: String(fd.get("min_score") ?? ""), daily_limit: String(fd.get("daily_limit") ?? ""),
-    owner_phone: String(fd.get("owner_phone") ?? "").replace(/\D/g, ""),
+    notify_phones: [...new Set(String(fd.get("notify_phones") ?? "").split(/[,;\n]/).map((x) => x.replace(/\D/g, "")).filter(Boolean))],
   };
   const parsed = settingsSchema.safeParse(values);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: { ...values, replies_enabled: String(values.replies_enabled), outreach_enabled: String(values.outreach_enabled) } };
+  if (!parsed.success) {
+    const errors = fieldErrors(parsed.error);
+    const phoneErr = Object.keys(errors).find((k) => k.startsWith("notify_phones"));
+    if (phoneErr) errors.notify_phones = "Use números com DDI e DDD, ex.: 5561999998888, separados por vírgula.";
+    return { errors, values: { ...values, notify_phones: values.notify_phones.join(", "), replies_enabled: String(values.replies_enabled), outreach_enabled: String(values.outreach_enabled) } };
+  }
   const d = parsed.data;
-  if (d.outreach_enabled && !d.owner_phone) return { errors: { owner_phone: "Informe seu número para receber os avisos antes de ligar os envios." } };
+  if (d.outreach_enabled && d.notify_phones.length === 0) return { errors: { notify_phones: "Informe ao menos um número para receber os avisos antes de ligar os envios." } };
 
   const supabase = await createClient();
   const { data: cur } = await supabase.from("bot_settings").select("outreach_enabled, enabled_by").eq("id", true).single();
   const { error } = await supabase.from("bot_settings").update({
-    ...d, owner_phone: d.owner_phone || null,
+    ...d, owner_phone: d.notify_phones[0] ?? null, // legado, mantido em sincronia
     // quem liga os envios automáticos responde pela aprovação automática das mensagens
     enabled_by: d.outreach_enabled && !cur?.outreach_enabled ? user.id : (cur?.enabled_by ?? user.id),
   }).eq("id", true);

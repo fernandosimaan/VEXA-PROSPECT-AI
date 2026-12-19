@@ -9,7 +9,7 @@ vi.mock("@/lib/ai/router", () => ({ runAi: ai.runAi }));
 const sdr = vi.hoisted(() => ({ generateOutreach: vi.fn() }));
 vi.mock("@/lib/sdr/run", () => ({ generateOutreach: sdr.generateOutreach }));
 
-import { handleInbound, outreachTick, processConversation, resolveCompany } from "@/lib/bot/engine";
+import { handleInbound, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
 
 const OWNER = "5561999990001";
@@ -44,7 +44,7 @@ describe("vínculo conversa ↔ empresa (sem confusão)", () => {
     const { f, db } = setup({ companies: [{ id: "primavia", name: "Consórcios Primavia", phone_normalized: OWNER }], deals: [{ company_id: "primavia", stage: "qualified" }] });
     const r = await handleInbound(db, wh("556199990001", "M1")); // WhatsApp sem o 9
     expect(r.status).toBe("stored");
-    expect(f.rows("conversations")[0]).toMatchObject({ company_id: null, summary: expect.stringContaining("número do dono") });
+    expect(f.rows("conversations")[0]).toMatchObject({ company_id: null, summary: expect.stringContaining("número de sócio") });
     expect(f.rows("deals")[0].stage).toBe("qualified");
     expect(f.rows("interactions")).toHaveLength(0);
   });
@@ -334,5 +334,48 @@ describe("primeiro contato automático", () => {
     const opted = ["5561900000031", "5561900000032", "5561900000033"].map((phone) => ({ phone, status: "opted_out", updated_at: "2026-12-18T12:30:00.000Z" }));
     const { db } = setup({ companies: [lead({ id: "L" })], conversations: opted });
     expect((await outreachTick(db, WEEKDAY)).status).toBe("paused");
+  });
+});
+
+describe("vários sócios recebem avisos (notify_phones)", () => {
+  const SOCIO = "5561999990002";
+  it("partnerPhones usa notify_phones, cai no legado e remove duplicados", () => {
+    expect(partnerPhones({ notify_phones: [OWNER, SOCIO, OWNER], owner_phone: OWNER })).toEqual([OWNER, SOCIO]);
+    expect(partnerPhones({ notify_phones: [], owner_phone: OWNER })).toEqual([OWNER]);
+    expect(partnerPhones({ notify_phones: null, owner_phone: null })).toEqual([]);
+  });
+  it("número de qualquer sócio (com ou sem o 9) nunca é vinculado a empresa", async () => {
+    const { db } = setup({ companies: [{ id: "x", name: "Empresa X", phone_normalized: "556199990002" }] });
+    const r = await resolveCompany(db, "556199990002", [OWNER, SOCIO]);
+    expect(r.companyId).toBeNull();
+    expect(r.reason).toBe("número de sócio");
+  });
+  it("número que não é de sócio continua sendo resolvido normalmente", async () => {
+    const { db } = setup({ companies: [{ id: "x", name: "Empresa X", phone_normalized: "5561988887777" }] });
+    expect((await resolveCompany(db, "5561988887777", [OWNER, SOCIO])).companyId).toBe("x");
+  });
+});
+
+describe("avisos e abordagem com dois sócios", () => {
+  const SOCIO = "5561999990002";
+  it("transferência avisa os dois sócios; falha no envio para um não impede o outro", async () => {
+    const { db } = setup({ bot_settings: [settings({ notify_phones: [OWNER, SOCIO] })] });
+    uaz.sendText.mockImplementation(async (to: string) => { if (to === OWNER) throw new Error("falhou"); return "X"; });
+    ai.runAi.mockResolvedValue(reply({ reply: "Vou chamar a equipe.", handoff: true, handoff_reason: "Pediu humano", interest: "high" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const to = uaz.sendText.mock.calls.map((c) => c[0]);
+    expect(to).toEqual(expect.arrayContaining([OWNER, SOCIO]));
+    expect(to.filter((x) => x === SOCIO)).toHaveLength(1);
+  });
+  it("a abordagem automática nunca escolhe o número do sócio (nem a variante sem o 9)", async () => {
+    const { db } = setup({
+      bot_settings: [settings({ notify_phones: [OWNER, SOCIO] })],
+      companies: [
+        lead({ id: "socio", lead_score: 99, phone_normalized: "556199990002" }),
+        lead({ id: "certo", name: "Lead Certo", lead_score: 70, phone_normalized: "5561900000006" }),
+      ],
+    });
+    expect(await outreachTick(db, WEEKDAY)).toMatchObject({ status: "sent", company: "Lead Certo" });
   });
 });

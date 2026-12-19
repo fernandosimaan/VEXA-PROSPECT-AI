@@ -96,3 +96,4 @@
 - Página pública `/privacidade` (exigida pelo Google para publicar o acesso de backup ao Drive).
 - Bot: avisos para mais de um sócio (Fernando e Bertrand).
 - Etapa 13.1/13.2: página Agenda (horários, bloqueios, regras, reuniões, marcação manual) e integração com Google Agenda + Meet. Privilégios de API endurecidos.
+- Correção: página Agenda caía ao abrir (constante importada de componente cliente). Guarda automática contra esse tipo de erro.

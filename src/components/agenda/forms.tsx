@@ -5,9 +5,9 @@ import type { FormState } from "@/lib/auth/validation";
 import {
   addAvailabilityAction, addBlockAction, bookMeetingAction, cancelMeetingAction, disconnectGoogleAction, saveAgendaRulesAction,
 } from "@/lib/agenda/actions";
+import { WEEKDAYS } from "@/lib/agenda/slots";
 import { Field, FormAlert, SelectField, SubmitButton, TextareaField } from "@/components/ui/form";
 
-export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 function useForm(action: (p: FormState, fd: FormData) => Promise<FormState>) {
   const [state, run] = useActionState<FormState, FormData>(action, {});

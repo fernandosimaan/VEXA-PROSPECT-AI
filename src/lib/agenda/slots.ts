@@ -4,6 +4,8 @@ export type AgendaRules = { meeting_minutes: number; buffer_minutes: number; min
 export type WeeklyRule = { weekday: number; start_time: string; end_time: string };
 export type Interval = { start: Date; end: Date };
 
+export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
 const OFFSET_H = 3; // UTC = horário de Brasília + 3h
 const MIN = 60_000;
 const DAY = 86_400_000;

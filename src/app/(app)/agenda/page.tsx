@@ -4,9 +4,9 @@ import { connection } from "next/server";
 import { CalendarCheck2, CircleDashed, Trash2, Video } from "lucide-react";
 import { getCurrentUser, isAdmin } from "@/lib/auth/user";
 import { getAgendaOverview } from "@/lib/agenda/queries";
-import { formatSlot, WEEKDAYS } from "@/lib/agenda/slots";
-import { removeAvailabilityAction, removeBlockAction, setMeetingStatusAction } from "@/lib/agenda/actions";
-import { AvailabilityForm, BlockForm, BookForm, CancelMeetingButton, DisconnectGoogleButton, RulesForm } from "@/components/agenda/forms";
+import { formatRanges, formatSlot, WEEKDAYS } from "@/lib/agenda/slots";
+import { removeBlockAction, removeDateHoursAction, setMeetingStatusAction } from "@/lib/agenda/actions";
+import { BlockForm, DateHoursForm, BookForm, CancelMeetingButton, DisconnectGoogleButton, RulesForm, WeekForm } from "@/components/agenda/forms";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { FormAlert } from "@/components/ui/form";
@@ -26,7 +26,16 @@ const GOOGLE_MSG: Record<string, { tone: "success" | "error"; text: string }> = 
   nao_configurado: { tone: "error", text: "Faltam GOOGLE_OAUTH_CLIENT_ID e GOOGLE_OAUTH_CLIENT_SECRET no servidor." },
 };
 const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
-const hm = (t: string) => t.slice(0, 5);
+const dayHour = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const timeOf = (d: Date) => dayHour.format(d).split(" ").pop()!.replace(",", "");
+/** "24/12/26" (dia inteiro), "24/12/26 a 26/12/26" ou "22/12 10:00 → 11:30" */
+function blockLabel(startIso: string, endIso: string) {
+  const s = new Date(startIso), e = new Date(endIso);
+  const wholeDays = timeOf(s) === "00:00" && timeOf(e) === "00:00";
+  if (!wholeDays) return `${dayHour.format(s)} → ${day.format(s) === day.format(e) ? timeOf(e) : dayHour.format(e)}`;
+  const last = new Date(e.getTime() - 1);
+  return day.format(s) === day.format(last) ? `${day.format(s)} (dia inteiro)` : `${day.format(s)} a ${day.format(last)}`;
+}
 
 export default function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   return (
@@ -118,26 +127,16 @@ async function Content({ searchParams }: { searchParams: PageProps<"/agenda">["s
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="min-w-0">
-          <CardHeader title="Horários de atendimento" description="Faixas semanais em que aceitamos reuniões (horário de Brasília)." />
+          <CardHeader title="Horários de atendimento" description="Semana padrão (horário de Brasília). Vários intervalos por dia." />
           <CardBody className="space-y-4">
-            <ul className="space-y-1.5">
-              {WEEKDAYS.map((label, wd) => {
-                const items = o.weekly.filter((w) => w.weekday === wd);
-                return (
-                  <li key={wd} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="w-16 shrink-0 font-medium text-ink">{label.slice(0, 3)}</span>
-                    {items.length === 0 ? <span className="text-muted">—</span> : items.map((w) => (
-                      <span key={w.id} className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-ink">
-                        {hm(w.start_time)}–{hm(w.end_time)}
-                        {admin && <form action={removeAvailabilityAction} className="inline-flex"><input type="hidden" name="id" value={w.id} />
-                          <button aria-label={`Remover ${label} ${hm(w.start_time)}`} className="text-muted hover:text-red-600"><Trash2 className="size-3.5" aria-hidden /></button></form>}
-                      </span>
-                    ))}
-                  </li>
-                );
-              })}
-            </ul>
-            {admin && <AvailabilityForm />}
+            {admin ? <WeekForm initial={WEEKDAYS.map((_, wd) => formatRanges(o.weekly.filter((w) => w.weekday === wd)))} /> : (
+              <ul className="space-y-1.5">
+                {WEEKDAYS.map((label, wd) => (
+                  <li key={wd} className="flex gap-2 text-sm"><span className="w-16 shrink-0 font-medium text-ink">{label.slice(0, 3)}</span>
+                    <span className="text-muted">{formatRanges(o.weekly.filter((w) => w.weekday === wd)) || "—"}</span></li>
+                ))}
+              </ul>
+            )}
           </CardBody>
         </Card>
 
@@ -148,7 +147,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/agenda">["s
               <ul className="space-y-1.5">
                 {o.blocks.map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-2 text-sm text-ink">
-                    <span>{day.format(new Date(b.starts_at))}{day.format(new Date(new Date(b.ends_at).getTime() - 1)) !== day.format(new Date(b.starts_at)) && ` a ${day.format(new Date(new Date(b.ends_at).getTime() - 1))}`}{b.reason && ` · ${b.reason}`}</span>
+                    <span>{blockLabel(b.starts_at, b.ends_at)}{b.reason && ` · ${b.reason}`}</span>
                     <form action={removeBlockAction}><input type="hidden" name="id" value={b.id} />
                       <button aria-label="Remover bloqueio" className="text-muted hover:text-red-600"><Trash2 className="size-4" aria-hidden /></button></form>
                   </li>
@@ -159,6 +158,24 @@ async function Content({ searchParams }: { searchParams: PageProps<"/agenda">["s
           </CardBody>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader title="Horário especial por data" description="Para um dia diferente do normal (ex.: sábado de plantão, ou só à noite numa terça). Substitui a semana só nesse dia." />
+        <CardBody className="space-y-4">
+          {o.dateHours.length > 0 && (
+            <ul className="space-y-1.5">
+              {Object.entries(o.dateHours.reduce<Record<string, typeof o.dateHours>>((acc, r) => ((acc[r.day] ??= []).push(r), acc), {})).map(([d, rs]) => (
+                <li key={d} className="flex items-center justify-between gap-2 text-sm text-ink">
+                  <span><b>{WEEKDAYS[new Date(`${d}T12:00:00Z`).getUTCDay()].slice(0, 3)} {d.split("-").reverse().slice(0, 2).join("/")}</b> · {formatRanges(rs ?? [])}</span>
+                  <form action={removeDateHoursAction}><input type="hidden" name="day" value={d} />
+                    <button aria-label="Remover horário especial" className="text-muted hover:text-red-600"><Trash2 className="size-4" aria-hidden /></button></form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DateHoursForm />
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader title="Regras" description={admin ? "Valem para o bot e para marcações manuais." : "Somente leitura."} />

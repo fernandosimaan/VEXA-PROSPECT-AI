@@ -58,3 +58,38 @@ describe("opções para o cliente", () => {
   });
   it("lista vazia devolve vazio", () => expect(pickOptions([])).toEqual([]));
 });
+
+describe("faixas flexíveis", () => {
+  it("entende vários jeitos de digitar e ordena", async () => {
+    const { parseRanges } = await import("@/lib/agenda/slots");
+    expect(parseRanges("15-19, 8-12")).toEqual({ ok: true, ranges: [{ start_time: "08:00", end_time: "12:00" }, { start_time: "15:00", end_time: "19:00" }] });
+    expect(parseRanges("08:00–12:00; 15h às 19h30")).toEqual({ ok: true, ranges: [{ start_time: "08:00", end_time: "12:00" }, { start_time: "15:00", end_time: "19:30" }] });
+    expect(parseRanges("8h30-10 e 13-14")).toEqual({ ok: true, ranges: [{ start_time: "08:30", end_time: "10:00" }, { start_time: "13:00", end_time: "14:00" }] });
+    expect(parseRanges("")).toEqual({ ok: true, ranges: [] });
+    expect(parseRanges("fechado")).toEqual({ ok: true, ranges: [] });
+  });
+  it("recusa faixas inválidas ou sobrepostas", async () => {
+    const { parseRanges } = await import("@/lib/agenda/slots");
+    expect(parseRanges("12-8").ok).toBe(false);
+    expect(parseRanges("8-12, 11-14").ok).toBe(false);
+    expect(parseRanges("25-26").ok).toBe(false);
+    expect(parseRanges("manhã").ok).toBe(false);
+  });
+  it("8–12 e 15–19: oferece 11:30 e pula direto para 15:00", () => {
+    const w: WeeklyRule[] = [{ weekday: 1, start_time: "08:00", end_time: "12:00" }, { weekday: 1, start_time: "15:00", end_time: "19:00" }];
+    const s = freeSlots({ ...base, weekly: w, rules: { ...rules, min_notice_hours: 0 }, now: bsb("2026-12-21T11:00:00") }).slice(0, 3).map(iso);
+    expect(s).toEqual(["seg. 21/12 às 11:00", "seg. 21/12 às 11:30", "seg. 21/12 às 15:00"]);
+  });
+  it("horário especial numa data substitui o semanal só naquele dia (inclusive sábado)", () => {
+    const dateRules = [{ day: "2026-12-22", start_time: "19:00", end_time: "20:00" }, { day: "2026-12-26", start_time: "10:00", end_time: "11:00" }];
+    const s = freeSlots({ ...base, dateRules, now: bsb("2026-12-21T19:00:00") }).map(iso);
+    expect(s.filter((x) => x.includes("22/12"))).toEqual(["ter. 22/12 às 19:00", "ter. 22/12 às 19:30"]);
+    expect(s.filter((x) => x.includes("26/12"))).toEqual(["sáb. 26/12 às 10:00", "sáb. 26/12 às 10:30"]);
+    expect(s.some((x) => x.includes("23/12 às 09:00"))).toBe(true); // outros dias seguem o semanal
+  });
+  it("bloqueio de algumas horas tira só aquele trecho", () => {
+    const blocks = [{ start: bsb("2026-12-22T09:00:00"), end: bsb("2026-12-22T10:00:00") }];
+    const s = freeSlots({ ...base, blocks, now: bsb("2026-12-21T19:00:00") }).filter((x) => iso(x).includes("22/12")).slice(0, 2).map(iso);
+    expect(s).toEqual(["ter. 22/12 às 10:00", "ter. 22/12 às 10:30"]);
+  });
+});

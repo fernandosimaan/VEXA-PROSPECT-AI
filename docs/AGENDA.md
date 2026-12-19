@@ -3,9 +3,9 @@
 Reuniões de 30 min com Google Meet no Google Agenda de vexaflows@gmail.com, marcadas pelo bot (13.3) ou pela equipe (página **Agenda**).
 
 ## Como um horário é considerado livre (`src/lib/agenda/slots.ts`, código convencional)
-- Cabe inteiro numa faixa semanal (`agenda_availability`; padrão seg–sex 9h–12h e 14h–18h), na grade de 30 min a partir do início da faixa.
+- Cabe inteiro numa faixa do dia, na grade de 30 min a partir do início da faixa. Faixas do dia = **horário especial da data** (`agenda_date_hours`) se houver; senão as faixas semanais (`agenda_availability`; padrão seg–sex 9h–12h e 14h–18h). Cada dia aceita vários intervalos, digitados livremente ("8-12, 15-19").
 - Respeita antecedência mínima (3 h) e limite de dias à frente (14).
-- Não toca nenhum bloqueio (`agenda_blocks`, dias inteiros em Brasília).
+- Não toca nenhum bloqueio (`agenda_blocks`: dia inteiro, vários dias ou só algumas horas).
 - Fica a ≥ 15 min de qualquer compromisso ocupado: reuniões `scheduled` do CRM **e** eventos do Google Agenda (freeBusy, inclui compromissos pessoais).
 - Fuso fixo UTC-3 (Brasília não tem horário de verão desde 2019).
 

@@ -3,16 +3,18 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { createMeetEvent, deleteEvent, googleBusy, GoogleError } from "@/lib/agenda/google";
-import { freeSlots, isStillFree, type AgendaRules, type Interval, type WeeklyRule } from "@/lib/agenda/slots";
+import { freeSlots, isStillFree, type AgendaRules, type DateRule, type Interval, type WeeklyRule } from "@/lib/agenda/slots";
 
 type Db = SupabaseClient<Database>;
 const DAY = 86_400_000;
 
 /** Regras + compromissos ocupados (reuniões marcadas e Google Agenda) para o período da agenda. */
 export async function agendaContext(db: Db, now = new Date()) {
-  const [{ data: rules }, { data: weekly }, { data: blocks }, { data: meetings }] = await Promise.all([
+  const today = new Date(now.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+  const [{ data: rules }, { data: weekly }, { data: dateRules }, { data: blocks }, { data: meetings }] = await Promise.all([
     db.from("agenda_settings").select("meeting_minutes, buffer_minutes, min_notice_hours, horizon_days").eq("id", true).single(),
     db.from("agenda_availability").select("weekday, start_time, end_time"),
+    db.from("agenda_date_hours").select("day, start_time, end_time").gte("day", today),
     db.from("agenda_blocks").select("starts_at, ends_at").gte("ends_at", now.toISOString()),
     db.from("meetings").select("starts_at, ends_at, google_event_id").eq("status", "scheduled").gte("ends_at", now.toISOString()),
   ]);
@@ -25,7 +27,7 @@ export async function agendaContext(db: Db, now = new Date()) {
     ...google,
   ];
   return {
-    now, rules: rules as AgendaRules, weekly: (weekly ?? []) as WeeklyRule[],
+    now, rules: rules as AgendaRules, weekly: (weekly ?? []) as WeeklyRule[], dateRules: (dateRules ?? []) as DateRule[],
     blocks: (blocks ?? []).map((b) => ({ start: new Date(b.starts_at), end: new Date(b.ends_at) })), busy,
   };
 }

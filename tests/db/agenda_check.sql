@@ -38,6 +38,9 @@ begin
   insert into public.agenda_blocks (starts_at, ends_at, reason) values ('2027-01-06 00:00-03', '2027-01-07 00:00-03', 'Feriado');
   begin insert into public.agenda_blocks (starts_at, ends_at, created_by) values ('2027-01-08 00:00-03', '2027-01-09 00:00-03', a); raise exception 'FALHA bloqueio em nome de outro';
   exception when insufficient_privilege then null; end;
+  insert into public.agenda_date_hours (day, start_time, end_time) values ('2027-01-09', '08:00', '12:00');
+  begin insert into public.agenda_date_hours (day, start_time, end_time, created_by) values ('2027-01-10', '08:00', '12:00', a); raise exception 'FALHA horário especial em nome de outro';
+  exception when insufficient_privilege then null; end;
   update public.meetings set status = 'cancelled' where title = 'C'; get diagnostics n = row_count;
   if n <> 1 then raise exception 'FALHA vendedor não cancelou'; end if;
 
@@ -49,5 +52,5 @@ begin
   execute 'set local role anon';
   begin perform 1 from public.meetings; raise exception 'FALHA anon leu';
   exception when insufficient_privilege then null; end;
-  raise exception 'AGENDA_OK: sem sobreposição (banco), reunião só pelo servidor, credencial do Google invisível, regras/horários só admin, bloqueios em nome próprio, anon bloqueado';
+  raise exception 'AGENDA_OK: sem sobreposição (banco), reunião só pelo servidor, credencial do Google invisível, regras/horários só admin, bloqueios e horários especiais em nome próprio, anon bloqueado';
 end $$;

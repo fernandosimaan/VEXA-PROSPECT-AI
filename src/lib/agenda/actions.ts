@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
-import { atBrasilia } from "@/lib/agenda/slots";
+import { atBrasilia, parseRanges, WEEKDAYS } from "@/lib/agenda/slots";
 import { bookMeeting, cancelMeeting } from "@/lib/agenda/service";
 import { disconnectGoogle } from "@/lib/agenda/google";
 
@@ -34,49 +34,91 @@ export async function saveAgendaRulesAction(_p: FormState, fd: FormData): Promis
   return { ok: true, message: "Regras salvas." };
 }
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM.");
-const availabilitySchema = z.object({ weekday: z.coerce.number().int().min(0).max(6), start_time: time, end_time: time })
-  .refine((v) => v.end_time > v.start_time, { path: ["end_time"], message: "O fim precisa ser depois do início." });
-
-export async function addAvailabilityAction(_p: FormState, fd: FormData): Promise<FormState> {
+/** Salva a semana inteira: um campo por dia com faixas livres ("8-12, 15-19"; vazio = sem atendimento). */
+export async function saveWeekAction(_p: FormState, fd: FormData): Promise<FormState> {
   const user = await getActionUser();
   if (!user) return { message: "Sua sessão expirou. Entre novamente." };
-  if (user.role !== "admin") return { message: "Somente administradores alteram os horários." };
-  const values = { weekday: String(fd.get("weekday") ?? ""), start_time: String(fd.get("start_time") ?? ""), end_time: String(fd.get("end_time") ?? "") };
-  const parsed = availabilitySchema.safeParse(values);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  if (user.role !== "admin") return { message: "Somente administradores alteram os horários semanais." };
+  const values: Record<string, string> = {};
+  const errors: Record<string, string> = {};
+  const parsed: { weekday: number; start_time: string; end_time: string }[] = [];
+  for (let wd = 0; wd < 7; wd++) {
+    const k = `day_${wd}`;
+    values[k] = String(fd.get(k) ?? "");
+    const r = parseRanges(values[k]);
+    if (!r.ok) errors[k] = r.error;
+    else parsed.push(...r.ranges.map((x) => ({ weekday: wd, ...x })));
+  }
+  if (Object.keys(errors).length) return { errors, values };
+  // aplica só a diferença (não apaga a semana inteira para recriar)
   const supabase = await createClient();
-  const { data: same } = await supabase.from("agenda_availability").select("start_time, end_time").eq("weekday", parsed.data.weekday);
-  const clash = (same ?? []).some((r) => parsed.data.start_time < r.end_time.slice(0, 5) && r.start_time.slice(0, 5) < parsed.data.end_time);
-  if (clash) return { errors: { start_time: "Essa faixa encosta em outra do mesmo dia." }, values };
-  const { error } = await supabase.from("agenda_availability").insert(parsed.data);
-  if (error) return { message: "Não foi possível adicionar.", values };
+  const { data: cur } = await supabase.from("agenda_availability").select("id, weekday, start_time, end_time");
+  const key = (r: { weekday: number; start_time: string; end_time: string }) => `${r.weekday}|${r.start_time.slice(0, 5)}|${r.end_time.slice(0, 5)}`;
+  const wanted = new Set(parsed.map(key));
+  const have = new Set((cur ?? []).map(key));
+  const remove = (cur ?? []).filter((r) => !wanted.has(key(r))).map((r) => r.id);
+  const add = parsed.filter((r) => !have.has(key(r)));
+  if (remove.length) {
+    const { error } = await supabase.from("agenda_availability").delete().in("id", remove);
+    if (error) return { message: "Não foi possível salvar.", values };
+  }
+  if (add.length) {
+    const { error } = await supabase.from("agenda_availability").insert(add);
+    if (error) return { message: "Não foi possível salvar.", values };
+  }
   done();
-  return { ok: true, message: "Horário adicionado." };
+  return { ok: true, message: "Horários da semana salvos." };
 }
 
-export async function removeAvailabilityAction(fd: FormData): Promise<void> {
+/** Horário especial numa data (substitui o semanal só naquele dia). */
+export async function saveDateHoursAction(_p: FormState, fd: FormData): Promise<FormState> {
   const user = await getActionUser();
-  const id = uuidSchema.safeParse(fd.get("id"));
-  if (!user || user.role !== "admin" || !id.success) return;
-  await (await createClient()).from("agenda_availability").delete().eq("id", id.data);
+  if (!user) return { message: "Sua sessão expirou. Entre novamente." };
+  const values = { day: String(fd.get("day") ?? ""), ranges: String(fd.get("ranges") ?? "") };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.day)) return { errors: { day: "Escolha a data." }, values };
+  const today = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+  if (values.day < today) return { errors: { day: "A data já passou." }, values };
+  const r = parseRanges(values.ranges);
+  if (!r.ok) return { errors: { ranges: r.error }, values };
+  if (r.ranges.length === 0) return { errors: { ranges: "Informe as faixas. Para não atender o dia inteiro, use Bloqueios." }, values };
+  const supabase = await createClient();
+  await supabase.from("agenda_date_hours").delete().eq("day", values.day);
+  const { error } = await supabase.from("agenda_date_hours").insert(r.ranges.map((x) => ({ day: values.day, ...x, created_by: user.id })));
+  if (error) return { message: "Não foi possível salvar.", values };
+  done();
+  const [y, m, d] = values.day.split("-").map(Number);
+  return { ok: true, message: `Horário especial salvo para ${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()].toLowerCase()}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}.` };
+}
+
+export async function removeDateHoursAction(fd: FormData): Promise<void> {
+  const user = await getActionUser();
+  const day = String(fd.get("day") ?? "");
+  if (!user || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  await (await createClient()).from("agenda_date_hours").delete().eq("day", day);
   done();
 }
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
-const blockSchema = z.object({ from: date, to: date, reason: z.string().trim().max(200).optional() })
-  .refine((v) => v.to >= v.from, { path: ["to"], message: "A data final precisa ser igual ou depois da inicial." });
+const optTime = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, "Use HH:MM.");
+const blockSchema = z.object({ from: date, to: date, from_time: optTime, to_time: optTime, reason: z.string().trim().max(200).optional() })
+  .refine((v) => v.to >= v.from, { path: ["to"], message: "A data final precisa ser igual ou depois da inicial." })
+  .refine((v) => `${v.to} ${v.to_time || "24:00"}` > `${v.from} ${v.from_time || "00:00"}`, { path: ["to_time"], message: "O fim precisa ser depois do início." });
 
 export async function addBlockAction(_p: FormState, fd: FormData): Promise<FormState> {
   const user = await getActionUser();
   if (!user) return { message: "Sua sessão expirou. Entre novamente." };
-  const values = { from: String(fd.get("from") ?? ""), to: String(fd.get("to") ?? "") || String(fd.get("from") ?? ""), reason: String(fd.get("reason") ?? "") };
+  const values = {
+    from: String(fd.get("from") ?? ""), to: String(fd.get("to") ?? "") || String(fd.get("from") ?? ""),
+    from_time: String(fd.get("from_time") ?? ""), to_time: String(fd.get("to_time") ?? ""), reason: String(fd.get("reason") ?? ""),
+  };
   const parsed = blockSchema.safeParse(values);
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
   const [fy, fm, fd2] = parsed.data.from.split("-").map(Number);
   const [ty, tm, td] = parsed.data.to.split("-").map(Number);
+  const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
   const { error } = await (await createClient()).from("agenda_blocks").insert({
-    starts_at: atBrasilia(fy, fm - 1, fd2, 0).toISOString(), ends_at: atBrasilia(ty, tm - 1, td + 1, 0).toISOString(),
+    starts_at: atBrasilia(fy, fm - 1, fd2, parsed.data.from_time ? mins(parsed.data.from_time) : 0).toISOString(),
+    ends_at: parsed.data.to_time ? atBrasilia(ty, tm - 1, td, mins(parsed.data.to_time)).toISOString() : atBrasilia(ty, tm - 1, td + 1, 0).toISOString(),
     reason: parsed.data.reason || null, created_by: user.id,
   });
   if (error) return { message: "Não foi possível bloquear.", values };

@@ -15,7 +15,7 @@ const weekly = [1, 2, 3, 4, 5].flatMap((d) => [{ weekday: d, start_time: "09:00:
 function setup(extra: Record<string, Record<string, unknown>[]> = {}) {
   const f = fakeSupabase({
     agenda_settings: [{ id: true, meeting_minutes: 30, buffer_minutes: 15, min_notice_hours: 3, horizon_days: 14 }],
-    agenda_availability: weekly, agenda_blocks: [], meetings: [], ...extra,
+    agenda_availability: weekly, agenda_date_hours: [], agenda_blocks: [], meetings: [], ...extra,
   });
   return { f, db: f.client as never };
 }
@@ -35,6 +35,11 @@ describe("agenda: horários e marcação", () => {
     const { db } = setup({ meetings: [{ status: "scheduled", starts_at: bsb("2026-12-21T14:00:00").toISOString(), ends_at: bsb("2026-12-21T14:30:00").toISOString() }] });
     const s = await availableSlots(db, { limit: 1 });
     expect(s[0].toISOString()).toBe(bsb("2026-12-21T15:00:00").toISOString());
+  });
+  it("horário especial cadastrado numa data é usado pelo cálculo (sábado de plantão)", async () => {
+    const { db } = setup({ agenda_date_hours: [{ day: "2026-12-26", start_time: "10:00:00", end_time: "11:00:00" }] });
+    const s = await availableSlots(db);
+    expect(s.filter((d) => d.toISOString().startsWith("2026-12-26")).map((d) => d.toISOString())).toEqual(["2026-12-26T13:00:00.000Z", "2026-12-26T13:30:00.000Z"]);
   });
   it("marca: cria evento com Meet no Google e grava a reunião ligada à empresa/conversa", async () => {
     const { f, db } = setup();

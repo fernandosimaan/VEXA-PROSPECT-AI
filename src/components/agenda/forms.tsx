@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import type { FormState } from "@/lib/auth/validation";
 import {
-  addAvailabilityAction, addBlockAction, bookMeetingAction, cancelMeetingAction, disconnectGoogleAction, saveAgendaRulesAction,
+  addBlockAction, saveDateHoursAction, saveWeekAction, bookMeetingAction, cancelMeetingAction, disconnectGoogleAction, saveAgendaRulesAction,
 } from "@/lib/agenda/actions";
 import { WEEKDAYS } from "@/lib/agenda/slots";
 import { Field, FormAlert, SelectField, SubmitButton, TextareaField } from "@/components/ui/form";
@@ -31,16 +31,35 @@ export function RulesForm({ r }: { r: { meeting_minutes: number; buffer_minutes:
   );
 }
 
-export function AvailabilityForm() {
-  const { state, run, v, e } = useForm(addAvailabilityAction);
+export function WeekForm({ initial }: { initial: string[] }) {
+  const { state, run, v, e } = useForm(saveWeekAction);
   return (
     <form action={run} className="space-y-3">
       <Alert s={state} />
-      <div className="grid gap-3 sm:grid-cols-4 sm:items-end">
-        <SelectField label="Dia" name="weekday" defaultValue={v("weekday", "1")} options={WEEKDAYS.map((l, i) => ({ value: String(i), label: l }))} />
-        <Field label="Início" name="start_time" type="time" defaultValue={v("start_time", "09:00")} error={e("start_time")} />
-        <Field label="Fim" name="end_time" type="time" defaultValue={v("end_time", "12:00")} error={e("end_time")} />
-        <SubmitButton size="md" pendingText="…">Adicionar</SubmitButton>
+      <div className="space-y-2">
+        {WEEKDAYS.map((label, wd) => (
+          <div key={wd} className="grid grid-cols-[4.5rem_1fr] items-start gap-2">
+            <label htmlFor={`f-day_${wd}`} className="pt-2 text-sm font-medium text-ink">{label.slice(0, 3)}</label>
+            <Field label={label} className="[&>label]:sr-only" name={`day_${wd}`} placeholder="sem atendimento"
+              defaultValue={v(`day_${wd}`, initial[wd])} error={e(`day_${wd}`)} />
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted">Digite quantas faixas quiser, separadas por vírgula: <b>8-12, 15-19</b> ou <b>8h30-12, 14-17, 19-20</b>. Vazio = não atende.</p>
+      <SubmitButton pendingText="Salvando…">Salvar semana</SubmitButton>
+    </form>
+  );
+}
+
+export function DateHoursForm() {
+  const { state, run, v, e } = useForm(saveDateHoursAction);
+  return (
+    <form action={run} className="space-y-3">
+      <Alert s={state} />
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+        <Field label="Data" name="day" type="date" defaultValue={v("day")} error={e("day")} required />
+        <Field label="Faixas nesse dia" name="ranges" placeholder="8-12, 15-19" defaultValue={v("ranges")} error={e("ranges")} required />
+        <SubmitButton size="md" pendingText="…">Salvar data</SubmitButton>
       </div>
     </form>
   );
@@ -51,12 +70,15 @@ export function BlockForm() {
   return (
     <form action={run} className="space-y-3">
       <Alert s={state} />
-      <div className="grid gap-3 sm:grid-cols-4 sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="De" name="from" type="date" defaultValue={v("from")} error={e("from")} required />
+        <Field label="Hora inicial (opcional)" name="from_time" type="time" defaultValue={v("from_time")} error={e("from_time")} />
         <Field label="Até (opcional)" name="to" type="date" defaultValue={v("to")} error={e("to")} />
-        <Field label="Motivo" name="reason" placeholder="Feriado, viagem…" defaultValue={v("reason")} />
-        <SubmitButton size="md" pendingText="…">Bloquear</SubmitButton>
+        <Field label="Hora final (opcional)" name="to_time" type="time" defaultValue={v("to_time")} error={e("to_time")} />
       </div>
+      <Field label="Motivo" name="reason" placeholder="Feriado, médico, viagem…" defaultValue={v("reason")} />
+      <p className="text-xs text-muted">Sem horas = dia inteiro. Com horas = só aquele trecho (ex.: 22/12 das 10:00 às 11:30).</p>
+      <SubmitButton pendingText="…">Bloquear</SubmitButton>
     </form>
   );
 }

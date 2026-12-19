@@ -112,6 +112,42 @@ export type Database = {
           },
         ]
       }
+      agenda_date_hours: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          day: string
+          end_time: string
+          id: string
+          start_time: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          day: string
+          end_time: string
+          id?: string
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_date_hours_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agenda_settings: {
         Row: {
           buffer_minutes: number

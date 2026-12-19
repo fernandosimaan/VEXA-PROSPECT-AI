@@ -3,6 +3,8 @@
 export type AgendaRules = { meeting_minutes: number; buffer_minutes: number; min_notice_hours: number; horizon_days: number };
 export type WeeklyRule = { weekday: number; start_time: string; end_time: string };
 export type Interval = { start: Date; end: Date };
+/** Faixa de uma data específica (substitui as faixas semanais daquele dia). `day` = "AAAA-MM-DD". */
+export type DateRule = { day: string; start_time: string; end_time: string };
 
 export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
@@ -34,15 +36,18 @@ const overlaps = (a0: number, a1: number, b: Interval) => a0 < b.end.getTime() &
  * não toca nenhum bloqueio; e fica a pelo menos `buffer_minutes` de qualquer compromisso ocupado
  * (reuniões marcadas e eventos do Google Agenda).
  */
-export function freeSlots(input: { now: Date; rules: AgendaRules; weekly: WeeklyRule[]; blocks: Interval[]; busy: Interval[]; limit?: number }): Date[] {
+export function freeSlots(input: { now: Date; rules: AgendaRules; weekly: WeeklyRule[]; dateRules?: DateRule[]; blocks: Interval[]; busy: Interval[]; limit?: number }): Date[] {
   const { now, rules, weekly, blocks, busy } = input;
+  const special = input.dateRules ?? [];
   const dur = rules.meeting_minutes * MIN;
   const buf = rules.buffer_minutes * MIN;
   const earliest = now.getTime() + rules.min_notice_hours * 3_600_000;
   const out: Date[] = [];
   for (let day = 0; day <= rules.horizon_days; day++) {
     const { y, m, d, weekday } = brasiliaDate(new Date(now.getTime() + day * DAY));
-    const ranges = weekly.filter((r) => r.weekday === weekday).sort((a, b) => hm(a.start_time) - hm(b.start_time));
+    const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const forDay = special.filter((r) => r.day === key);
+    const ranges = (forDay.length ? forDay : weekly.filter((r) => r.weekday === weekday)).sort((a, b) => hm(a.start_time) - hm(b.start_time));
     for (const r of ranges) {
       const end = atBrasilia(y, m, d, hm(r.end_time)).getTime();
       for (let t = atBrasilia(y, m, d, hm(r.start_time)).getTime(); t + dur <= end; t += dur) {
@@ -78,4 +83,36 @@ export function formatSlot(d: Date): string {
 /** O horário pedido continua livre? (revalidação antes de marcar) */
 export function isStillFree(start: Date, input: Omit<Parameters<typeof freeSlots>[0], "limit">): boolean {
   return freeSlots(input).some((s) => s.getTime() === start.getTime());
+}
+
+// ---------------------------------------------------------------- faixas digitadas
+export type Range = { start_time: string; end_time: string };
+const toHHMM = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/**
+ * Lê faixas digitadas livremente: "8-12, 15-19", "08:00–12:00; 15h às 19h30", "8h30-12".
+ * Vazio = sem atendimento. Devolve erro legível se algo estiver inválido ou sobreposto.
+ */
+export function parseRanges(text: string): { ok: true; ranges: Range[] } | { ok: false; error: string } {
+  const t = text.trim();
+  if (!t || /^(-|—|fechado|folga|nenhum)$/i.test(t)) return { ok: true, ranges: [] };
+  const parts = t.split(/[,;\n]+|\s+e\s+/i).map((p) => p.trim()).filter(Boolean);
+  const out: { s: number; e: number }[] = [];
+  for (const p of parts) {
+    const m = p.match(/^(\d{1,2})(?:[:h](\d{2})?)?h?\s*(?:-|–|—|a|às|as|até)\s*(\d{1,2})(?:[:h](\d{2})?)?h?$/i);
+    if (!m) return { ok: false, error: `Não entendi "${p}". Use algo como 8-12, 15-19.` };
+    const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
+    const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
+    if (Number(m[1]) > 23 || Number(m[3]) > 24 || Number(m[2] ?? 0) > 59 || Number(m[4] ?? 0) > 59 || e > 24 * 60) return { ok: false, error: `Horário inválido em "${p}".` };
+    if (e <= s) return { ok: false, error: `Em "${p}" o fim precisa ser depois do início.` };
+    out.push({ s, e: Math.min(e, 23 * 60 + 59) });
+  }
+  out.sort((a, b) => a.s - b.s);
+  for (let i = 1; i < out.length; i++) if (out[i].s < out[i - 1].e) return { ok: false, error: "Há faixas que se sobrepõem." };
+  return { ok: true, ranges: out.map((r) => ({ start_time: toHHMM(r.s), end_time: toHHMM(r.e) })) };
+}
+
+/** "08:00–12:00, 15:00–19:00" */
+export function formatRanges(rs: { start_time: string; end_time: string }[]): string {
+  return [...rs].sort((a, b) => a.start_time.localeCompare(b.start_time)).map((r) => `${r.start_time.slice(0, 5)}–${r.end_time.slice(0, 5)}`).join(", ");
 }

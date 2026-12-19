@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 
 // Rotas acessíveis sem login.
-const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/auth", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/auth", "/api/health", "/privacidade"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -96,3 +96,30 @@ describe("números", () => {
     expect(isMobileWhatsApp("556133334444")).toBe(false);
   });
 });
+
+describe("retomada de contato", async () => {
+  const { followupPlan, followupFallback } = await import("@/lib/bot/rules");
+  const now = new Date("2026-12-21T10:00:00-03:00");
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  const c = (o: Record<string, unknown>) => ({ status: "bot", last_inbound_at: ago(200), last_outbound_at: ago(25), followup_count: 0, ...o });
+  it("cliente que conversou: 1ª retomada após 24 h, 2ª após mais 72 h, encerra 96 h depois", () => {
+    expect(followupPlan(c({ last_outbound_at: ago(23) }), now).kind).toBe("wait");
+    expect(followupPlan(c({}), now)).toEqual({ kind: "send", attempt: 1, total: 2, engaged: true });
+    expect(followupPlan(c({ followup_count: 1, last_outbound_at: ago(71) }), now).kind).toBe("wait");
+    expect(followupPlan(c({ followup_count: 1, last_outbound_at: ago(72) }), now)).toMatchObject({ kind: "send", attempt: 2 });
+    expect(followupPlan(c({ followup_count: 2, last_outbound_at: ago(95) }), now).kind).toBe("wait");
+    expect(followupPlan(c({ followup_count: 2, last_outbound_at: ago(96) }), now).kind).toBe("close");
+  });
+  it("lead que nunca respondeu: uma retomada após 72 h", () => {
+    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: ago(48) }), now).kind).toBe("wait");
+    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: ago(72) }), now)).toEqual({ kind: "send", attempt: 1, total: 1, engaged: false });
+    expect(followupPlan(c({ last_inbound_at: null, followup_count: 1, last_outbound_at: ago(100) }), now).kind).toBe("close");
+  });
+  it("não retoma: cliente foi o último a falar, conversa com humano/encerrada", () => {
+    expect(followupPlan(c({ last_inbound_at: ago(1), last_outbound_at: ago(30) }), now).kind).toBe("wait");
+    for (const status of ["human", "closed", "opted_out"]) expect(followupPlan(c({ status }), now).kind).toBe("wait");
+  });
+  it("mensagens padrão curtas (se a IA falhar)", () => {
+    for (const [a, t, e] of [[1, 2, true], [2, 2, true], [1, 1, false]] as const) expect(followupFallback(a, t, e).length).toBeLessThanOrEqual(220);
+  });
+});

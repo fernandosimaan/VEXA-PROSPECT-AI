@@ -73,7 +73,10 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}) {
       eq(c: string, v: unknown) { filters.push((r) => r[c] === v); return b; },
       in(c: string, v: unknown[]) { filters.push((r) => v.includes(r[c])); return b; },
       is(c: string, v: null) { filters.push((r) => (r[c] ?? null) === v); return b; },
-      not(c: string, _op: "in", v: string) { const list = v.replace(/[()]/g, "").split(","); filters.push((r) => !list.includes(String(r[c]))); return b; },
+      not(c: string, op: "in" | "is", v: string | null) {
+        if (op === "is") { filters.push((r) => (r[c] ?? null) !== v); return b; }
+        const list = String(v).replace(/[()]/g, "").split(","); filters.push((r) => !list.includes(String(r[c]))); return b;
+      },
       gte(c: string, v: unknown) { filters.push((r) => r[c] != null && (r[c] as string) >= (v as string)); return b; },
       lte(c: string, v: unknown) { filters.push((r) => r[c] != null && (r[c] as string) <= (v as string)); return b; },
       order(c: string, o?: { ascending?: boolean }) { order.push({ col: c, asc: o?.ascending ?? true }); return b; },

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
 import { EXECUTION_HEADER, KEY_HEADER, STORED_OPERATIONS, WORKFLOW_HEADER, headerValue, internalRequestSchema, keyMatches, secretConfigured } from "@/lib/automation/protocol";
 import { executeOperation } from "@/lib/automation/execute";
-import { handleInbound, outreachTick, processConversation } from "@/lib/bot/engine";
+import { handleInbound, followupTick, outreachTick, processConversation } from "@/lib/bot/engine";
 
 // API interna chamada pelo n8n. Autenticação por segredo compartilhado (header), payload validado,
 // idempotência por request_id e registro em automation_requests / automation_logs.
@@ -57,6 +57,11 @@ export async function POST(req: NextRequest) {
   if (r.operation === "whatsapp.process") {
     const out = await processConversation(db, r.payload.conversation_id, r.payload.message_id);
     revalidatePath("/bot");
+    return json(out);
+  }
+  if (r.operation === "whatsapp.followup_tick") {
+    const out = await followupTick(db);
+    if (out.status === "sent" || out.closed) revalidatePath("/bot");
     return json(out);
   }
   if (r.operation === "whatsapp.outreach_tick") {

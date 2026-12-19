@@ -851,9 +851,11 @@ export type Database = {
         Row: {
           company_id: string | null
           created_at: string
+          followup_count: number
           handoff_reason: string | null
           id: string
           interest: string | null
+          last_followup_at: string | null
           last_inbound_at: string | null
           last_outbound_at: string | null
           meeting_id: string | null
@@ -869,9 +871,11 @@ export type Database = {
         Insert: {
           company_id?: string | null
           created_at?: string
+          followup_count?: number
           handoff_reason?: string | null
           id?: string
           interest?: string | null
+          last_followup_at?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
           meeting_id?: string | null
@@ -886,9 +890,11 @@ export type Database = {
         Update: {
           company_id?: string | null
           created_at?: string
+          followup_count?: number
           handoff_reason?: string | null
           id?: string
           interest?: string | null
+          last_followup_at?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
           meeting_id?: string | null

@@ -175,3 +175,48 @@ export function phoneVariants(phone: string): string[] {
 }
 
 export const isMobileWhatsApp = (n: string | null | undefined) => /^55\d{2}9\d{8}$/.test(n ?? "");
+
+// ---------- retomada de contato (cliente parou de responder) ----------
+const H = 3_600_000;
+/** Cliente que já conversou: 24 h e depois +72 h. Lead que nunca respondeu ao 1º contato: uma retomada após 72 h. */
+export const FOLLOWUP_DELAYS = { engaged: [24 * H, 72 * H], cold: [72 * H] } as const;
+/** Depois da última retomada sem resposta, encerra a conversa após 96 h. */
+export const FOLLOWUP_CLOSE_AFTER = 96 * H;
+
+export type FollowupConv = {
+  status: string; last_inbound_at: string | null; last_outbound_at: string | null; followup_count: number | null;
+};
+export type FollowupPlan = { kind: "wait" | "send" | "close"; attempt?: number; total?: number; engaged?: boolean };
+
+/** Decide se é hora de retomar o contato (código, sem IA). Só conversas com o bot e aguardando o cliente. */
+export function followupPlan(c: FollowupConv, now: Date): FollowupPlan {
+  if (c.status !== "bot" || !c.last_outbound_at) return { kind: "wait" };
+  const out = new Date(c.last_outbound_at).getTime();
+  if (c.last_inbound_at && new Date(c.last_inbound_at).getTime() >= out) return { kind: "wait" }; // a vez é nossa, não do cliente
+  const engaged = Boolean(c.last_inbound_at);
+  const delays = engaged ? FOLLOWUP_DELAYS.engaged : FOLLOWUP_DELAYS.cold;
+  const done = c.followup_count ?? 0;
+  const elapsed = now.getTime() - out;
+  if (done >= delays.length) return elapsed >= FOLLOWUP_CLOSE_AFTER ? { kind: "close" } : { kind: "wait" };
+  return elapsed >= delays[done] ? { kind: "send", attempt: done + 1, total: delays.length, engaged } : { kind: "wait" };
+}
+
+export const followupSchema = z.object({ reply: z.string().min(1).max(500) });
+
+export function followupFallback(attempt: number, total: number, engaged: boolean): string {
+  if (!engaged) return "Oi! Conseguiu ver minha mensagem? Se fizer sentido para vocês, explico em 30 min como funcionaria aí.";
+  if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Se quiser, te mando uns horários para uma conversa rápida de 30 min.";
+  return "Vou deixar por aqui para não te incomodar. Se quiser retomar, é só responder esta mensagem. 👋";
+}
+
+export function followupPrompt(opts: { attempt: number; total: number; engaged: boolean; ownerName: string }) {
+  const last = opts.attempt >= opts.total;
+  return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. O cliente parou de responder.
+Escreva UMA mensagem de retomada (tentativa ${opts.attempt} de ${opts.total}), em português do Brasil, natural e educada.
+- 1 a 2 frases, no máximo ~220 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
+- Não repita a última mensagem; traga um gancho ligado à dor do cliente ou ao serviço conversado.
+- Sem pressão, sem culpa, sem "última chance". Não fale preço. Não escreva datas nem horários.
+- ${last ? "É a última tentativa: deixe a porta aberta e diga que não vai mais insistir." : `Termine com uma pergunta simples ou convite para uma conversa de 30 min com ${opts.ownerName}.`}
+${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e pergunte se faz sentido."}
+Responda APENAS um JSON: {"reply": string}.`;
+}

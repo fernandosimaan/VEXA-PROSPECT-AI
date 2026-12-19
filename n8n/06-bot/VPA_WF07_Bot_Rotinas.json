@@ -1,0 +1,79 @@
+{
+  "name": "VPA_WF07_Bot_Rotinas",
+  "nodes": [
+    {
+      "id": "dcc1bb22-28cb-49d7-acd2-1a38f20a927e",
+      "name": "A cada 15 min, dias úteis 9h-18h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "7,22,37,52 9-17 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2de778d-b75e-4ebd-a288-0ad8eff4bd62",
+      "name": "CRM: retomar conversa parada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://crm.vexaflows.com/api/internal/v1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF07_Bot_Rotinas"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000007-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.followup_tick\" }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A cada 15 min, dias úteis 9h-18h": {
+      "main": [
+        [
+          {
+            "node": "CRM: retomar conversa parada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}

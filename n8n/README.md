@@ -21,3 +21,8 @@ Todos usam **uma** credencial do tipo *Header Auth* chamada `VPA CRM key`:
 `POST https://crm.vexaflows.com/api/internal/v1` · header `x-vexa-key` · opcionais `x-vexa-workflow`, `x-vexa-execution`.
 Corpo: `{ request_id (uuid), operation, payload }`. Mesmo `request_id` nunca executa duas vezes.
 Ver `src/lib/automation/protocol.ts`.
+
+## VPA_WF07_Bot_Rotinas (`I6MBS7H7wxfFwalq`)
+A cada 15 min em dias úteis (9h–18h) chama `whatsapp.followup_tick`: retoma no máximo uma conversa parada por vez
+(cliente que conversou: 24 h e +72 h; lead que nunca respondeu: 72 h; encerra 96 h após a última tentativa).
+Após criar pela API, selecionar a credencial **VPA CRM key** no nó HTTP e publicar.

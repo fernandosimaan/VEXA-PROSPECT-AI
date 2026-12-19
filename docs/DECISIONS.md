@@ -183,5 +183,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-064 · 2026-12-19 · implementada** — Bot vendedor: a IA decide a *intenção* (`action`), o código decide o resto. Datas/horários nunca são escritos pela IA (o sistema calcula, filtra pela preferência e numera até 3 opções); a marcação revalida e grava; o limite de 2 objeções é imposto pelo código. "Não tenho interesse"/"não quero" deixam de ser saída automática e viram objeção; pedidos explícitos de parar continuam encerrando na hora (LGPD). Humano só se recusar a reunião, pedir pessoa, reclamar, remarcar/cancelar, ou falha de agenda/IA.
 
+**D-065 · 2026-12-19 · implementada** — Retomada de contato: cadência conservadora para não parecer spam nem arriscar bloqueio do número não oficial — quem conversou recebe 2 retomadas (24 h e +72 h), quem nunca respondeu recebe 1 (72 h); encerra 96 h após a última. Regras em código (`followupPlan`), texto pela IA com fallback fixo, uma mensagem por execução, só em horário comercial de dias úteis.
+
 ## Pendentes
 _(nenhuma)_

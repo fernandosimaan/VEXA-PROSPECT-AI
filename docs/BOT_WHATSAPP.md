@@ -37,6 +37,11 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   reunião, assunto fora do catálogo, Google Agenda indisponível ou sem horários livres, falha da IA.
 - **Saída (LGPD):** "sair", "parar", "não me mande mais", "me tira da lista", "não quero mais receber"… → marca "não contatar",
   confirma uma vez e encerra, sem passar pela IA. "Não tenho interesse" é objeção (não saída).
+- **Retomada (cliente parou de responder):** só com a conversa no bot, aguardando o cliente, sem reunião futura e sem "não contatar";
+  dias úteis 9h–12h/13h–18h; uma mensagem por chamada (WF07, a cada 15 min). Cliente que já conversou: 1ª retomada após **24 h**,
+  2ª após mais **72 h** (deixa a porta aberta); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta
+  **96 h** depois da última → conversa encerrada. Texto curto gerado pelo Gemini com base na conversa (mensagem padrão se a IA
+  falhar). Horários oferecidos vencidos são descartados. Se o cliente responder, a contagem zera.
 - Áudio/imagem: baixados pela UazAPI e enviados ao Gemini (entende nativamente). Outros tipos: pede texto.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.

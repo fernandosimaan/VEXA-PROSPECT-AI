@@ -14,7 +14,7 @@ vi.mock("@/lib/agenda/google", () => {
   return { ...gcal, GoogleError };
 });
 
-import { handleInbound, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
+import { followupTick, handleInbound, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
 
 const OWNER = "5561999990001";
@@ -536,5 +536,67 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     await processConversation(db, r.conversation_id!, "M1");
     const sys = ai.runAi.mock.calls[0][0].system as string;
     for (const t of ["OBJETIVO FINAL: marcar uma reunião online de 30 min", "~280 caracteres", "NÃO invente números", "NUNCA diga preço", "NUNCA escreva datas ou horários"]) expect(sys).toContain(t);
+  });
+});
+
+// ================================================================ retomada de contato
+describe("retomada quando o cliente para de responder", () => {
+  const NOW = new Date("2026-12-21T10:00:00-03:00"); // segunda 10h
+  const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
+  const conv = (o: Record<string, unknown>) => ({ id: `c-${Math.random()}`, phone: "5561988887777", status: "bot", company_id: null, meeting_id: null, last_inbound_at: ago(200), last_outbound_at: ago(30), followup_count: 0, offered_slots: null, ...o });
+  beforeEach(() => ai.runAi.mockResolvedValue({ data: { reply: "Oi! Ficou alguma dúvida sobre o atendimento automático?" }, logId: "L1" }));
+
+  it("envia 1 retomada (texto da IA) e registra a tentativa; segunda chamada não repete", async () => {
+    const { f, db } = setup({ conversations: [conv({ id: "c1" })] });
+    expect(await followupTick(db, NOW)).toMatchObject({ status: "sent" });
+    expect(uaz.sendText).toHaveBeenCalledWith("5561988887777", "Oi! Ficou alguma dúvida sobre o atendimento automático?", expect.any(Number));
+    expect(f.rows("conversations")[0]).toMatchObject({ followup_count: 1 });
+    expect(f.rows("conversation_messages")[0]).toMatchObject({ direction: "outbound", sent_by: "bot" });
+    expect((await followupTick(db, NOW)).status).toBe("skipped");
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+  });
+  it("uma por chamada, começando pela que espera há mais tempo", async () => {
+    const { db } = setup({ conversations: [conv({ id: "a", phone: "5561911111111", last_outbound_at: ago(30) }), conv({ id: "b", phone: "5561922222222", last_outbound_at: ago(50) })] });
+    await followupTick(db, NOW);
+    expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561922222222"]);
+  });
+  it("IA falhou: usa a mensagem padrão curta", async () => {
+    ai.runAi.mockImplementation(async () => { throw new Error("x"); });
+    const { db } = setup({ conversations: [conv({})] });
+    expect((await followupTick(db, NOW)).status).toBe("sent");
+    expect(ai.runAi).toHaveBeenCalledTimes(1);
+    ai.runAi.mockReset(); // o vitest acusa a promessa rejeitada guardada no mock se ela sobreviver ao teste
+    expect(String(uaz.sendText.mock.calls[0][1])).toMatch(/ficou alguma dúvida/i);
+  });
+  it("não retoma: fora do horário, fim de semana, não contatar, reunião marcada, cliente foi o último a falar, respostas desligadas", async () => {
+    const cases: [Record<string, Record<string, unknown>[]>, Date][] = [
+      [{ conversations: [conv({})] }, new Date("2026-12-21T20:00:00-03:00")],
+      [{ conversations: [conv({})] }, new Date("2026-12-19T10:00:00-03:00")],
+      [{ companies: [{ id: "x", name: "X", do_not_contact: true }], conversations: [conv({ company_id: "x" })] }, NOW],
+      [{ meetings: [{ id: "m1", status: "scheduled", starts_at: "2026-12-30T12:00:00Z" }], conversations: [conv({ meeting_id: "m1" })] }, NOW],
+      [{ conversations: [conv({ last_inbound_at: ago(1) })] }, NOW],
+      [{ bot_settings: [settings({ replies_enabled: false })], conversations: [conv({})] }, NOW],
+    ];
+    for (const [extra, when] of cases) {
+      const { db } = setup(extra);
+      expect((await followupTick(db, when)).status).toBe("skipped");
+    }
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+  it("esgotou as tentativas e passou o prazo: encerra sem mandar mensagem", async () => {
+    const { f, db } = setup({ conversations: [conv({ followup_count: 2, last_outbound_at: ago(100) })] });
+    expect(await followupTick(db, NOW)).toMatchObject({ status: "skipped", closed: 1 });
+    expect(f.rows("conversations")[0].status).toBe("closed");
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+  it("horários oferecidos que venceram são descartados na retomada", async () => {
+    const { f, db } = setup({ conversations: [conv({ offered_slots: ["2026-12-18T12:00:00.000Z", "2026-12-28T12:00:00.000Z"] })] });
+    await followupTick(db, NOW);
+    expect(f.rows("conversations")[0].offered_slots).toBeNull();
+  });
+  it("quando o cliente responde, a contagem de retomadas zera", async () => {
+    const { f, db } = setup({ conversations: [conv({ followup_count: 1 })] });
+    await handleInbound(db, wh("5561988887777", "R1", "oi, voltei"));
+    expect(f.rows("conversations")[0].followup_count).toBe(0);
   });
 });

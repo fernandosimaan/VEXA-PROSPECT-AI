@@ -9,7 +9,8 @@ import { downloadMedia, instanceToken, sendText, uazConfigured } from "@/lib/bot
 import { availableSlots, bookMeeting } from "@/lib/agenda/service";
 import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
 import {
-  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
+  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage,
+  followupFallback, followupPlan, followupPrompt, followupSchema, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
 
@@ -102,7 +103,7 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
 
   const firstReply = !conv.last_inbound_at;
   // conversa encerrada volta para o bot se a pessoa escrever de novo (quem pediu para sair continua fora)
-  await db.from("conversations").update({ last_inbound_at: new Date().toISOString(), ...(conv.status === "closed" ? { status: "bot" } : {}) }).eq("id", conv.id);
+  await db.from("conversations").update({ last_inbound_at: new Date().toISOString(), followup_count: 0, ...(conv.status === "closed" ? { status: "bot" } : {}) }).eq("id", conv.id);
   if (firstReply && conv.company_id && contacted) {
     const dealId = await advanceDeal(db, conv.company_id, "replied", { create: false, serviceId: null, userId: null });
     await db.from("interactions").insert({ company_id: conv.company_id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "inbound", content: (p.text || `[${p.kind}]`).slice(0, 2000) });
@@ -394,4 +395,78 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   await db.from("interactions").insert({ company_id: lead.id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "outbound", content: draft.content });
   if (!s.warmup_started_on) await db.from("bot_settings").update({ warmup_started_on: today }).eq("id", true);
   return { status: "sent", company: lead.name };
+}
+
+// ---------------------------------------------------------------- retomada de contato
+export type FollowupResult = { status: "sent" | "skipped" | "error"; reason?: string; company?: string; closed?: number };
+
+/**
+ * Retoma conversas em que o cliente parou de responder (no máximo uma mensagem por chamada).
+ * Regras em `followupPlan`: só dias úteis em horário comercial, 24 h/+72 h para quem conversou, 72 h para quem nunca respondeu,
+ * encerra 96 h após a última tentativa. Nunca para "não contatar", conversa com humano, ou com reunião marcada.
+ */
+export async function followupTick(db: Db, now = new Date()): Promise<FollowupResult> {
+  const s = await settingsOf(db);
+  if (!s.replies_enabled) return { status: "skipped", reason: "respostas do bot desligadas" };
+  if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
+  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h)" };
+
+  const { data: convs } = await db.from("conversations")
+    .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at")
+    .eq("status", "bot").not("last_outbound_at", "is", null).order("last_outbound_at").limit(100);
+
+  let closed = 0;
+  for (const c of convs ?? []) {
+    const plan = followupPlan(c, now);
+    if (plan.kind === "wait") continue;
+    if (plan.kind === "close") {
+      await db.from("conversations").update({ status: "closed", offered_slots: null, summary: "Encerrada: cliente não respondeu às retomadas." }).eq("id", c.id).eq("status", "bot");
+      closed++;
+      continue;
+    }
+    // reunião marcada e futura: não retomar
+    if (c.meeting_id) {
+      const { data: m } = await db.from("meetings").select("status, starts_at").eq("id", c.meeting_id).maybeSingle();
+      if (m?.status === "scheduled" && new Date(m.starts_at) > now) continue;
+    }
+    let company: { name: string; do_not_contact: boolean } | null = null;
+    if (c.company_id) {
+      const { data } = await db.from("companies").select("name, do_not_contact").eq("id", c.company_id).maybeSingle();
+      company = data;
+      if (data?.do_not_contact) continue;
+    }
+
+    // reserva (evita duas retomadas iguais em chamadas simultâneas)
+    const { data: claimed } = await db.from("conversations").update({ followup_count: plan.attempt!, last_followup_at: now.toISOString() })
+      .eq("id", c.id).eq("followup_count", c.followup_count ?? 0).eq("status", "bot").select("id");
+    if (!claimed?.length) continue;
+
+    const { data: history } = await db.from("conversation_messages").select("direction, kind, content, sent_by")
+      .eq("conversation_id", c.id).order("created_at", { ascending: false }).limit(12);
+    let text = followupFallback(plan.attempt!, plan.total!, plan.engaged!);
+    let logId: string | null = null;
+    try {
+      const ai = await runAi({
+        task: "bot_reply",
+        system: followupPrompt({ attempt: plan.attempt!, total: plan.total!, engaged: plan.engaged!, ownerName: await ownerName(db, s.enabled_by) }),
+        prompt: `Empresa: ${company?.name ?? "não identificada"}\nConversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}`,
+        schema: followupSchema, toolName: "retomar_contato", toolDescription: "Mensagem curta de retomada no WhatsApp.",
+        maxTokens: 300, companyId: c.company_id,
+      }, db);
+      text = ai.data.reply.slice(0, 400);
+      logId = ai.logId;
+    } catch { /* usa a mensagem padrão */ }
+
+    // horários oferecidos antes podem ter vencido: some com eles (o cliente pede de novo e o sistema recalcula)
+    const offered = Array.isArray(c.offered_slots) ? (c.offered_slots as string[]) : [];
+    if (offered.length && offered.some((x) => new Date(x) <= now)) await db.from("conversations").update({ offered_slots: null, offered_at: null }).eq("id", c.id);
+
+    try {
+      await saveOutbound(db, c.id, text, await sendText(c.phone, text, typingDelayMs(text)), logId);
+    } catch (e) {
+      return { status: "error", reason: e instanceof Error ? e.message : "falha no envio", company: company?.name, closed };
+    }
+    return { status: "sent", company: company?.name ?? c.phone, closed };
+  }
+  return { status: "skipped", reason: "nenhuma conversa para retomar agora", closed };
 }

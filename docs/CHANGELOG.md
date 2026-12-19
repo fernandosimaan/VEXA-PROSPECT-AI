@@ -100,3 +100,4 @@
 - Correção: retorno da conexão do Google (e saída de usuário inativo) ia para o endereço interno do servidor.
 - Agenda: vários intervalos por dia digitados livremente ("8-12, 15-19"), horário especial por data e bloqueio de algumas horas.
 - Etapa 13.3: bot vendedor — contorna até 2 objeções, convida para reunião quando perguntam preço, oferece 3 horários livres (agenda + Google, respeitando a preferência do cliente) e marca sozinho com Google Meet.
+- Bot: retomada automática quando o cliente para de responder (24 h e +72 h; 72 h para quem nunca respondeu) e encerramento sem resposta. Workflow n8n VPA_WF07_Bot_Rotinas.

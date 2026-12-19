@@ -78,3 +78,4 @@
 | 2026-12-18 | Bot WhatsApp | Vitest `bot.test.ts` (31) + Gemini/bot em `ai.test.ts` (4) + operações em `automation.test.ts`: janela, aquecimento, intervalo, freio, "SAIR", webhook UazAPI (texto/áudio/imagem/ignorados), divisão da resposta, digitando, histórico, variantes de número; Gemini (pedido JSON + áudio, bloco de código, 429 com nova tentativa), custo zero no gratuito | 214/214 OK |
 | 2026-12-18 | Bot WhatsApp | Migration aplicada no Supabase real; build 36 páginas; workflows WF05/WF06 validados e criados inativos | OK |
 | 2026-12-18 | Bot WhatsApp | Conversa real (UazAPI + Gemini) e primeiro contato automático | Pendente (usuário: inbox nova + chaves) |
+| 2026-12-19 | Bot WhatsApp | 1ª mensagem real: webhook OK, token OK, mas 403 ao gravar conversa (tabelas novas sem GRANT para service_role). Corrigido com migration `bot_service_grants`; `service_role_check.sql` no Supabase real → 0 tabelas sem permissão | Corrigido |

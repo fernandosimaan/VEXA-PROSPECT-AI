@@ -163,6 +163,10 @@ describe("provedor Gemini e bot", () => {
     const bad = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "olá" }] } }] }), { status: 200 }));
     await expect(createGeminiProvider({ apiKey: "g", fetchImpl: bad as unknown as typeof fetch }).generate(greq)).rejects.toMatchObject({ code: "bad_output" });
   });
+  it("402 (créditos pré-pagos esgotados) é explicado", async () => {
+    const f = vi.fn(async () => new Response('{"error":{"code":402,"message":"Your prepayment credits are depleted."}}', { status: 402 }));
+    await expect(createGeminiProvider({ apiKey: "g", fetchImpl: f as unknown as typeof fetch }).generate(greq)).rejects.toMatchObject({ code: "auth", userMessage: expect.stringContaining("Créditos do Gemini esgotados") });
+  });
   it("429 tenta de novo e explica o limite do gratuito", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 429 }));
     await expect(createGeminiProvider({ apiKey: "g", fetchImpl: f as unknown as typeof fetch, retryDelayMs: 0 }).generate(greq)).rejects.toMatchObject({ code: "rate_limit" });

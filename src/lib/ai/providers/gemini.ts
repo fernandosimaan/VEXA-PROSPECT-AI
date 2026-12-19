@@ -50,6 +50,8 @@ export function createGeminiProvider(opts: { apiKey?: string; fetchImpl?: Fetch;
         const body = await res.text().catch(() => "");
         const detail = `HTTP ${res.status}: ${body.slice(0, 300)}`;
         if (res.status === 401 || res.status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/.test(body)) throw new AiError("auth", "Chave do Gemini inválida ou sem permissão.", detail);
+        if (res.status === 402 || /prepayment credits|billing/i.test(body))
+          throw new AiError("auth", "Créditos do Gemini esgotados: a chave está num projeto com cobrança pré-paga. Use uma chave de projeto sem faturamento (plano gratuito) ou adicione saldo no AI Studio.", detail);
         if (res.status === 429) throw new AiError("rate_limit", "Limite do Gemini atingido (plano gratuito tem limite por minuto/dia).", detail);
         if (res.status >= 500) throw new AiError("overloaded", "O Gemini está instável no momento.", detail);
         throw new AiError("provider", "O Gemini recusou o pedido.", detail);

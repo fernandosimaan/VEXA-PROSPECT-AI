@@ -79,3 +79,4 @@
 | 2026-12-18 | Bot WhatsApp | Migration aplicada no Supabase real; build 36 páginas; workflows WF05/WF06 validados e criados inativos | OK |
 | 2026-12-18 | Bot WhatsApp | Conversa real (UazAPI + Gemini) e primeiro contato automático | Pendente (usuário: inbox nova + chaves) |
 | 2026-12-19 | Bot WhatsApp | 1ª mensagem real: webhook OK, token OK, mas 403 ao gravar conversa (tabelas novas sem GRANT para service_role). Corrigido com migration `bot_service_grants`; `service_role_check.sql` no Supabase real → 0 tabelas sem permissão | Corrigido |
+| 2026-12-19 | Bot WhatsApp | 2º teste: conversa gravada e áudio baixado; Gemini respondeu HTTP 402 (chave em projeto com cobrança pré-paga sem saldo) → bot transferiu para humano e avisou (fluxo de falha OK). Telefone do usuário estava cadastrado na empresa "Consórcios Primavia" → conversa vinculada a ela. Ajuste: mensagem clara para 402 | Ação do usuário |

@@ -176,5 +176,10 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-061 · 2026-12-19 · implementada** — Avisos do bot para vários sócios: `bot_settings.notify_phones` (até 5). Todos recebem transferências/pausas, nunca são vinculados a empresas nem abordados (com e sem o 9). `owner_phone` fica como legado sincronizado (migration não destrutiva).
 
+## Etapa 13 — Bot vendedor + Agenda
+**D-062 · 2026-12-19 · implementada** — Agenda própria no CRM + Google Agenda via REST (sem SDK). Horários livres calculados por código (regras semanais, bloqueios, reuniões e freeBusy do Google). Sobreposição impedida no banco (exclusion constraint). Token do Google cifrado em `google_credentials` (só service_role); por isso as ações da agenda que criam/cancelam reuniões usam o cliente service_role **depois** de `getActionUser()` — exceção documentada à regra "service_role só na API interna". Reuniões online (Meet), 30 min, sem convidados (link vai pelo WhatsApp).
+
+**D-063 · 2026-12-19 · implementada** — `anon`/`authenticated` sem TRUNCATE/TRIGGER/REFERENCES em todas as tabelas (TRUNCATE ignora RLS) e padrão ajustado para tabelas futuras.
+
 ## Pendentes
 _(nenhuma)_

@@ -51,6 +51,95 @@ export type Database = {
         }
         Relationships: []
       }
+      agenda_availability: {
+        Row: {
+          created_at: string
+          end_time: string
+          id: string
+          start_time: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_time: string
+          id?: string
+          start_time: string
+          weekday: number
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
+      agenda_blocks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          reason: string | null
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          reason?: string | null
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          reason?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agenda_blocks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agenda_settings: {
+        Row: {
+          buffer_minutes: number
+          horizon_days: number
+          id: boolean
+          meeting_minutes: number
+          min_notice_hours: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buffer_minutes?: number
+          horizon_days?: number
+          id?: boolean
+          meeting_minutes?: number
+          min_notice_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          buffer_minutes?: number
+          horizon_days?: number
+          id?: boolean
+          meeting_minutes?: number
+          min_notice_hours?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_budgets: {
         Row: {
           active: boolean
@@ -857,6 +946,42 @@ export type Database = {
           },
         ]
       }
+      google_credentials: {
+        Row: {
+          connected_at: string
+          connected_by: string | null
+          email: string | null
+          id: boolean
+          refresh_token_enc: string
+          scopes: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string
+          connected_by?: string | null
+          email?: string | null
+          id?: boolean
+          refresh_token_enc: string
+          scopes?: string | null
+        }
+        Update: {
+          connected_at?: string
+          connected_by?: string | null
+          email?: string | null
+          id?: boolean
+          refresh_token_enc?: string
+          scopes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_credentials_connected_by_fkey"
+            columns: ["connected_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integration_settings: {
         Row: {
           configuration: NonNullable<Json>
@@ -1006,6 +1131,92 @@ export type Database = {
           },
           {
             foreignKeyName: "lead_scores_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meetings: {
+        Row: {
+          cancelled_at: string | null
+          company_id: string | null
+          contact_name: string | null
+          conversation_id: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          google_event_id: string | null
+          id: string
+          meet_link: string | null
+          notes: string | null
+          phone: string | null
+          reminder_sent_at: string | null
+          source: string
+          starts_at: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          company_id?: string | null
+          contact_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          google_event_id?: string | null
+          id?: string
+          meet_link?: string | null
+          notes?: string | null
+          phone?: string | null
+          reminder_sent_at?: string | null
+          source?: string
+          starts_at: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          company_id?: string | null
+          contact_name?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          google_event_id?: string | null
+          id?: string
+          meet_link?: string | null
+          notes?: string | null
+          phone?: string | null
+          reminder_sent_at?: string | null
+          source?: string
+          starts_at?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meetings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meetings_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meetings_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"

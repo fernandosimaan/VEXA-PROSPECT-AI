@@ -16,6 +16,8 @@ Status: **10 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos 
 | `20261216173056_seed_service_catalog` | Catálogo real da Vexa (gerado por `scripts/gen_catalog.py`, idempotente) |
 | `20261216183025_dashboard_metrics` | RPC `dashboard_metrics()` (security invoker; RLS aplica) |
 | `20261216214114_hunter` | `companies.google_maps_url`, `campaigns.last_run_*`, `places_usage`, RPC `places_usage_month()` |
+| `20261219185044_tighten_table_privileges` | sem TRUNCATE/TRIGGER/REFERENCES para usuários da API |
+| `20261219184850_agenda` | agenda, reuniões (sem sobreposição), credencial do Google |
 | `20261219183938_bot_notify_phones` | avisos do bot para vários sócios |
 | `20261219170659_function_privileges` | `anon` sem EXECUTE em funções (auditoria, item 6) |
 | `20261219140804_bot_service_grants` | permissões da service role nas tabelas do bot (correção; checagem em `tests/db/service_role_check.sql`) |

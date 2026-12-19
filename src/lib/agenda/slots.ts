@@ -116,3 +116,38 @@ export function parseRanges(text: string): { ok: true; ranges: Range[] } | { ok:
 export function formatRanges(rs: { start_time: string; end_time: string }[]): string {
   return [...rs].sort((a, b) => a.start_time.localeCompare(b.start_time)).map((r) => `${r.start_time.slice(0, 5)}–${r.end_time.slice(0, 5)}`).join(", ");
 }
+
+// ---------------------------------------------------------------- preferência do cliente
+const WD_WORDS: [RegExp, number][] = [
+  [/\bdomingo/, 0], [/\bsegunda/, 1], [/\bter[cç]a/, 2], [/\bquarta/, 3], [/\bquinta/, 4], [/\bsexta/, 5], [/\bs[aá]bado/, 6],
+];
+
+/**
+ * Filtra horários pelo que o cliente pediu em texto livre ("quinta à tarde", "amanhã cedo", "depois das 16h", "dia 23").
+ * Sem preferência reconhecível, devolve a lista inteira.
+ */
+export function filterByPreference(slots: Date[], pref: string | null | undefined, now: Date): Date[] {
+  const p = (pref ?? "").toLowerCase().normalize("NFC").trim();
+  if (!p) return slots;
+  const local = (d: Date) => { const b = brasiliaDate(d); const mins = Math.round((d.getTime() - atBrasilia(b.y, b.m, b.d, 0).getTime()) / MIN); return { ...b, mins }; };
+  const today = brasiliaDate(now);
+  const tomorrow = brasiliaDate(new Date(now.getTime() + DAY));
+  const tests: ((d: ReturnType<typeof local>) => boolean)[] = [];
+  const days = WD_WORDS.filter(([re]) => re.test(p)).map(([, n]) => n);
+  if (days.length) tests.push((d) => days.includes(d.weekday));
+  if (/\bhoje\b/.test(p)) tests.push((d) => d.y === today.y && d.m === today.m && d.d === today.d);
+  if (/\bamanh[aã](?![a-z])/.test(p)) tests.push((d) => d.y === tomorrow.y && d.m === tomorrow.m && d.d === tomorrow.d);
+  const dm = p.match(/\b(?:dia\s+)?(\d{1,2})(?:\/(\d{1,2}))?\b(?!\s*h|:)/);
+  if (dm && (dm[2] || /\bdia\s+\d/.test(p))) tests.push((d) => d.d === Number(dm[1]) && (!dm[2] || d.m + 1 === Number(dm[2])));
+  if (/manh[aã]|\bcedo\b/.test(p)) tests.push((d) => d.mins < 12 * 60);
+  if (/tarde/.test(p)) tests.push((d) => d.mins >= 12 * 60 && d.mins < 18 * 60);
+  if (/noite/.test(p)) tests.push((d) => d.mins >= 18 * 60);
+  const after = p.match(/(?:depois d[ao]s?|a partir d[ao]s?|ap[oó]s (?:as)?)\s*(\d{1,2})(?:[:h](\d{2}))?/);
+  if (after) tests.push((d) => d.mins >= Number(after[1]) * 60 + Number(after[2] ?? 0));
+  const before = p.match(/(?:antes d[ao]s?|at[eé] [àa]s?)\s*(\d{1,2})(?:[:h](\d{2}))?/);
+  if (before) tests.push((d) => d.mins + 0 < Number(before[1]) * 60 + Number(before[2] ?? 0));
+  const at = !after && !before && p.match(/\b[àa]s\s*(\d{1,2})(?:[:h](\d{2}))?|\b(\d{1,2})h(\d{2})?\b/);
+  if (at) { const h = Number(at[1] ?? at[3]); const mi = Number(at[2] ?? at[4] ?? 0); tests.push((d) => d.mins === h * 60 + mi); }
+  if (!tests.length) return slots;
+  return slots.filter((s) => { const d = local(s); return tests.every((t) => t(d)); });
+}

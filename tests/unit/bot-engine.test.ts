@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeSupabase } from "./helpers/fake-supabase";
 
 vi.mock("server-only", () => ({}));
@@ -8,6 +8,11 @@ const ai = vi.hoisted(() => ({ runAi: vi.fn() }));
 vi.mock("@/lib/ai/router", () => ({ runAi: ai.runAi }));
 const sdr = vi.hoisted(() => ({ generateOutreach: vi.fn() }));
 vi.mock("@/lib/sdr/run", () => ({ generateOutreach: sdr.generateOutreach }));
+const gcal = vi.hoisted(() => ({ googleBusy: vi.fn(), createMeetEvent: vi.fn(), deleteEvent: vi.fn() }));
+vi.mock("@/lib/agenda/google", () => {
+  class GoogleError extends Error { constructor(public kind: string, m: string) { super(m); } }
+  return { ...gcal, GoogleError };
+});
 
 import { handleInbound, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
@@ -17,7 +22,7 @@ const ADMIN = "00000000-0000-4000-8000-0000000000a1";
 const settings = (o: Record<string, unknown> = {}) => ({ id: true, replies_enabled: true, outreach_enabled: true, min_score: 45, daily_limit: 40, owner_phone: OWNER, enabled_by: ADMIN, warmup_started_on: null, paused_reason: null, next_outbound_at: null, ...o });
 const wh = (phone: string, id: string, text = "oi", extra: Record<string, unknown> = {}) =>
   ({ token: "TOKEN", chat: { wa_chatid: `${phone}@s.whatsapp.net` }, message: { messageid: id, text, messageType: "conversation", fromMe: false, ...extra } });
-const reply = (o: Record<string, unknown> = {}) => ({ data: { reply: "Olá! Sou o assistente virtual da Vexa.", handoff: false, handoff_reason: "", interest: "medium", summary: "Conversa inicial.", ...o }, logId: null, cost: 0, model: "g", provider: "google" });
+const reply = (o: Record<string, unknown> = {}) => ({ data: { reply: "Olá! Sou o assistente virtual da Vexa.", action: "none", slot_choice: 0, time_preference: "", objection: false, handoff_reason: "", interest: "medium", summary: "Conversa inicial.", ...o }, logId: null, cost: 0, model: "g", provider: "google" });
 const WEEKDAY = new Date("2026-12-18T10:00:00-03:00"); // sexta, 10h
 
 function setup(extra: Record<string, Record<string, unknown>[]> = {}) {
@@ -131,9 +136,9 @@ describe("entrada (webhook)", () => {
     expect(f.rows("conversations")[0].status).toBe("opted_out");
     expect(uaz.sendText).toHaveBeenCalledTimes(1);
   });
-  it("'não quero' de cliente que não foi abordado não marca a empresa como não contatar", async () => {
+  it("pedido de saída de cliente que não foi abordado não marca a empresa como não contatar", async () => {
     const { f, db } = setup({ companies: [{ id: "c1", phone_normalized: "5561988887777" }] });
-    await handleInbound(db, wh("5561988887777", "M1", "não quero"));
+    await handleInbound(db, wh("5561988887777", "M1", "me tira dessa lista"));
     expect(f.rows("companies")[0].do_not_contact).toBe(false);
     expect(f.rows("conversations")[0].status).toBe("opted_out");
   });
@@ -194,7 +199,7 @@ describe("resposta do bot", () => {
   });
   it("transferência: avisa o cliente, cria tarefa urgente, avisa o dono e para o bot", async () => {
     const { f, db } = setup({ companies: [{ id: "b", name: "OdontoMaxx", phone_normalized: "5561988887777" }], outreach_messages: [{ company_id: "b", channel: "whatsapp", status: "sent", content: "oi" }] });
-    ai.runAi.mockResolvedValue(reply({ reply: "O Fernando vai continuar por aqui.", handoff: true, handoff_reason: "Perguntou preço", interest: "high", summary: "Quer saber valores." }));
+    ai.runAi.mockResolvedValue(reply({ reply: "O Fernando vai continuar por aqui.", action: "handoff", handoff_reason: "Perguntou preço", interest: "high", summary: "Quer saber valores." }));
     const r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
     expect(f.rows("conversations")[0]).toMatchObject({ status: "human", handoff_reason: "Perguntou preço", interest: "high" });
@@ -214,7 +219,7 @@ describe("resposta do bot", () => {
   });
   it("sem interesse: encerra a conversa", async () => {
     const { f, db } = setup();
-    ai.runAi.mockResolvedValue(reply({ interest: "none", reply: "Obrigado pelo retorno!" }));
+    ai.runAi.mockResolvedValue(reply({ action: "close", interest: "none", reply: "Obrigado pelo retorno!" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     expect(f.rows("conversations")[0].status).toBe("closed");
@@ -361,7 +366,7 @@ describe("avisos e abordagem com dois sócios", () => {
   it("transferência avisa os dois sócios; falha no envio para um não impede o outro", async () => {
     const { db } = setup({ bot_settings: [settings({ notify_phones: [OWNER, SOCIO] })] });
     uaz.sendText.mockImplementation(async (to: string) => { if (to === OWNER) throw new Error("falhou"); return "X"; });
-    ai.runAi.mockResolvedValue(reply({ reply: "Vou chamar a equipe.", handoff: true, handoff_reason: "Pediu humano", interest: "high" }));
+    ai.runAi.mockResolvedValue(reply({ reply: "Vou chamar a equipe.", action: "handoff", handoff_reason: "Pediu humano", interest: "high" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     const to = uaz.sendText.mock.calls.map((c) => c[0]);
@@ -377,5 +382,159 @@ describe("avisos e abordagem com dois sócios", () => {
       ],
     });
     expect(await outreachTick(db, WEEKDAY)).toMatchObject({ status: "sent", company: "Lead Certo" });
+  });
+});
+
+// ================================================================ bot vendedor (13.3)
+describe("bot vendedor: objeções, horários e reunião", () => {
+  const weekly = [1, 2, 3, 4, 5].flatMap((d) => [{ weekday: d, start_time: "09:00:00", end_time: "12:00:00" }, { weekday: d, start_time: "14:00:00", end_time: "18:00:00" }]);
+  const agenda = { agenda_settings: [{ id: true, meeting_minutes: 30, buffer_minutes: 15, min_notice_hours: 3, horizon_days: 14 }], agenda_availability: weekly, agenda_date_hours: [], agenda_blocks: [], meetings: [] };
+  const sales = (extra: Record<string, Record<string, unknown>[]> = {}) => setup({
+    companies: [{ id: "b", name: "OdontoMaxx", phone_normalized: "5561988887777" }],
+    outreach_messages: [{ company_id: "b", channel: "whatsapp", status: "sent", content: "oi" }],
+    deals: [{ id: "d1", company_id: "b", stage: "contacted", archived_at: null }],
+    ...agenda, ...extra,
+  });
+  const texts = () => uaz.sendText.mock.calls.map((c) => String(c[1]));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T08:00:00-03:00")); // segunda, 8h
+    gcal.googleBusy.mockResolvedValue([]);
+    gcal.createMeetEvent.mockResolvedValue({ eventId: "EV1", meetLink: "https://meet.google.com/abc-defg-hij" });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("pergunta de preço: não fala valor e oferece 3 horários calculados pelo sistema (não pela IA)", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Depende do escopo. Vou te mandar os horários livres.", interest: "high" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("offered");
+    const list = texts().find((t) => t.includes("1)"))!;
+    expect(list).toContain("1) seg. 21/12 às 11:00");
+    expect(list).toContain("2) ter. 22/12 às 09:00");
+    expect(list).toContain("3) qua. 23/12 às 09:00");
+    expect(list).toMatch(/30 min, Google Meet/);
+    expect(f.rows("conversations")[0].offered_slots).toHaveLength(3);
+    expect(f.rows("conversations")[0].status).toBe("bot");
+    expect(f.rows("tasks")).toHaveLength(0); // preço não chama humano
+  });
+
+  it("preferência do cliente ('quinta à tarde') filtra os horários oferecidos", async () => {
+    const { db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Claro!", time_preference: "quinta à tarde" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const list = texts().find((t) => t.includes("1)"))!;
+    expect(list).toContain("1) qui. 24/12 às 14:00");
+    expect(list).not.toContain("seg.");
+  });
+
+  it("escolha do horário: marca no Google com Meet, confirma ao cliente, avança o pipeline e avisa os sócios", async () => {
+    const { f, db } = sales({ bot_settings: [settings({ notify_phones: [OWNER, "5561999990002"] })] });
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    let r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 2, reply: "Perfeito!", summary: "Quer agente de IA." }));
+    r = await inbound(db, "M2");
+    expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("booked");
+    expect(gcal.createMeetEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Vexa Flows × OdontoMaxx", start: new Date("2026-12-22T09:00:00-03:00") }));
+    const m = f.rows("meetings")[0];
+    expect(m).toMatchObject({ company_id: "b", source: "bot", meet_link: "https://meet.google.com/abc-defg-hij" });
+    expect(texts().some((t) => t.includes("Reunião confirmada: ter. 22/12 às 09:00") && t.includes("meet.google.com"))).toBe(true);
+    expect(f.rows("conversations")[0]).toMatchObject({ meeting_id: m.id, offered_slots: null, interest: "high", status: "bot" });
+    expect(f.rows("deals")[0].stage).toBe("meeting_scheduled");
+    const avisos = uaz.sendText.mock.calls.filter((c) => String(c[1]).includes("Reunião marcada pelo bot")).map((c) => c[0]);
+    expect(avisos.sort()).toEqual([OWNER, "5561999990002"].sort());
+  });
+
+  it("horário escolhido foi ocupado nesse meio tempo: não marca e oferece novos", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    let r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    gcal.googleBusy.mockResolvedValue([{ start: new Date("2026-12-22T09:00:00-03:00"), end: new Date("2026-12-22T10:00:00-03:00") }]);
+    ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 2, reply: "Perfeito!" }));
+    r = await inbound(db, "M2");
+    expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("offered");
+    expect(gcal.createMeetEvent).not.toHaveBeenCalled();
+    expect(texts().at(-1)).toMatch(/acabou de ser ocupado/);
+    expect(texts().at(-1)).not.toContain("ter. 22/12 às 09:00");
+    expect(f.rows("meetings")).toHaveLength(0);
+  });
+
+  it("escolha sem horários oferecidos não marca nada (reoferece)", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "book", slot_choice: 1, reply: "Perfeito!" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("offered");
+    expect(f.rows("meetings")).toHaveLength(0);
+  });
+
+  it("objeções: até 2 contornos; na 3ª o código encerra mesmo se a IA insistir", async () => {
+    const { f, db } = sales();
+    for (const [i, id] of ["M1", "M2"].entries()) {
+      ai.runAi.mockResolvedValueOnce(reply({ objection: true, reply: `Contorno ${i + 1}: isso economiza horas da equipe. Que tal 30 min?`, interest: "low" }));
+      const r = await inbound(db, id);
+      expect((await processConversation(db, r.conversation_id!, id)).status).toBe("replied");
+    }
+    expect(f.rows("conversations")[0].objection_count).toBe(2);
+    const prompt = ai.runAi.mock.calls[1][0].system as string;
+    expect(prompt).toContain("Tentativas restantes: 1");
+    ai.runAi.mockResolvedValueOnce(reply({ objection: true, reply: "Mais um argumento insistente…", interest: "low" }));
+    const r = await inbound(db, "M3");
+    expect((await processConversation(db, r.conversation_id!, "M3")).status).toBe("closed");
+    expect(ai.runAi.mock.calls[2][0].system as string).toContain("Tentativas restantes: 0");
+    expect(texts().at(-1)).toMatch(/Obrigado pela atenção/);
+    expect(texts()).not.toContain("Mais um argumento insistente…");
+    expect(f.rows("conversations")[0].status).toBe("closed");
+  });
+
+  it("recusou a reunião mas quer seguir: chama humano com tarefa urgente", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "handoff", handoff_reason: "Não quer reunião, quer proposta por escrito", reply: "Fernando vai continuar por aqui." }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
+    expect(f.rows("conversations")[0].status).toBe("human");
+    expect(f.rows("tasks")[0]).toMatchObject({ priority: "urgent", company_id: "b" });
+  });
+
+  it("Google Agenda fora do ar ao oferecer horários: avisa o cliente e passa para humano", async () => {
+    const { f, db } = sales();
+    gcal.googleBusy.mockRejectedValue(new Error("Acesso ao Google Agenda recusado"));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
+    expect(texts().some((t) => t.includes("vai te mandar os horários") || t.includes("mandar os horários disponíveis"))).toBe(true);
+    expect(f.rows("conversations")[0].status).toBe("human");
+    expect(uaz.sendText.mock.calls.some((c) => c[0] === OWNER && String(c[1]).includes("Agenda indisponível"))).toBe(true);
+  });
+
+  it("agenda sem nenhum horário livre: passa para humano", async () => {
+    const { f, db } = sales({ agenda_availability: [] });
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
+    expect(f.rows("conversations")[0].handoff_reason).toMatch(/Sem horários livres/);
+  });
+
+  it("com reunião já marcada, não oferece outra", async () => {
+    const { db } = sales({ meetings: [{ id: "m9", status: "scheduled", starts_at: "2026-12-22T12:00:00.000Z", ends_at: "2026-12-22T12:30:00.000Z" }] });
+    const r0 = await inbound(db, "M0");
+    // liga a conversa à reunião
+    await (db as unknown as { from: (t: string) => { update: (v: object) => { eq: (k: string, v: string) => Promise<unknown> } } }).from("conversations").update({ meeting_id: "m9" }).eq("id", r0.conversation_id!);
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Sua reunião já está marcada!" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("replied");
+    expect(texts().some((t) => t.includes("1)"))).toBe(false);
+    expect(ai.runAi.mock.calls.at(-1)![0].system as string).toContain("Reunião JÁ MARCADA: ter. 22/12 às 09:00");
+    expect(gcal.createMeetEvent).not.toHaveBeenCalled();
+  });
+
+  it("prompt: mensagens curtas, sem inventar números, sem preço, e objetivo de reunião", async () => {
+    const { db } = sales();
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const sys = ai.runAi.mock.calls[0][0].system as string;
+    for (const t of ["OBJETIVO FINAL: marcar uma reunião online de 30 min", "~280 caracteres", "NÃO invente números", "NUNCA diga preço", "NUNCA escreva datas ou horários"]) expect(sys).toContain(t);
   });
 });

@@ -14,7 +14,7 @@ export function BotSettingsForm({ s }: { s: S }) {
     <form action={action} className="space-y-4">
       {state.message && <FormAlert tone={state.ok ? "success" : "error"}>{state.message}</FormAlert>}
       <CheckboxField name="replies_enabled" label="Bot responde as conversas" defaultChecked={s.replies_enabled}
-        hint="Responde quem escrever para o número do bot (texto, áudio e imagem), transfere para você quando falar de preço/negociação." />
+        hint="Responde quem escrever para o número do bot (texto, áudio e imagem), contorna até 2 objeções e marca reunião de 30 min no Google Meet. Só chama vocês se o cliente recusar a reunião, pedir uma pessoa ou houver problema." />
       <CheckboxField name="outreach_enabled" label="Primeira mensagem automática para leads" defaultChecked={s.outreach_enabled}
         hint="Dias úteis 9h–12h e 13h–18h, uma por vez a cada 4–12 min, com aquecimento (10/dia na 1ª semana, 20 na 2ª). Ao ligar, você autoriza a aprovação automática dessas mensagens." />
       <div className="grid gap-4 sm:grid-cols-3">

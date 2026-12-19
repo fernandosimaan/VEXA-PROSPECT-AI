@@ -99,3 +99,4 @@
 - Correção: página Agenda caía ao abrir (constante importada de componente cliente). Guarda automática contra esse tipo de erro.
 - Correção: retorno da conexão do Google (e saída de usuário inativo) ia para o endereço interno do servidor.
 - Agenda: vários intervalos por dia digitados livremente ("8-12, 15-19"), horário especial por data e bloqueio de algumas horas.
+- Etapa 13.3: bot vendedor — contorna até 2 objeções, convida para reunião quando perguntam preço, oferece 3 horários livres (agenda + Google, respeitando a preferência do cliente) e marca sozinho com Google Meet.

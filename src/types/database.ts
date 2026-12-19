@@ -856,6 +856,10 @@ export type Database = {
           interest: string | null
           last_inbound_at: string | null
           last_outbound_at: string | null
+          meeting_id: string | null
+          objection_count: number
+          offered_at: string | null
+          offered_slots: Json | null
           phone: string
           status: string
           summary: string | null
@@ -870,6 +874,10 @@ export type Database = {
           interest?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
+          meeting_id?: string | null
+          objection_count?: number
+          offered_at?: string | null
+          offered_slots?: Json | null
           phone: string
           status?: string
           summary?: string | null
@@ -883,6 +891,10 @@ export type Database = {
           interest?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
+          meeting_id?: string | null
+          objection_count?: number
+          offered_at?: string | null
+          offered_slots?: Json | null
           phone?: string
           status?: string
           summary?: string | null
@@ -894,6 +906,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversations_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "meetings"
             referencedColumns: ["id"]
           },
         ]

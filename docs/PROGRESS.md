@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 13 — Bot vendedor + Agenda. 13.1 (agenda) e 13.2 (Google Agenda) implementadas; aguardando conexão do Google pelo usuário. Próximo: 13.3 (bot) e 13.4 (lembrete). Checkpoint 10 aprovado.
+**Etapa atual:** 13 — 13.1/13.2 (agenda + Google) testadas pelo usuário; 13.3 (bot vendedor) implementada, aguardando teste real. Próximo: 13.4 (lembrete 2 h antes).
 
 | Fase | Status | Validação |
 |---|---|---|

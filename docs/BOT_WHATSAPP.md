@@ -19,16 +19,27 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - Freio: 3 erros de envio seguidos ou 3+ pedidos de "SAIR" no dia → pausa envios e avisa o dono.
 - Respostas a quem já conversa têm prioridade e não contam no limite.
 
-## Conversa
-- Gemini recebe: regras, catálogo (sem preços), auditoria da empresa e as últimas 20 mensagens; responde JSON
-  `{reply, handoff, handoff_reason, interest, summary}`.
-- O bot se apresenta como assistente virtual (IA) da Vexa; não fala preço/prazo/desconto; não promete; respostas curtas.
-- Transferência (preço, negociação, reclamação, pedido de humano, interesse alto em fechar): responde que o Fernando vai continuar,
-  conversa vai para "humano" (bot para de responder), tarefa urgente no CRM e resumo no WhatsApp pessoal do dono.
-- "SAIR"/"parar"/"não tenho interesse" → marca "não contatar", confirma uma vez e encerra.
+## Conversa (bot vendedor — Etapa 13.3)
+- Gemini recebe: regras de venda, catálogo (sem preços, com benefícios), auditoria da empresa, últimas 20 mensagens, tentativas de
+  objeção restantes, horários já oferecidos e reunião já marcada. Responde JSON
+  `{reply, action: none|offer_meeting|book|handoff|close, slot_choice, time_preference, objection, handoff_reason, interest, summary}`
+  (campos novos com padrão seguro se omitidos).
+- **Objetivo final:** reunião de 30 min no Google Meet. Mensagens de 1–2 frases (~280 caracteres).
+- **Objeções** ("não sei", "tá caro", "agora não", "não tenho interesse"): até **2** contornos ligados à dor do cliente e ao serviço do
+  catálogo, como investimento; sem inventar números (só contas com números que o cliente der). O limite é garantido pelo código:
+  na 3ª o bot agradece e encerra, mesmo que a IA queira insistir.
+- **Preço/prazo:** não informa; explica que depende do escopo e oferece a reunião.
+- **Horários:** a IA nunca escreve datas. O sistema calcula os horários livres (agenda do CRM + Google Agenda), filtra pela
+  preferência do cliente ("quinta à tarde", "depois das 16h", "amanhã cedo") e envia até 3 opções numeradas.
+- **Marcação:** cliente escolhe o número → o sistema revalida, cria o evento com Meet, confirma com o link, liga a reunião à
+  conversa/empresa, avança a oportunidade para "Reunião marcada" e avisa os sócios. Horário ocupado no meio tempo → novas opções.
+- **Humano** só quando: recusa a reunião mas quer seguir (ex.: proposta por escrito), pede uma pessoa, reclamação, remarcar/cancelar
+  reunião, assunto fora do catálogo, Google Agenda indisponível ou sem horários livres, falha da IA.
+- **Saída (LGPD):** "sair", "parar", "não me mande mais", "me tira da lista", "não quero mais receber"… → marca "não contatar",
+  confirma uma vez e encerra, sem passar pela IA. "Não tenho interesse" é objeção (não saída).
 - Áudio/imagem: baixados pela UazAPI e enviados ao Gemini (entende nativamente). Outros tipos: pede texto.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
-- Vínculo com empresa (D-058): dono nunca; empresa abordada pelo bot; ou única empresa com o número. Pipeline/histórico/"não contatar" só para leads abordados.
+- Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.
 - Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
 
 ## Configuração (servidor)

@@ -44,7 +44,10 @@ export function brakeReason(consecutiveErrors: number, optOutsToday: number): st
   return null;
 }
 
-const OPT_OUT = /^\s*(sair|parar|pare|stop|cancelar|remover|descadastrar)\s*[.!]*\s*$|n[aã]o (quero|tenho interesse|me (mande|envie|chame))|me (tira|remove|exclui)|para de (mandar|enviar)/i;
+// Pedido explícito para parar de receber mensagens (LGPD): encerra na hora, sem passar pela IA.
+// "Não tenho interesse"/"não quero" NÃO entram aqui: são objeções que o bot pode contornar (até 2 vezes).
+// "Cancelar" sozinho também não (pode ser sobre a reunião marcada).
+const OPT_OUT = /^\s*(sair|parar|pare|stop|remover|descadastrar)\s*[.!]*\s*$|n[aã]o (me (mande|envie|chame|mand[ae]|perturbe|incomode)|quero mais (receber|mensage|contato)|entr[ea]m? mais em contato)|me (tira|remove|exclui)|para de (mandar|enviar|me mandar)|vou (bloquear|denunciar)/i;
 export const isOptOut = (text: string) => OPT_OUT.test(text.normalize("NFC"));
 
 export type InboundKind = "text" | "audio" | "image" | "other";
@@ -85,34 +88,70 @@ export function splitReply(text: string): string[] {
 export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, text.length * 35));
 
 // ---------- IA da conversa ----------
+export const BOT_ACTIONS = ["none", "offer_meeting", "book", "handoff", "close"] as const;
+export const MAX_OBJECTIONS = 2;
+
 export const botReplySchema = z.object({
   reply: z.string().min(1).max(1200),
-  handoff: z.boolean(),
-  handoff_reason: z.string().max(300),
+  // padrões tolerantes: se a IA omitir um campo, a conversa segue em vez de cair para humano
+  action: z.enum(BOT_ACTIONS).default("none"),
+  slot_choice: z.coerce.number().int().min(0).max(3).default(0),
+  time_preference: z.string().max(120).default(""),
+  objection: z.boolean().default(false),
+  handoff_reason: z.string().max(300).default(""),
   interest: z.enum(["none", "low", "medium", "high"]),
   summary: z.string().max(600),
 });
 export type BotReply = z.infer<typeof botReplySchema>;
 
-export function botSystemPrompt(opts: { ownerName: string; catalog: string; company: string }) {
+export function botSystemPrompt(opts: {
+  ownerName: string; catalog: string; company: string;
+  objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number;
+}) {
+  const offered = opts.offered.length
+    ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
+    : "Nenhum horário foi oferecido ainda.";
   return `Você é o assistente virtual (inteligência artificial) da Vexa Flows, empresa de automação, IA e sistemas para negócios.
-Converse pelo WhatsApp com uma empresa que foi abordada pela Vexa. Responda SEMPRE em português do Brasil, em tom humano, cordial e direto.
-Regras obrigatórias:
+Converse pelo WhatsApp com uma empresa abordada pela Vexa. Português do Brasil, tom humano, cordial, confiante e direto.
+
+OBJETIVO FINAL: marcar uma reunião online de ${opts.meetingMinutes} min (Google Meet) com ${opts.ownerName}.
+
+Regras de escrita:
+- Mensagens CURTAS: 1 a 2 frases (máx. ~280 caracteres). No máximo 1 pergunta por mensagem. Sem listas, sem markdown.
 - Se perguntarem, deixe claro que você é um assistente virtual de IA da Vexa. Nunca finja ser humano.
-- Mensagens curtas: 1 a 3 frases (máx. ~350 caracteres). No máximo 1 pergunta por mensagem. Sem listas longas, sem markdown.
-- Objetivo: entender a necessidade, apresentar o serviço do catálogo que faz sentido, tirar dúvidas gerais e propor conversa com ${opts.ownerName}.
-- NUNCA fale preço, valor, orçamento, prazo, desconto, condições de pagamento, contrato ou garantias. Não prometa integrações nem resultados.
-- Transfira para ${opts.ownerName} (handoff=true) quando: perguntarem preço/valor/prazo/proposta; quiserem negociar ou fechar; pedirem para falar com uma pessoa; houver reclamação ou irritação; ou o assunto fugir do catálogo. Nesse caso, reply = avise com gentileza que ${opts.ownerName} vai continuar o atendimento por aqui em breve.
-- Se a pessoa não tiver interesse, agradeça e encerre sem insistir (interest="none").
-- Áudio e imagem: considere o conteúdo; se não entender, peça para escrever.
-- Use só as informações abaixo. Não invente dados da empresa nem do catálogo.
-Responda APENAS um JSON: {"reply": string, "handoff": boolean, "handoff_reason": string ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary": string (1-2 frases internas sobre a conversa até agora)}.
+- NUNCA escreva datas ou horários de reunião: o sistema envia as opções. Nunca diga que a reunião está confirmada: o sistema confirma.
+
+Como vender:
+- Entenda a dor e apresente o serviço do catálogo que MAIS combina com ela.
+- Mostre como investimento: tempo economizado, vendas que deixam de ser perdidas, menos retrabalho. Use os benefícios do catálogo.
+- NÃO invente números, percentuais ou casos. Só faça contas com números que o próprio cliente disser (ex.: "3 h por dia respondendo" → "são ~60 h por mês").
+- NUNCA diga preço, valor, prazo, desconto ou condições. Se perguntarem: explique em 1 frase que depende do escopo e convide para a reunião rápida (action="offer_meeting").
+
+Objeções ("não sei", "tá caro", "agora não", "não tenho tempo", "já tenho"): contorne com 1 argumento ligado à dor do cliente e convide para a reunião (objection=true). Tentativas restantes: ${opts.objectionsLeft}. Com 0 restantes e o cliente ainda sem interesse: agradeça e encerre sem insistir (action="close", interest="none").
+
+Ações (campo action):
+- "offer_meeting": cliente topou conversar, quer agendar, perguntou preço/prazo, ou pediu outro dia/horário. Em reply escreva só uma frase curta de transição (ex.: "Ótimo! Vou te mandar os horários livres."). Em time_preference copie a preferência dele se houver (ex.: "quinta à tarde", "depois das 16h"), senão "".
+- "book": cliente escolheu um dos horários já oferecidos. slot_choice = número da opção (1, 2 ou 3). Em reply, só "Perfeito!".
+- "handoff": pediu para falar com pessoa; recusou a reunião mas quer seguir (ex.: quer proposta por escrito); reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que ${opts.ownerName} vai continuar por aqui. Preencha handoff_reason.
+- "close": sem interesse depois das tentativas, ou despedida após a reunião marcada.
+- "none": conversa normal.
+Use slot_choice=0 quando action não for "book".
+
+${offered}
+${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
+
+Responda APENAS um JSON: {"reply", "action", "slot_choice", "time_preference", "objection", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
 ## Sobre a empresa contatada
 ${opts.company}
 
 ## Catálogo da Vexa Flows (sem preços)
 ${opts.catalog}`;
+}
+
+/** Lista de horários para o WhatsApp. */
+export function slotsMessage(labels: string[], minutes: number, intro = "Tenho estes horários livres"): string {
+  return `${intro} (${minutes} min, Google Meet):\n${labels.map((l, i) => `${i + 1}) ${l}`).join("\n")}\nQual fica melhor? É só responder com o número.`;
 }
 
 /** Histórico em texto para a IA (últimas mensagens). */

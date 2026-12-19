@@ -93,3 +93,27 @@ describe("faixas flexíveis", () => {
     expect(s).toEqual(["ter. 22/12 às 10:00", "ter. 22/12 às 10:30"]);
   });
 });
+
+describe("preferência do cliente", () => {
+  const now = bsb("2026-12-21T08:00:00"); // segunda
+  const all = () => freeSlots({ ...base, now });
+  it("dia da semana e turno", async () => {
+    const { filterByPreference } = await import("@/lib/agenda/slots");
+    const r = filterByPreference(all(), "quinta à tarde", now).map(iso);
+    expect(r[0]).toBe("qui. 24/12 às 14:00");
+    expect(r.every((x) => x.startsWith("qui.") && Number(x.slice(-5, -3)) >= 14)).toBe(true);
+  });
+  it("amanhã cedo, depois das 16h, às 10h, dia 23", async () => {
+    const { filterByPreference } = await import("@/lib/agenda/slots");
+    expect(filterByPreference(all(), "amanhã cedo", now).map(iso)[0]).toBe("ter. 22/12 às 09:00");
+    expect(filterByPreference(all(), "pode ser depois das 16h?", now).map(iso).slice(0, 2)).toEqual(["seg. 21/12 às 16:00", "seg. 21/12 às 16:30"]);
+    expect(filterByPreference(all(), "às 10h", now).map(iso)[0]).toBe("ter. 22/12 às 10:00");
+    expect(filterByPreference(all(), "dia 23", now).map(iso)[0]).toBe("qua. 23/12 às 09:00");
+  });
+  it("noite sem horário livre devolve vazio; sem preferência devolve tudo", async () => {
+    const { filterByPreference } = await import("@/lib/agenda/slots");
+    expect(filterByPreference(all(), "só à noite", now)).toEqual([]);
+    expect(filterByPreference(all(), "", now)).toHaveLength(all().length);
+    expect(filterByPreference(all(), "qualquer um", now)).toHaveLength(all().length);
+  });
+});

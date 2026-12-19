@@ -181,5 +181,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-063 · 2026-12-19 · implementada** — `anon`/`authenticated` sem TRUNCATE/TRIGGER/REFERENCES em todas as tabelas (TRUNCATE ignora RLS) e padrão ajustado para tabelas futuras.
 
+**D-064 · 2026-12-19 · implementada** — Bot vendedor: a IA decide a *intenção* (`action`), o código decide o resto. Datas/horários nunca são escritos pela IA (o sistema calcula, filtra pela preferência e numera até 3 opções); a marcação revalida e grava; o limite de 2 objeções é imposto pelo código. "Não tenho interesse"/"não quero" deixam de ser saída automática e viram objeção; pedidos explícitos de parar continuam encerrando na hora (LGPD). Humano só se recusar a reunião, pedir pessoa, reclamar, remarcar/cancelar, ou falha de agenda/IA.
+
 ## Pendentes
 _(nenhuma)_

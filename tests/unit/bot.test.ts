@@ -37,8 +37,9 @@ describe("aquecimento e intervalo", () => {
 });
 
 describe("saída (não contatar)", () => {
-  it.each(["SAIR", "sair.", "Parar", "não quero", "Nao tenho interesse", "me tira dessa lista", "para de mandar mensagem"])("%s → sai", (t) => expect(isOptOut(t)).toBe(true));
-  it.each(["quero saber mais", "pode parar de se preocupar, me explica melhor", "qual o valor?"])("%s → continua", (t) => expect(isOptOut(t)).toBe(false));
+  it.each(["SAIR", "sair.", "Parar", "não me mande mais nada", "me tira dessa lista", "para de mandar mensagem", "Não quero mais receber mensagens", "não entrem mais em contato", "vou bloquear esse número"])("%s → sai", (t) => expect(isOptOut(t)).toBe(true));
+  // objeções: o bot pode contornar (não é pedido de saída)
+  it.each(["quero saber mais", "pode parar de se preocupar, me explica melhor", "qual o valor?", "não tenho interesse", "não quero", "agora não", "tá caro", "cancelar"])("%s → continua", (t) => expect(isOptOut(t)).toBe(false));
 });
 
 describe("webhook da UazAPI", () => {
@@ -71,7 +72,13 @@ describe("resposta", () => {
   it("histórico", () => expect(transcript([{ direction: "outbound", kind: "text", content: "Olá" }, { direction: "inbound", kind: "audio", content: null }]))
     .toBe("Assistente: Olá\nCliente: [áudio]"));
   it("schema", () => {
-    expect(botReplySchema.safeParse({ reply: "Oi", handoff: false, handoff_reason: "", interest: "low", summary: "" }).success).toBe(true);
+    const ok = { reply: "Oi", action: "none", slot_choice: 0, time_preference: "", objection: false, handoff_reason: "", interest: "low", summary: "" };
+    expect(botReplySchema.safeParse(ok).success).toBe(true);
+    expect(botReplySchema.safeParse({ ...ok, action: "agendar" }).success).toBe(false);
+    expect(botReplySchema.safeParse({ ...ok, slot_choice: 4 }).success).toBe(false);
+    // campos novos omitidos pela IA recebem padrão seguro
+    expect(botReplySchema.parse({ reply: "Oi", interest: "low", summary: "" })).toMatchObject({ action: "none", slot_choice: 0, objection: false, time_preference: "" });
+    expect(botReplySchema.parse({ ...ok, action: "book", slot_choice: "2" }).slot_choice).toBe(2);
     expect(botReplySchema.safeParse({ reply: "Oi", handoff: "não", interest: "x" }).success).toBe(false);
     expect(toToolSchema(botReplySchema)).toMatchObject({ type: "object" });
   });

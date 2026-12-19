@@ -6,8 +6,10 @@ import { runAi } from "@/lib/ai/router";
 import { advanceDeal } from "@/lib/crm/deal-flow";
 import { generateOutreach } from "@/lib/sdr/run";
 import { downloadMedia, instanceToken, sendText, uazConfigured } from "@/lib/bot/uazapi";
+import { availableSlots, bookMeeting } from "@/lib/agenda/service";
+import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
 import {
-  botReplySchema, botSystemPrompt, brakeReason, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
+  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
 
@@ -119,7 +121,8 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
 }
 
 // ---------------------------------------------------------------- resposta
-export type ProcessResult = { status: "replied" | "handoff" | "skipped" | "error"; reason?: string; parts?: number };
+export type ProcessResult = { status: "replied" | "handoff" | "offered" | "booked" | "closed" | "skipped" | "error"; reason?: string; parts?: number };
+const CLOSE_AFTER_OBJECTIONS = "Tudo bem, entendo! Obrigado pela atenção. Se em algum momento fizer sentido, é só chamar por aqui. 👋";
 
 /**
  * Responde à conversa (chamado ~8 s depois da mensagem). Se chegou mensagem mais nova, deixa para a próxima chamada
@@ -143,17 +146,23 @@ export async function processConversation(db: Db, conversationId: string, extern
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
 
   // contexto
-  const [{ data: history }, { data: company }, { data: audit }, { data: services }] = await Promise.all([
+  const [{ data: history }, { data: company }, { data: audit }, { data: services }, { data: agenda }, { data: meeting }] = await Promise.all([
     db.from("conversation_messages").select("direction, kind, content, sent_by").eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(20),
     conv.company_id ? db.from("companies").select("id, name, segment, city").eq("id", conv.company_id).maybeSingle() : Promise.resolve({ data: null }),
     conv.company_id ? db.from("audits").select("summary, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    db.from("services").select("name, description, problems_solved").eq("active", true).order("name"),
+    db.from("services").select("id, name, description, problems_solved, benefits").eq("active", true).order("name"),
+    db.from("agenda_settings").select("meeting_minutes").eq("id", true).maybeSingle(),
+    conv.meeting_id ? db.from("meetings").select("starts_at, status, meet_link").eq("id", conv.meeting_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const owner = await ownerName(db, s.enabled_by);
+  const minutes = agenda?.meeting_minutes ?? 30;
   const companyText = company
     ? `${company.name}${company.segment ? ` · ${company.segment}` : ""}${company.city ? ` · ${company.city}` : ""}\nAnálise interna: ${audit?.summary ?? "—"}\nServiço recomendado: ${(audit?.recommended as { name?: string } | null)?.name ?? "—"}`
     : "Contato sem cadastro no CRM (não sabemos qual empresa é; pergunte com naturalidade).";
-  const catalog = (services ?? []).map((x) => `- ${x.name}: ${(x.description ?? "").slice(0, 200)}${x.problems_solved ? ` Resolve: ${x.problems_solved.slice(0, 160)}` : ""}`).join("\n");
+  const catalog = (services ?? []).map((x) => `- ${x.name}: ${(x.description ?? "").slice(0, 200)}${x.problems_solved ? ` Resolve: ${x.problems_solved.slice(0, 160)}` : ""}${x.benefits ? ` Benefícios: ${x.benefits.slice(0, 160)}` : ""}`).join("\n");
+  const offeredIso = Array.isArray(conv.offered_slots) ? (conv.offered_slots as string[]) : [];
+  const activeMeeting = meeting && meeting.status === "scheduled" && new Date(meeting.starts_at) > new Date() ? meeting : null;
+  const objectionsLeft = Math.max(0, MAX_OBJECTIONS - (conv.objection_count ?? 0));
 
   const lastMedia = [...pending].reverse().find((m) => m.kind === "audio" || m.kind === "image");
   const attachments = [];
@@ -165,42 +174,131 @@ export async function processConversation(db: Db, conversationId: string, extern
   try {
     ai = await runAi({
       task: "bot_reply",
-      system: botSystemPrompt({ ownerName: owner, catalog, company: companyText }),
+      system: botSystemPrompt({
+        ownerName: owner, catalog, company: companyText, objectionsLeft, meetingMinutes: minutes,
+        offered: offeredIso.map((x) => formatSlot(new Date(x))),
+        meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null,
+      }),
       prompt: `Conversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}\n\nResponda à(s) última(s) mensagem(ns) do cliente.${attachments.length ? " O arquivo anexo é a última mídia enviada pelo cliente." : ""}`,
       attachments,
       schema: botReplySchema,
       toolName: "responder_cliente",
       toolDescription: "Resposta do assistente da Vexa no WhatsApp.",
-      maxTokens: 600,
+      maxTokens: 700,
       companyId: conv.company_id,
     }, db);
   } catch (err) {
     const why = err instanceof AiError ? err.userMessage : "falha inesperada";
-    await db.from("conversations").update({ status: "human", handoff_reason: `Bot não conseguiu responder: ${why}` }).eq("id", conv.id);
-    await handoffTask(db, conv.company_id, company?.name ?? conv.phone, `Bot não conseguiu responder (${why}). Responda manualmente.`, s.enabled_by);
-    await notifyOwner(db, `⚠️ Bot da Vexa não conseguiu responder ${company?.name ?? conv.phone} (${why}). Assuma: https://wa.me/${conv.phone}`);
-    return { status: "error", reason: why };
+    return toHuman(db, conv, company?.name ?? null, s.enabled_by, `Bot não conseguiu responder: ${why}`, `⚠️ Bot da Vexa não conseguiu responder ${company?.name ?? conv.phone} (${why}). Assuma: https://wa.me/${conv.phone}`, "error");
   }
 
   const r = ai.data;
-  const parts = splitReply(r.reply);
-  for (const part of parts) {
-    try { await saveOutbound(db, conv.id, part, await sendText(conv.phone, part, typingDelayMs(part)), ai.logId); }
-    catch (e) { return { status: "error", reason: e instanceof Error ? e.message : "falha no envio" }; }
-  }
-  await db.from("conversations").update({
-    summary: r.summary || conv.summary, interest: r.interest,
-    status: r.handoff ? "human" : r.interest === "none" ? "closed" : "bot",
-    handoff_reason: r.handoff ? r.handoff_reason || "Transferido pelo bot" : conv.handoff_reason,
-  }).eq("id", conv.id);
+  const name = company?.name ?? conv.phone;
+  const send = async (text: string) => {
+    let n = 0;
+    for (const part of splitReply(text)) { await saveOutbound(db, conv.id, part, await sendText(conv.phone, part, typingDelayMs(part)), ai.logId); n++; }
+    return n;
+  };
+  const base = { summary: r.summary || conv.summary, interest: r.interest };
 
-  if (r.handoff) {
-    const name = company?.name ?? conv.phone;
-    await handoffTask(db, conv.company_id, name, `${r.handoff_reason || "Cliente pediu atendimento humano"}. Resumo: ${r.summary}`, s.enabled_by);
-    await notifyOwner(db, `🔔 Assumir conversa — ${name}\nMotivo: ${r.handoff_reason || "pedido do cliente"}\nResumo: ${r.summary}\nInteresse: ${r.interest}\nAbrir: https://wa.me/${conv.phone}`);
-    return { status: "handoff", parts: parts.length };
+  try {
+    // objeções: o limite é garantido pelo código, não só pela IA
+    if (r.objection && objectionsLeft === 0 && r.action !== "offer_meeting" && r.action !== "book") {
+      const parts = await send(CLOSE_AFTER_OBJECTIONS);
+      await db.from("conversations").update({ ...base, interest: "none", status: "closed", offered_slots: null }).eq("id", conv.id);
+      return { status: "closed", parts };
+    }
+    const objectionCount = (conv.objection_count ?? 0) + (r.objection ? 1 : 0);
+
+    if (r.action === "handoff") {
+      const parts = await send(r.reply);
+      return toHuman(db, conv, company?.name ?? null, s.enabled_by, r.handoff_reason || "Transferido pelo bot",
+        `🔔 Assumir conversa — ${name}\nMotivo: ${r.handoff_reason || "pedido do cliente"}\nResumo: ${r.summary}\nInteresse: ${r.interest}\nAbrir: https://wa.me/${conv.phone}`,
+        "handoff", parts, { ...base, objection_count: objectionCount });
+    }
+
+    if (r.action === "close") {
+      const parts = await send(r.reply);
+      await db.from("conversations").update({ ...base, objection_count: objectionCount, status: "closed", offered_slots: null }).eq("id", conv.id);
+      return { status: "closed", parts };
+    }
+
+    if (r.action === "book" && !activeMeeting) {
+      const chosen = r.slot_choice >= 1 ? offeredIso[r.slot_choice - 1] : undefined;
+      if (chosen) {
+        const booked = await bookMeeting(db, {
+          start: new Date(chosen), title: `Vexa Flows × ${company?.name ?? "Contato WhatsApp"}`.slice(0, 200),
+          notes: `Marcada pelo bot. Resumo: ${r.summary}`.slice(0, 2000),
+          companyId: conv.company_id, conversationId: conv.id, phone: conv.phone, source: "bot",
+        });
+        if (booked.ok) {
+          const when = formatSlot(booked.start);
+          const parts = await send(`Reunião confirmada: ${when} (${minutes} min) com ${owner}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
+          await db.from("conversations").update({ ...base, interest: "high", objection_count: objectionCount, meeting_id: booked.meetingId, offered_slots: null, offered_at: null }).eq("id", conv.id);
+          if (conv.company_id) await advanceDeal(db, conv.company_id, "meeting_scheduled", { create: true, serviceId: null, userId: s.enabled_by });
+          await notifyOwner(db, `📅 Reunião marcada pelo bot — ${name}\n${when} (${minutes} min)\n${booked.meetLink ?? ""}\nResumo: ${r.summary}\nWhatsApp: https://wa.me/${conv.phone}`);
+          return { status: "booked", parts };
+        }
+        if (booked.reason === "google") {
+          const parts = await send(`Tive um problema para confirmar na agenda agora. ${owner} vai confirmar o horário com você por aqui em instantes.`);
+          return toHuman(db, conv, company?.name ?? null, s.enabled_by, `Falha ao marcar reunião: ${booked.message}`,
+            `⚠️ Bot não conseguiu marcar a reunião de ${name} (${booked.message}). Cliente escolheu ${formatSlot(new Date(chosen))}. https://wa.me/${conv.phone}`, "handoff", parts, base);
+        }
+        return offer(db, conv.id, send, base, objectionCount, minutes, "", "Esse horário acabou de ser ocupado. Tenho estes livres", name, s.enabled_by, conv, company?.name ?? null);
+      }
+      // escolha inválida: reoferece
+      return offer(db, conv.id, send, base, objectionCount, minutes, r.time_preference, "Para confirmar, escolha um destes horários", name, s.enabled_by, conv, company?.name ?? null);
+    }
+
+    if ((r.action === "offer_meeting" || r.action === "book") && !activeMeeting) {
+      await send(r.reply);
+      return offer(db, conv.id, send, base, objectionCount, minutes, r.time_preference, undefined, name, s.enabled_by, conv, company?.name ?? null);
+    }
+
+    const parts = await send(r.reply);
+    await db.from("conversations").update({ ...base, objection_count: objectionCount }).eq("id", conv.id);
+    return { status: "replied", parts };
+  } catch (e) {
+    return { status: "error", reason: e instanceof Error ? e.message : "falha no envio" };
   }
-  return { status: "replied", parts: parts.length };
+}
+
+type Conv = { id: string; phone: string; company_id: string | null };
+
+/** Calcula e envia até 3 horários livres; respeita a preferência do cliente quando possível. */
+async function offer(
+  db: Db, convId: string, send: (t: string) => Promise<number>, base: Record<string, unknown>, objectionCount: number,
+  minutes: number, preference: string, intro: string | undefined, name: string, assignee: string | null, conv: Conv, companyName: string | null,
+): Promise<ProcessResult> {
+  let slots: Date[];
+  try { slots = await availableSlots(db); } catch (e) {
+    const parts = await send("Vou pedir para a nossa equipe te mandar os horários disponíveis por aqui em instantes.");
+    return toHuman(db, conv, companyName, assignee, `Agenda indisponível ao oferecer horários (${e instanceof Error ? e.message : "erro"})`,
+      `⚠️ Agenda indisponível — ${name} quer marcar reunião. Verifique a conexão do Google Agenda no CRM. https://wa.me/${conv.phone}`, "handoff", parts, base);
+  }
+  const now = new Date();
+  const preferred = filterByPreference(slots, preference, now);
+  const options = pickOptions(preferred.length ? preferred : slots);
+  if (!options.length) {
+    const parts = await send("No momento não tenho horários livres na agenda. Nossa equipe vai combinar um horário com você por aqui.");
+    return toHuman(db, conv, companyName, assignee, "Sem horários livres na agenda", `⚠️ Sem horários livres para ${name}. Libere horários na Agenda do CRM. https://wa.me/${conv.phone}`, "handoff", parts, base);
+  }
+  const head = intro ?? (preference && !preferred.length ? "Nesse período não tenho horário livre, mas tenho estes" : preference ? "Tenho estes horários" : "Tenho estes horários livres");
+  const parts = await send(slotsMessage(options.map(formatSlot), minutes, head));
+  await db.from("conversations").update({ ...base, objection_count: objectionCount, offered_slots: options.map((d) => d.toISOString()), offered_at: now.toISOString() }).eq("id", convId);
+  return { status: "offered", parts };
+}
+
+/** Passa a conversa para um humano: status, tarefa urgente e aviso aos sócios. */
+async function toHuman(
+  db: Db, conv: Conv, companyName: string | null, assignee: string | null, reason: string, notice: string,
+  status: "handoff" | "error", parts = 0, extra: Record<string, unknown> = {},
+): Promise<ProcessResult> {
+  await db.from("conversations").update({ ...extra, status: "human", handoff_reason: reason.slice(0, 300) }).eq("id", conv.id);
+  const summary = typeof extra.summary === "string" && extra.summary ? ` Resumo: ${extra.summary}` : "";
+  await handoffTask(db, conv.company_id, companyName ?? conv.phone, `${reason}.${summary}`, assignee);
+  await notifyOwner(db, notice);
+  return status === "error" ? { status: "error", reason } : { status: "handoff", parts };
 }
 
 async function handoffTask(db: Db, companyId: string | null, name: string, description: string, assignee: string | null) {

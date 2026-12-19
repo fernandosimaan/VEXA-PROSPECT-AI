@@ -44,10 +44,15 @@ Recomendado: copiar periodicamente um arquivo para fora do VPS (Google Drive, co
 e apaga lá as cópias com mais de 120 dias. Usa o rclone via Docker (nada instalado no VPS) com permissão `drive.file`:
 ele só enxerga os arquivos que ele mesmo criou, não o resto do seu Drive.
 
+Antes: o acesso compartilhado do rclone ao Google foi desativado em 2026 (erro 403 `rate_limit_exceeded`). Crie um acesso próprio
+(gratuito) no Google Cloud, com a conta dona do Drive: projeto novo → ativar **Google Drive API** → Google Auth Platform
+(tela de consentimento, público **Externo**) → **Publicar app** (em teste o acesso expira em 7 dias) → Clientes → **App para computador**
+→ guarde o *Client ID* e o *Client secret* (digite-os só no terminal do VPS).
+
 Configuração única (precisa do navegador do seu computador):
 1. No **seu computador**, conecte ao VPS com túnel: `ssh -L 53682:localhost:53682 root@IP_DO_VPS`
 2. No VPS: `cd /opt/vexa-prospect-ai/deploy && bash configurar-drive.sh` e responda:
-   `n` (novo) → nome `drive` → tipo `drive` (Google Drive) → client_id e client_secret: Enter → scope: **drive.file** →
+   `n` (novo) → nome `drive` → tipo `drive` (Google Drive) → client_id e client_secret: os do seu acesso próprio → scope: **drive.file** →
    service_account_file: Enter → advanced config: `n` → auto config / web browser: `y` → abra no navegador o link
    `http://127.0.0.1:53682/auth?...` exibido, entre com a conta Google e autorize → Shared Drive: `n` → `y` (keep) → `q`.
 3. O script agenda a verificação diária (4h30) e já envia uma cópia na hora. Confira a pasta no Drive e o `backups/backup.log`.

@@ -38,4 +38,9 @@ describe("fronteira servidor/cliente", () => {
     });
     expect(bad).toEqual([]);
   });
+
+  it("route handlers não montam redirecionamento a partir de request.url (vira 0.0.0.0:3000 atrás do proxy)", () => {
+    const bad = walk("src/app").filter((f) => /route\.ts$/.test(f) && /new URL\([^)]*(req|request)\.url/.test(readFileSync(f, "utf8")));
+    expect(bad).toEqual([]);
+  });
 });

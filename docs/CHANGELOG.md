@@ -97,3 +97,4 @@
 - Bot: avisos para mais de um sócio (Fernando e Bertrand).
 - Etapa 13.1/13.2: página Agenda (horários, bloqueios, regras, reuniões, marcação manual) e integração com Google Agenda + Meet. Privilégios de API endurecidos.
 - Correção: página Agenda caía ao abrir (constante importada de componente cliente). Guarda automática contra esse tipo de erro.
+- Correção: retorno da conexão do Google (e saída de usuário inativo) ia para o endereço interno do servidor.

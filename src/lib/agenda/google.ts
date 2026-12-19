@@ -51,7 +51,7 @@ export function authUrl(state: string): string {
   if (!id) throw new GoogleError("not_configured", "GOOGLE_OAUTH_CLIENT_ID ausente.");
   const q = new URLSearchParams({
     client_id: id, redirect_uri: redirect, response_type: "code", scope: GOOGLE_SCOPES.join(" "),
-    access_type: "offline", prompt: "consent", include_granted_scopes: "true", state, login_hint: "vexaflows@gmail.com",
+    access_type: "offline", prompt: "consent", state, login_hint: "vexaflows@gmail.com",
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }

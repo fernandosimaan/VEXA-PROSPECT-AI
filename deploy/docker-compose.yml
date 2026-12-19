@@ -10,6 +10,10 @@ services:
     image: vexa-prospect-ai:latest
     container_name: vexa-crm
     restart: unless-stopped
+    # Limita os logs do container (auditoria, item 4): até 3 arquivos de 10 MB.
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     environment:
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY:-}
       HUNTER_MONTHLY_REQUEST_LIMIT: ${HUNTER_MONTHLY_REQUEST_LIMIT:-900}

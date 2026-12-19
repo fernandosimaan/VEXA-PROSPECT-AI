@@ -17,3 +17,4 @@ npm-debug.log*
 next-env.d.ts
 /build/
 deploy/.env
+backups/

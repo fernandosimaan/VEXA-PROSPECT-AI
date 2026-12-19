@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 12 — Auditoria final: relatório em `docs/AUDIT.md`; aguardando o usuário escolher as correções (Checkpoint 10).
+**Etapa atual:** 12 — Auditoria final: correções 1, 4 e 6 aplicadas; aguardando o usuário ativar o backup no VPS e testar o bot (Checkpoint 10).
 
 | Fase | Status | Validação |
 |---|---|---|

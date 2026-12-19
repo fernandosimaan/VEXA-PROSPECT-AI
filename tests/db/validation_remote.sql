@@ -50,8 +50,8 @@ begin
   begin insert into public.campaign_leads (campaign_id, company_id) values (camp, comp); raise exception 'FALHA: lead duplicado';
   exception when unique_violation then ok := ok + 1; end;
   -- 5 auditoria
-  begin insert into public.audits (company_id, summary) values (comp, 'x'); raise exception 'FALHA: sales gravou auditoria';
-  exception when insufficient_privilege then ok := ok + 1; end;
+  begin insert into public.audits (company_id, summary, created_by) values (comp, 'x', gen_random_uuid()); raise exception 'FALHA: sales gravou auditoria em nome de outro';
+  exception when insufficient_privilege or foreign_key_violation then ok := ok + 1; end;
   execute 'set local role service_role';
   insert into public.audits (company_id, summary, confidence, recommended_service_id) values (comp, 'v1', 0.7, svc) returning id into aud;
   insert into public.audits (company_id, summary) values (comp, 'v2');
@@ -102,7 +102,7 @@ begin
   exception when unique_violation then ok := ok + 1; end;
   begin insert into public.automation_requests (operation, idempotency_key, requested_by) values ('audit.request', 'TESTE-2', a); raise exception 'FALHA: em nome de outro';
   exception when insufficient_privilege then ok := ok + 1; end;
-  begin insert into public.ai_logs (provider, model, task_type, status) values ('anthropic', 'x', 'x', 'success'); raise exception 'FALHA: ai_logs';
+  begin insert into public.ai_logs (provider, model, task_type, status, created_by) values ('anthropic', 'x', 'x', 'success', a); raise exception 'FALHA: ai_logs em nome de outro';
   exception when insufficient_privilege then ok := ok + 1; end;
   -- ADMIN
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);

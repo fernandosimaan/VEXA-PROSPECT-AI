@@ -169,5 +169,8 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-058 · 2026-12-19 · implementada (após teste do usuário)** — Vínculo conversa ↔ empresa conservador (`resolveCompany`): o número do dono nunca é vinculado; número já abordado pelo bot → empresa abordada; senão só se UMA empresa ativa tiver o número (com ou sem o 9); em qualquer outro caso fica sem vínculo. Pipeline, interação e "não contatar" só mudam para leads que o bot abordou — cliente que apenas escreve nunca tem a oportunidade alterada. O envio automático nunca repete um telefone que já tem conversa ou já foi abordado (mesmo em outra empresa) nem o do dono.
 
+## Etapa 12 — Auditoria final
+**D-059 · 2026-12-19 · implementada (autorizada)** — Backup diário por `pg_dump` (Docker postgres:17) no VPS às 3h, 14 cópias, URL do banco só no `deploy/.env` e passada por variável de ambiente; logs do container limitados (3 × 10 MB); `anon` sem EXECUTE em funções. Roteiros SQL antigos atualizados às regras D-035/D-042 (usuário grava logs/auditorias só em nome próprio).
+
 ## Pendentes
 _(nenhuma)_

@@ -26,3 +26,15 @@ cd /opt/vexa-prospect-ai/deploy && bash atualizar.sh
 - Logs: `docker logs --tail 100 vexa-crm`
 - Estado: `cd /opt/vexa-prospect-ai/deploy && docker compose --env-file .env ps`
 - Saúde: `curl -s https://crm.vexaflows.com/api/health`
+
+## Backup do banco (auditoria — item 1)
+O plano Free do Supabase não tem backup baixável. `deploy/backup.sh` exporta `public`, `private` e `auth` (pg_dump 17 via Docker,
+sem instalar nada) para `/opt/vexa-prospect-ai/backups/` (pasta 700, arquivos 600) e mantém os 14 mais recentes.
+
+1. Supabase → **Connect** → **Session pooler** → copie a URL e troque `[YOUR-PASSWORD]` pela senha do banco
+   (Project Settings → Database → *Reset database password* se não souber).
+2. `nano deploy/.env` → `SUPABASE_DB_URL=postgresql://postgres.ifwgmcwqcvbiswcbzxyi:SENHA@...pooler.supabase.com:5432/postgres`
+3. `bash deploy/instalar-backup.sh` — agenda todo dia às 3h e faz um backup de teste na hora. Log: `backups/backup.log`.
+
+Restaurar (num projeto novo ou após um desastre): `docker run --rm -it -v /opt/vexa-prospect-ai/backups:/in postgres:17-alpine pg_restore --no-owner -d "URL_DO_DESTINO" /in/vpa-AAAAMMDD-HHMM.dump`.
+Recomendado: copiar periodicamente um arquivo para fora do VPS (Google Drive, computador).

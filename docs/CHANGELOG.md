@@ -91,3 +91,4 @@
 
 ## Etapa 12 — Auditoria final (2026-12-19)
 - Relatório `docs/AUDIT.md` com 8 pontos por prioridade; nenhuma correção aplicada sem autorização.
+- Auditoria: correções 1 (backup diário), 4 (limite de logs) e 6 (anon sem EXECUTE) aplicadas com autorização.

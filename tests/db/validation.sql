@@ -83,9 +83,9 @@ select pg_temp.fails(format($$insert into public.campaign_leads (campaign_id, co
   :'campaign_id', :'company_id'), '4. empresa não duplica na mesma campanha');
 select pg_temp.ok(true, '4. empresa associada à campanha');
 
--- 5. Criar auditoria (sales não pode; IA grava via service role)
-select pg_temp.fails(format($$insert into public.audits (company_id, summary) values (%L, 'x')$$, :'company_id'),
-  '5. sales não grava auditoria diretamente');
+-- 5. Auditoria: usuário só grava em nome próprio (D-042); servidor grava sem autor
+select pg_temp.fails(format($$insert into public.audits (company_id, summary, created_by) values (%L, 'x', gen_random_uuid())$$, :'company_id'),
+  '5. sales não grava auditoria em nome de outro');
 reset role;
 set local role service_role;
 insert into public.audits (company_id, summary, observed_facts, hypotheses, opportunities, confidence, sources, recommended_service_id)
@@ -177,8 +177,8 @@ select pg_temp.fails($$insert into public.automation_requests (operation, idempo
   'idempotência de automation_requests');
 select pg_temp.fails($$insert into public.automation_requests (operation, idempotency_key, requested_by) values ('audit.request', 'TESTE-key-2', '00000000-0000-4000-8000-0000000000a1')$$,
   'usuário não cria solicitação em nome de outro');
-select pg_temp.fails($$insert into public.ai_logs (provider, model, task_type, status) values ('anthropic', 'x', 'x', 'success')$$,
-  'usuário não grava ai_logs');
+select pg_temp.fails($$insert into public.ai_logs (provider, model, task_type, status, created_by) values ('anthropic', 'x', 'x', 'success', '00000000-0000-4000-8000-0000000000a1')$$,
+  'usuário não grava ai_logs em nome de outro (D-035)');
 
 -- ===== ADMIN: exclusão e segredos =====
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000a1"}';

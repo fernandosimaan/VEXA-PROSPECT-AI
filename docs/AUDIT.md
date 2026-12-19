@@ -1,5 +1,7 @@
 # Auditoria final — Etapa 12 (2026-12-19)
 
+**Atualização 2026-12-19 (autorizado pelo usuário):** itens 1, 4 e 6 corrigidos; itens 2 e 3 feitos pelo usuário. Item 5 (teste real do bot) pendente.
+
 Escopo do manual: segurança, banco, RLS, integrações, webhooks, permissões, erros, performance, responsividade, logs, custos,
 funcionalidades incompletas. Nenhuma correção foi aplicada sem autorização (itens marcados "proposta").
 

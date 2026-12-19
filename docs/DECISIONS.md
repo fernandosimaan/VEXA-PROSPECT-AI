@@ -167,5 +167,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-057 · 2026-12-18 · implementada** — Contrato de IA ampliado: tarefa `bot_reply`, anexos (áudio/imagem em base64) e provedor Gemini (fetch, JSON). Gemini gratuito não passa pelo orçamento (o limite do Google é por requisições).
 
+**D-058 · 2026-12-19 · implementada (após teste do usuário)** — Vínculo conversa ↔ empresa conservador (`resolveCompany`): o número do dono nunca é vinculado; número já abordado pelo bot → empresa abordada; senão só se UMA empresa ativa tiver o número (com ou sem o 9); em qualquer outro caso fica sem vínculo. Pipeline, interação e "não contatar" só mudam para leads que o bot abordou — cliente que apenas escreve nunca tem a oportunidade alterada. O envio automático nunca repete um telefone que já tem conversa ou já foi abordado (mesmo em outra empresa) nem o do dono.
+
 ## Pendentes
 _(nenhuma)_

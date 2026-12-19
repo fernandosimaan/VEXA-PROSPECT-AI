@@ -28,6 +28,8 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - "SAIR"/"parar"/"não tenho interesse" → marca "não contatar", confirma uma vez e encerra.
 - Áudio/imagem: baixados pela UazAPI e enviados ao Gemini (entende nativamente). Outros tipos: pede texto.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
+- Vínculo com empresa (D-058): dono nunca; empresa abordada pelo bot; ou única empresa com o número. Pipeline/histórico/"não contatar" só para leads abordados.
+- Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
 
 ## Configuração (servidor)
 `UAZAPI_BASE_URL`, `UAZAPI_INSTANCE_TOKEN` (inbox nova), `GEMINI_API_KEY`, `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`), `GEMINI_TIER=free`.

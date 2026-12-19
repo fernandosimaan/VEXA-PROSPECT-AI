@@ -40,17 +40,38 @@ async function saveOutbound(db: Db, conversationId: string, text: string, extern
 // ---------------------------------------------------------------- entrada
 export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opted_out" | "unauthorized"; conversation_id?: string; message_id?: string; reason?: string };
 
+/**
+ * Qual empresa é dona deste número? Regra conservadora (evita misturar empresas):
+ * - o número do dono (avisos/testes) nunca é vinculado;
+ * - se o bot já abordou este número, a empresa abordada;
+ * - senão, só se exatamente UMA empresa ativa tiver esse telefone.
+ */
+export async function resolveCompany(db: Db, phone: string, ownerPhone: string | null): Promise<{ companyId: string | null; contacted: boolean; reason: string }> {
+  const variants = phoneVariants(phone);
+  if (ownerPhone && variants.includes(ownerPhone)) return { companyId: null, contacted: false, reason: "número do dono" };
+  const { data: matches } = await db.from("companies").select("id").in("phone_normalized", variants).is("archived_at", null).limit(5);
+  const ids = (matches ?? []).map((m) => m.id);
+  if (ids.length === 0) return { companyId: null, contacted: false, reason: "número sem cadastro" };
+  const { data: sent } = await db.from("outreach_messages").select("company_id").in("company_id", ids).eq("status", "sent").eq("channel", "whatsapp");
+  const contactedIds = [...new Set((sent ?? []).map((x) => x.company_id))];
+  if (contactedIds.length === 1) return { companyId: contactedIds[0], contacted: true, reason: "empresa abordada" };
+  if (ids.length === 1 && contactedIds.length === 0) return { companyId: ids[0], contacted: false, reason: "única empresa com o número" };
+  return { companyId: null, contacted: false, reason: "número em mais de uma empresa" };
+}
+
 /** Grava a mensagem recebida (sem IA). Valida o token da instância e ignora o que não é conversa. */
 export async function handleInbound(db: Db, body: unknown): Promise<InboundResult> {
   const p = parseInbound(body);
   if (!p) return { status: "ignored", reason: "payload sem chat/mensagem" };
   if (!instanceToken() || p.instanceToken !== instanceToken()) return { status: "unauthorized" };
   if (p.kind === "ignore" || !/^\d{10,15}$/.test(p.phone)) return { status: "ignored", reason: "não é mensagem de contato" };
+  const s = await settingsOf(db);
 
   let { data: conv } = await db.from("conversations").select("id, company_id, status, last_inbound_at").in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
   if (!conv) {
-    const { data: company } = await db.from("companies").select("id").in("phone_normalized", phoneVariants(p.phone)).is("archived_at", null).limit(1).maybeSingle();
-    const { data: created } = await db.from("conversations").insert({ phone: p.phone, company_id: company?.id ?? null })
+    const link = await resolveCompany(db, p.phone, s.owner_phone);
+    const { data: created } = await db.from("conversations")
+      .insert({ phone: p.phone, company_id: link.companyId, summary: link.companyId ? null : `Sem vínculo com empresa (${link.reason}).` })
       .select("id, company_id, status, last_inbound_at").single();
     conv = created;
   }
@@ -62,10 +83,15 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
   if (error?.code === "23505") return { status: "duplicate", conversation_id: conv.id };
   if (error || !msg) return { status: "ignored", reason: "falha ao gravar" };
 
+  // pipeline, histórico e "não contatar" só para leads que o bot abordou (nunca mexe em cliente que só mandou mensagem)
+  const contacted = conv.company_id
+    ? Boolean((await db.from("outreach_messages").select("id").eq("company_id", conv.company_id).eq("status", "sent").eq("channel", "whatsapp").limit(1).maybeSingle()).data)
+    : false;
+
   const firstReply = !conv.last_inbound_at;
   // conversa encerrada volta para o bot se a pessoa escrever de novo (quem pediu para sair continua fora)
   await db.from("conversations").update({ last_inbound_at: new Date().toISOString(), ...(conv.status === "closed" ? { status: "bot" } : {}) }).eq("id", conv.id);
-  if (firstReply && conv.company_id) {
+  if (firstReply && conv.company_id && contacted) {
     const dealId = await advanceDeal(db, conv.company_id, "replied", { create: false, serviceId: null, userId: null });
     await db.from("interactions").insert({ company_id: conv.company_id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "inbound", content: (p.text || `[${p.kind}]`).slice(0, 2000) });
   }
@@ -73,8 +99,7 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
   if (p.kind === "text" && isOptOut(p.text)) {
     await db.from("conversation_messages").update({ processed: true }).eq("id", msg.id);
     await db.from("conversations").update({ status: "opted_out" }).eq("id", conv.id);
-    if (conv.company_id) await db.from("companies").update({ do_not_contact: true }).eq("id", conv.company_id);
-    const s = await settingsOf(db);
+    if (conv.company_id && contacted) await db.from("companies").update({ do_not_contact: true }).eq("id", conv.company_id);
     if (s.replies_enabled && conv.status !== "opted_out") {
       try { await saveOutbound(db, conv.id, OPT_OUT_REPLY, await sendText(p.phone, OPT_OUT_REPLY, typingDelayMs(OPT_OUT_REPLY))); } catch { /* registra mesmo sem confirmar */ }
     }
@@ -214,14 +239,21 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
     .order("lead_score", { ascending: false }).order("scored_at").limit(50);
   const mobiles = (candidates ?? []).filter((c) => isMobileWhatsApp(c.phone_normalized));
   const ids = mobiles.map((c) => c.id);
+  const phones = [...new Set(mobiles.flatMap((c) => phoneVariants(c.phone_normalized!)))];
   const [{ data: sent }, { data: convs }] = ids.length
     ? await Promise.all([
-      db.from("outreach_messages").select("company_id").in("company_id", ids).in("status", ["sent"]),
-      db.from("conversations").select("company_id").in("company_id", ids),
+      db.from("outreach_messages").select("company_id").in("company_id", ids).eq("status", "sent"),
+      db.from("conversations").select("company_id, phone").in("phone", phones),
     ])
     : [{ data: [] }, { data: [] }];
-  const used = new Set([...(sent ?? []), ...(convs ?? [])].map((x) => x.company_id));
-  const lead = mobiles.find((c) => !used.has(c.id));
+  const used = new Set((sent ?? []).map((x) => x.company_id));
+  const busyPhones = new Set((convs ?? []).map((x) => x.phone));
+  const sentPhones = new Set(mobiles.filter((c) => used.has(c.id)).flatMap((c) => phoneVariants(c.phone_normalized!)));
+  // nunca o número do dono; nunca um telefone que já tem conversa ou já recebeu abordagem (mesmo em outra empresa)
+  const lead = mobiles.find((c) => {
+    const v = phoneVariants(c.phone_normalized!);
+    return !used.has(c.id) && !v.some((x) => busyPhones.has(x) || sentPhones.has(x) || x === s.owner_phone);
+  });
   if (!lead) return { status: "skipped", reason: "nenhum lead elegível agora" };
 
   // rascunho: reaproveita um de WhatsApp ainda não enviado; senão gera (modo bot)

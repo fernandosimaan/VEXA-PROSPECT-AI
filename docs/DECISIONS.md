@@ -189,5 +189,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-067 · 2026-12-19 · implementada** — Para o cliente, o bot nunca cita nome de sócio: fala sempre "nossa equipe" (ligação, transferência, reunião, retomada e primeira mensagem), porque quem atende pode ser o Fernando ou o Bertrand.
 
+**D-068 · 2026-12-19 · implementada** — Lembrete de reunião por mensagem fixa (sem IA), 2 h antes, uma vez, com janela diária 6h–22h (cobre reuniões às 8h e datas especiais no fim de semana). Após uma reunião marcada, a conversa sai da retomada automática.
+
 ## Pendentes
 _(nenhuma)_

@@ -14,7 +14,7 @@ vi.mock("@/lib/agenda/google", () => {
   return { ...gcal, GoogleError };
 });
 
-import { followupTick, handleInbound, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
+import { followupTick, handleInbound, meetingReminderTick, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
 
 const OWNER = "5561999990001";
@@ -661,5 +661,59 @@ describe("ligações no número do bot", () => {
     expect(f.rows("tasks")[0].title).toMatch(/^Ligar para/);
     expect(texts().some(([to, t]) => to === OWNER && /Ligar para o cliente/.test(t))).toBe(true);
     expect(ai.runAi.mock.calls[0][0].system as string).toContain("call_request");
+  });
+});
+
+// ================================================================ lembrete de reunião (13.4)
+describe("lembrete 2 h antes da reunião", () => {
+  const NOW = new Date("2026-12-22T07:30:00-03:00");
+  const meeting = (o: Record<string, unknown> = {}) => ({
+    id: `m-${Math.random()}`, status: "scheduled", phone: "5561988887777", reminder_sent_at: null, company_id: null, conversation_id: "cv",
+    starts_at: "2026-12-22T12:00:00.000Z", ends_at: "2026-12-22T12:30:00.000Z", meet_link: "https://meet.google.com/abc-defg-hij", ...o,
+  });
+  const conversations = [{ id: "cv", phone: "5561988887777", status: "bot" }];
+
+  it("envia uma vez, com horário, duração e link; grava na conversa", async () => {
+    const { f, db } = setup({ meetings: [meeting()], conversations });
+    expect(await meetingReminderTick(db, NOW)).toMatchObject({ sent: 1 });
+    const [to, text] = uaz.sendText.mock.calls[0];
+    expect(to).toBe("5561988887777");
+    expect(String(text)).toMatch(/lembrar da nossa reunião hoje às 09:00 \(30 min\)[\s\S]*meet\.google\.com\/abc-defg-hij[\s\S]*remarcar/);
+    expect(f.rows("meetings")[0].reminder_sent_at).toBeTruthy();
+    expect(f.rows("conversation_messages")[0]).toMatchObject({ conversation_id: "cv", direction: "outbound" });
+    expect((await meetingReminderTick(db, new Date(NOW.getTime() + 10 * 60_000))).sent).toBe(0);
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+  });
+  it("ainda cedo (mais de 2 h), em cima da hora (< 5 min), cancelada ou já lembrada: não envia", async () => {
+    const { db } = setup({
+      meetings: [
+        meeting({ starts_at: "2026-12-22T13:00:00.000Z" }),
+        meeting({ starts_at: "2026-12-22T10:32:00.000Z" }),
+        meeting({ status: "cancelled" }),
+        meeting({ reminder_sent_at: "2026-12-22T10:00:00.000Z" }),
+      ], conversations,
+    });
+    expect((await meetingReminderTick(db, NOW)).sent).toBe(0);
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+  it("sem telefone, pediu para sair ou não contatar: não envia", async () => {
+    const { db } = setup({
+      meetings: [meeting({ phone: null }), meeting({ phone: "5561911112222", company_id: "x" }), meeting({ phone: "5561933334444" })],
+      companies: [{ id: "x", name: "X", do_not_contact: true }],
+      conversations: [{ id: "o", phone: "5561933334444", status: "opted_out" }],
+    });
+    expect(await meetingReminderTick(db, NOW)).toMatchObject({ sent: 0, skipped: 3 });
+  });
+  it("falha no envio: libera para tentar de novo", async () => {
+    uaz.sendText.mockRejectedValueOnce(new Error("offline"));
+    const { f, db } = setup({ meetings: [meeting()], conversations });
+    expect((await meetingReminderTick(db, NOW)).errors).toEqual(["offline"]);
+    expect(f.rows("meetings")[0].reminder_sent_at).toBeNull();
+    expect((await meetingReminderTick(db, NOW)).sent).toBe(1);
+  });
+  it("retomada nunca roda em conversa que já teve reunião marcada", async () => {
+    const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
+    const { db } = setup({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", meeting_id: "m1", last_inbound_at: ago(200), last_outbound_at: ago(30), followup_count: 0 }], meetings: [{ id: "m1", status: "done" }] });
+    expect((await followupTick(db, new Date("2026-12-22T10:00:00-03:00"))).status).toBe("skipped");
   });
 });

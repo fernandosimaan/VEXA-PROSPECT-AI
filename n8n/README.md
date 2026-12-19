@@ -25,4 +25,5 @@ Ver `src/lib/automation/protocol.ts`.
 ## VPA_WF07_Bot_Rotinas (`I6MBS7H7wxfFwalq`)
 A cada 15 min em dias úteis (9h–18h) chama `whatsapp.followup_tick`: retoma no máximo uma conversa parada por vez
 (cliente que conversou: 24 h e +72 h; lead que nunca respondeu: 72 h; encerra 96 h após a última tentativa).
-Após criar pela API, selecionar a credencial **VPA CRM key** no nó HTTP e publicar.
+Segundo gatilho: a cada 5 min, todo dia 6h–22h, chama `meetings.remind_tick` (lembrete 2 h antes de cada reunião).
+Após criar pela API, selecionar a credencial **VPA CRM key** nos **dois** nós HTTP e publicar.

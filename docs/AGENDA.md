@@ -24,3 +24,6 @@ Cancelar remove do Google primeiro; se o Google falhar, a reunião continua marc
 
 ## Permissões
 - Regras e horários semanais: só admin. Bloqueios: qualquer usuário ativo (em nome próprio). Reuniões: usuários leem/atualizam status; criação só pelo servidor (precisa do evento no Google).
+
+## Lembrete (13.4)
+`meetings.remind_tick` (n8n WF07, a cada 5 min, todo dia 6h–22h): para cada reunião `scheduled` que começa entre 5 min e 2 h a partir de agora e ainda sem lembrete, envia pelo WhatsApp "lembrar da nossa reunião hoje às HH:MM (30 min)" + link do Meet + "se precisar remarcar, é só me avisar". Uma vez por reunião (reserva em `reminder_sent_at`; se o envio falhar, libera para a próxima rodada). Não envia sem telefone, para quem pediu para sair ou "não contatar". Conversas que já tiveram reunião não recebem retomada automática (o acompanhamento é da equipe).

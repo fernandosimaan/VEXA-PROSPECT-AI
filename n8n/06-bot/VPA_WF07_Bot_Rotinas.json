@@ -57,6 +57,63 @@
           "timeout": 120000
         }
       }
+    },
+    {
+      "id": "6cfa43bb-a0cd-415f-a5be-f1cd29b6af8c",
+      "name": "A cada 5 min, todo dia 6h-22h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "*/5 6-21 * * *",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "12824c27-e84a-4426-a015-620b38ba29d2",
+      "name": "CRM: lembrete de reunião",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        240
+      ],
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF07_Bot_Rotinas"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000017-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"meetings.remind_tick\" }) }}",
+        "method": "POST",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "specifyHeaders": "keypair",
+        "url": "https://crm.vexaflows.com/api/internal/v1"
+      }
     }
   ],
   "connections": {
@@ -65,6 +122,17 @@
         [
           {
             "node": "CRM: retomar conversa parada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A cada 5 min, todo dia 6h-22h": {
+      "main": [
+        [
+          {
+            "node": "CRM: lembrete de reunião",
             "type": "main",
             "index": 0
           }

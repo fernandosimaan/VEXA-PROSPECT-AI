@@ -426,11 +426,8 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
       closed++;
       continue;
     }
-    // reunião marcada e futura: não retomar
-    if (c.meeting_id) {
-      const { data: m } = await db.from("meetings").select("status, starts_at").eq("id", c.meeting_id).maybeSingle();
-      if (m?.status === "scheduled" && new Date(m.starts_at) > now) continue;
-    }
+    // já houve reunião marcada nesta conversa: o acompanhamento é da equipe, não do bot
+    if (c.meeting_id) continue;
     let company: { name: string; do_not_contact: boolean } | null = null;
     if (c.company_id) {
       const { data } = await db.from("companies").select("name, do_not_contact").eq("id", c.company_id).maybeSingle();
@@ -540,4 +537,57 @@ async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
   try { await saveOutbound(db, conv.id, CALL_FIRST_REPLY, await sendText(c.phone, CALL_FIRST_REPLY, typingDelayMs(CALL_FIRST_REPLY))); }
   catch (e) { return { status: "call", conversation_id: conv.id, reason: e instanceof Error ? e.message : "falha no envio" }; }
   return { status: "call", conversation_id: conv.id, reason: "pediu para escrever" };
+}
+
+// ---------------------------------------------------------------- lembrete de reunião
+export const REMINDER_BEFORE_MS = 2 * 3_600_000;
+const REMINDER_MIN_LEAD_MS = 5 * 60_000;
+export type ReminderResult = { status: "done"; sent: number; skipped: number; errors: string[] };
+
+export function reminderText(startsAt: Date, minutes: number, meetLink: string | null, now: Date): string {
+  const sameDay = formatSlot(startsAt).split(" às ")[0] === formatSlot(now).split(" às ")[0];
+  const hour = formatSlot(startsAt).split(" às ")[1];
+  return `Oi! Passando para lembrar da nossa reunião ${sameDay ? "hoje" : formatSlot(startsAt).split(" às ")[0]} às ${hour} (${minutes} min).`
+    + `${meetLink ? `\nLink do Google Meet: ${meetLink}` : ""}\nSe precisar remarcar, é só me avisar por aqui.`;
+}
+
+/**
+ * Lembrete pelo WhatsApp 2 h antes de cada reunião marcada (uma vez por reunião).
+ * Não envia: reunião cancelada/realizada, sem telefone, a menos de 5 min do início, ou para quem pediu para sair.
+ */
+export async function meetingReminderTick(db: Db, now = new Date()): Promise<ReminderResult> {
+  const out: ReminderResult = { status: "done", sent: 0, skipped: 0, errors: [] };
+  if (!uazConfigured()) return { ...out, errors: ["UazAPI não configurada"] };
+  const { data: due } = await db.from("meetings")
+    .select("id, phone, starts_at, ends_at, meet_link, conversation_id, company_id")
+    .eq("status", "scheduled").is("reminder_sent_at", null)
+    .gte("starts_at", new Date(now.getTime() + REMINDER_MIN_LEAD_MS).toISOString())
+    .lte("starts_at", new Date(now.getTime() + REMINDER_BEFORE_MS).toISOString())
+    .order("starts_at").limit(10);
+
+  for (const m of due ?? []) {
+    if (!m.phone) { out.skipped++; continue; }
+    const variants = phoneVariants(m.phone);
+    const { data: conv } = await db.from("conversations").select("id, status").in("phone", variants).limit(1).maybeSingle();
+    const { data: company } = m.company_id ? await db.from("companies").select("do_not_contact").eq("id", m.company_id).maybeSingle() : { data: null };
+    if (conv?.status === "opted_out" || company?.do_not_contact) { out.skipped++; continue; }
+
+    // reserva: nunca dois lembretes para a mesma reunião
+    const { data: claimed } = await db.from("meetings").update({ reminder_sent_at: now.toISOString() }).eq("id", m.id).is("reminder_sent_at", null).select("id");
+    if (!claimed?.length) continue;
+
+    const start = new Date(m.starts_at);
+    const minutes = Math.round((new Date(m.ends_at).getTime() - start.getTime()) / 60_000);
+    const text = reminderText(start, minutes, m.meet_link, now);
+    try {
+      const externalId = await sendText(m.phone, text, typingDelayMs(text));
+      const convId = m.conversation_id ?? conv?.id;
+      if (convId) await saveOutbound(db, convId, text, externalId);
+      out.sent++;
+    } catch (e) {
+      await db.from("meetings").update({ reminder_sent_at: null }).eq("id", m.id); // tenta de novo na próxima rodada
+      out.errors.push(e instanceof Error ? e.message : "falha no envio");
+    }
+  }
+  return out;
 }

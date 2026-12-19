@@ -42,6 +42,11 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   2ª após mais **72 h** (deixa a porta aberta); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta
   **96 h** depois da última → conversa encerrada. Texto curto gerado pelo Gemini com base na conversa (mensagem padrão se a IA
   falhar). Horários oferecidos vencidos são descartados. Se o cliente responder, a contagem zera.
+- **Ligações** (evento `call` da UazAPI — marcar "Chamadas" no webhook do Orkesio): a IA não atende voz. 1ª ligação → o bot pede
+  para escrever ou mandar áudio. Insistiu (2ª ligação em 48 h, ou pediu ligação por texto de novo → `action: call_request`) →
+  o bot diz que vamos ligar, avisa os sócios no WhatsApp pessoal com o número, cria tarefa urgente "Ligar para …" e a conversa
+  passa para humano. Cada chamada conta uma vez (id da chamada; sinal ao vivo e registro final são o mesmo). Conversa já com
+  vocês → só avisa os sócios. Quem pediu para sair e ligações dos sócios são ignoradas.
 - Áudio/imagem: baixados pela UazAPI e enviados ao Gemini (entende nativamente). Outros tipos: pede texto.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.

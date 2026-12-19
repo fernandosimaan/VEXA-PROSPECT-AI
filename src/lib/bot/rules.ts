@@ -76,6 +76,32 @@ export function parseInbound(body: unknown): Inbound | null {
   return { instanceToken: String(b.token ?? ""), phone, messageId, kind, text, isGroup };
 }
 
+// ---------- ligações (evento "call" da UazAPI) ----------
+export type InboundCall = { instanceToken: string; phone: string; callId: string; relevant: boolean };
+
+/**
+ * Evento de ligação da UazAPI (`EventType: "call"`). Só interessa a ligação RECEBIDA de um contato individual:
+ * sinal ao vivo "offer"/"offered" ou o registro final (CallLog) com `isIncoming`. Devolve null se não for evento de ligação.
+ */
+export function parseCall(body: unknown): InboundCall | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (String(b.EventType ?? b.eventType ?? "").toLowerCase() !== "call") return null;
+  const ev = (b.event ?? {}) as Record<string, unknown>;
+  const data = (ev.Data ?? {}) as Record<string, unknown>;
+  const jid = String(b.sender_pn ?? b.chatid ?? ev.From ?? ev.CallCreator ?? ev.callCreatorJID ?? "");
+  const phone = jid.endsWith("@lid") ? "" : jid.split("@")[0].split(":")[0].replace(/\D/g, "");
+  const callId = String(ev.CallID ?? ev.callID ?? "");
+  const type = String(b.type ?? "");
+  const incoming = type === "CallLog"
+    ? ev.isIncoming === true
+    : String(data.Tag ?? "").toLowerCase() === "offer" || String(b.callState ?? "").toLowerCase() === "offered";
+  const relevant = incoming && b.fromMe !== true && b.isGroup !== true && !ev.GroupJID && !ev.groupJID && /^\d{10,15}$/.test(phone) && Boolean(callId);
+  return { instanceToken: String(b.token ?? ""), phone, callId, relevant };
+}
+
+export const CALL_FIRST_REPLY = "Oi! Por aqui eu não consigo atender ligação 🙂 Pode me mandar sua dúvida por mensagem ou áudio que eu te respondo rapidinho.";
+export const callBackReply = (owner: string) => `Certo! Já avisei a equipe: ${owner} vai te ligar em breve neste número. 👍`;
+
 /** Divide a resposta em até 2 mensagens (parágrafos), sem markdown pesado. */
 export function splitReply(text: string): string[] {
   const clean = text.replace(/\*\*/g, "*").replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, "$2").trim();
@@ -88,7 +114,7 @@ export function splitReply(text: string): string[] {
 export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, text.length * 35));
 
 // ---------- IA da conversa ----------
-export const BOT_ACTIONS = ["none", "offer_meeting", "book", "handoff", "close"] as const;
+export const BOT_ACTIONS = ["none", "offer_meeting", "book", "handoff", "call_request", "close"] as const;
 export const MAX_OBJECTIONS = 2;
 
 export const botReplySchema = z.object({
@@ -106,7 +132,7 @@ export type BotReply = z.infer<typeof botReplySchema>;
 
 export function botSystemPrompt(opts: {
   ownerName: string; catalog: string; company: string;
-  objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number;
+  objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number; callAttempts?: number;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
@@ -133,14 +159,17 @@ Ações (campo action):
 - "offer_meeting": cliente topou conversar, quer agendar, perguntou preço/prazo, ou pediu outro dia/horário. Em reply escreva só uma frase curta de transição (ex.: "Ótimo! Vou te mandar os horários livres."). Em time_preference copie a preferência dele se houver (ex.: "quinta à tarde", "depois das 16h"), senão "".
 - "book": cliente escolheu um dos horários já oferecidos. slot_choice = número da opção (1, 2 ou 3). Em reply, só "Perfeito!".
 - "handoff": pediu para falar com pessoa; recusou a reunião mas quer seguir (ex.: quer proposta por escrito); reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que ${opts.ownerName} vai continuar por aqui. Preencha handoff_reason.
+- "call_request": o cliente INSISTE em falar por telefone/ligação (já pediu antes nesta conversa ou já tentou ligar). reply = diga que ${opts.ownerName} vai ligar em breve neste número.
+  Na PRIMEIRA vez que pedir ligação (sem ter ligado antes), explique com gentileza que por aqui você atende por mensagem ou áudio e pergunte como pode ajudar (action="none"); se fizer sentido, ofereça a reunião pelo Meet.
 - "close": sem interesse depois das tentativas, ou despedida após a reunião marcada.
 - "none": conversa normal.
 Use slot_choice=0 quando action não for "book".
 
 ${offered}
+${opts.callAttempts ? `O cliente já tentou LIGAR ${opts.callAttempts} vez(es) neste número.` : ""}
 ${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
 
-Responda APENAS um JSON: {"reply", "action", "slot_choice", "time_preference", "objection", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|handoff|call_request|close), "slot_choice", "time_preference", "objection", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
 ## Sobre a empresa contatada
 ${opts.company}

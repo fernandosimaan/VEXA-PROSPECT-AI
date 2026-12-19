@@ -123,3 +123,24 @@ describe("retomada de contato", async () => {
     for (const [a, t, e] of [[1, 2, true], [2, 2, true], [1, 1, false]] as const) expect(followupFallback(a, t, e).length).toBeLessThanOrEqual(220);
   });
 });
+
+describe("ligações (evento call da UazAPI)", async () => {
+  const { parseCall } = await import("@/lib/bot/rules");
+  const live = (o: Record<string, unknown> = {}, data: Record<string, unknown> = { Tag: "offer" }) => ({
+    EventType: "call", token: "tk", type: "Call", fromMe: false, isGroup: false, chatid: "5561988887777@s.whatsapp.net", sender_pn: "5561988887777@s.whatsapp.net",
+    callState: "offered", event: { CallID: "C1", From: "5561988887777@s.whatsapp.net", Data: data }, ...o,
+  });
+  it("ligação recebida (oferta ao vivo e registro final)", () => {
+    expect(parseCall(live())).toEqual({ instanceToken: "tk", phone: "5561988887777", callId: "C1", relevant: true });
+    expect(parseCall({ EventType: "call", token: "tk", type: "CallLog", sender_pn: "5561988887777@s.whatsapp.net", event: { callID: "C1", isIncoming: true, callResult: 4 } })?.relevant).toBe(true);
+  });
+  it("ignora: fim/recusa da chamada, ligação feita por nós, grupo, número oculto (lid), sem id", () => {
+    expect(parseCall(live({ callState: "terminated" }, { Tag: "terminate" }))?.relevant).toBe(false);
+    expect(parseCall(live({ fromMe: true }))?.relevant).toBe(false);
+    expect(parseCall(live({ isGroup: true }))?.relevant).toBe(false);
+    expect(parseCall(live({ sender_pn: undefined, chatid: "123456@lid", event: { CallID: "C1", From: "123456@lid", Data: { Tag: "offer" } } }))?.relevant).toBe(false);
+    expect(parseCall(live({ event: { Data: { Tag: "offer" } } }))?.relevant).toBe(false);
+    expect(parseCall({ EventType: "call", type: "CallLog", sender_pn: "5561988887777@s.whatsapp.net", event: { callID: "C2", isIncoming: false } })?.relevant).toBe(false);
+  });
+  it("mensagem comum não é ligação", () => expect(parseCall({ token: "tk", chat: {}, message: { text: "oi" } })).toBeNull());
+});

@@ -10,7 +10,7 @@ import { availableSlots, bookMeeting } from "@/lib/agenda/service";
 import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage,
-  followupFallback, followupPlan, followupPrompt, followupSchema, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
+  followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, callBackReply, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
 
@@ -44,7 +44,7 @@ async function saveOutbound(db: Db, conversationId: string, text: string, extern
 }
 
 // ---------------------------------------------------------------- entrada
-export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opted_out" | "unauthorized"; conversation_id?: string; message_id?: string; reason?: string };
+export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opted_out" | "unauthorized" | "call"; conversation_id?: string; message_id?: string; reason?: string };
 
 /**
  * Qual empresa é dona deste número? Regra conservadora (evita misturar empresas):
@@ -74,6 +74,8 @@ export async function resolveCompany(db: Db, phone: string, ownerPhones: string 
 
 /** Grava a mensagem recebida (sem IA). Valida o token da instância e ignora o que não é conversa. */
 export async function handleInbound(db: Db, body: unknown): Promise<InboundResult> {
+  const call = parseCall(body);
+  if (call) return handleCall(db, call);
   const p = parseInbound(body);
   if (!p) return { status: "ignored", reason: "payload sem chat/mensagem" };
   if (!instanceToken() || p.instanceToken !== instanceToken()) return { status: "unauthorized" };
@@ -164,6 +166,7 @@ export async function processConversation(db: Db, conversationId: string, extern
   const offeredIso = Array.isArray(conv.offered_slots) ? (conv.offered_slots as string[]) : [];
   const activeMeeting = meeting && meeting.status === "scheduled" && new Date(meeting.starts_at) > new Date() ? meeting : null;
   const objectionsLeft = Math.max(0, MAX_OBJECTIONS - (conv.objection_count ?? 0));
+  const callAttempts = await countCalls(db, conv.id);
 
   const lastMedia = [...pending].reverse().find((m) => m.kind === "audio" || m.kind === "image");
   const attachments = [];
@@ -178,7 +181,7 @@ export async function processConversation(db: Db, conversationId: string, extern
       system: botSystemPrompt({
         ownerName: owner, catalog, company: companyText, objectionsLeft, meetingMinutes: minutes,
         offered: offeredIso.map((x) => formatSlot(new Date(x))),
-        meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null,
+        meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
       }),
       prompt: `Conversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}\n\nResponda à(s) última(s) mensagem(ns) do cliente.${attachments.length ? " O arquivo anexo é a última mídia enviada pelo cliente." : ""}`,
       attachments,
@@ -216,6 +219,12 @@ export async function processConversation(db: Db, conversationId: string, extern
       return toHuman(db, conv, company?.name ?? null, s.enabled_by, r.handoff_reason || "Transferido pelo bot",
         `🔔 Assumir conversa — ${name}\nMotivo: ${r.handoff_reason || "pedido do cliente"}\nResumo: ${r.summary}\nInteresse: ${r.interest}\nAbrir: https://wa.me/${conv.phone}`,
         "handoff", parts, { ...base, objection_count: objectionCount });
+    }
+
+    if (r.action === "call_request") {
+      const parts = await send(r.reply || callBackReply(owner));
+      return toHuman(db, conv, company?.name ?? null, s.enabled_by, "Cliente pediu ligação",
+        callNotice(name, conv.phone, r.summary, callAttempts), "handoff", parts, { ...base, objection_count: objectionCount }, `Ligar para ${name}`);
     }
 
     if (r.action === "close") {
@@ -293,18 +302,18 @@ async function offer(
 /** Passa a conversa para um humano: status, tarefa urgente e aviso aos sócios. */
 async function toHuman(
   db: Db, conv: Conv, companyName: string | null, assignee: string | null, reason: string, notice: string,
-  status: "handoff" | "error", parts = 0, extra: Record<string, unknown> = {},
+  status: "handoff" | "error", parts = 0, extra: Record<string, unknown> = {}, taskTitle?: string,
 ): Promise<ProcessResult> {
   await db.from("conversations").update({ ...extra, status: "human", handoff_reason: reason.slice(0, 300) }).eq("id", conv.id);
   const summary = typeof extra.summary === "string" && extra.summary ? ` Resumo: ${extra.summary}` : "";
-  await handoffTask(db, conv.company_id, companyName ?? conv.phone, `${reason}.${summary}`, assignee);
+  await handoffTask(db, conv.company_id, companyName ?? conv.phone, `${reason}.${summary}`, assignee, taskTitle);
   await notifyOwner(db, notice);
   return status === "error" ? { status: "error", reason } : { status: "handoff", parts };
 }
 
-async function handoffTask(db: Db, companyId: string | null, name: string, description: string, assignee: string | null) {
+async function handoffTask(db: Db, companyId: string | null, name: string, description: string, assignee: string | null, title?: string) {
   const due = new Date(`${brasiliaClock(new Date()).date}T23:59:00-03:00`).toISOString();
-  await db.from("tasks").insert({ title: `Assumir conversa no WhatsApp: ${name}`.slice(0, 200), description: description.slice(0, 1000), company_id: companyId, priority: "urgent", due_date: due, assigned_to: assignee });
+  await db.from("tasks").insert({ title: (title ?? `Assumir conversa no WhatsApp: ${name}`).slice(0, 200), description: description.slice(0, 1000), company_id: companyId, priority: "urgent", due_date: due, assigned_to: assignee });
 }
 
 // ---------------------------------------------------------------- primeiro contato automático
@@ -469,4 +478,74 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
     return { status: "sent", company: company?.name ?? c.phone, closed };
   }
   return { status: "skipped", reason: "nenhuma conversa para retomar agora", closed };
+}
+
+// ---------------------------------------------------------------- ligações recebidas
+const CALL_NOTE = "ligação recebida";
+const CALL_WINDOW_MS = 48 * 3_600_000;
+
+/** Ligações recebidas nesta conversa nas últimas 48 h. */
+async function countCalls(db: Db, conversationId: string): Promise<number> {
+  const { count } = await db.from("conversation_messages").select("id", { count: "exact", head: true })
+    .eq("conversation_id", conversationId).eq("direction", "inbound").eq("content", CALL_NOTE)
+    .gte("created_at", new Date(Date.now() - CALL_WINDOW_MS).toISOString());
+  return count ?? 0;
+}
+
+const callNotice = (name: string, phone: string, summary: string | null | undefined, calls: number) =>
+  `📞 Ligar para o cliente — ${name}\n${calls ? `Tentou ligar ${calls}x no número do bot e ` : ""}pediu para falar por telefone.\n${summary ? `Resumo: ${summary}\n` : ""}Número: +${phone}\nWhatsApp: https://wa.me/${phone}`;
+
+/**
+ * Ligação no número do bot (a IA não atende voz):
+ * 1ª ligação → pede para escrever ou mandar áudio; insistiu (2ª ligação em 48 h) → avisa os sócios para ligarem,
+ * cria tarefa urgente "Ligar para…" e passa a conversa para humano. Cada ligação conta uma vez (id da chamada).
+ */
+async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
+  if (!instanceToken() || c.instanceToken !== instanceToken()) return { status: "unauthorized" };
+  if (!c.relevant) return { status: "ignored", reason: "evento de ligação sem ação" };
+  const s = await settingsOf(db);
+  if (partnerPhones(s).flatMap(phoneVariants).some((v) => phoneVariants(c.phone).includes(v))) return { status: "ignored", reason: "ligação de sócio" };
+
+  let { data: conv } = await db.from("conversations").select("id, company_id, status, summary").in("phone", phoneVariants(c.phone)).limit(1).maybeSingle();
+  if (!conv) {
+    const link = await resolveCompany(db, c.phone, partnerPhones(s));
+    const { data: created } = await db.from("conversations")
+      .insert({ phone: c.phone, company_id: link.companyId, summary: link.companyId ? null : `Sem vínculo com empresa (${link.reason}).` })
+      .select("id, company_id, status, summary").single();
+    conv = created;
+  }
+  if (!conv) return { status: "ignored", reason: "falha ao abrir conversa" };
+  if (conv.status === "opted_out") return { status: "ignored", reason: "contato pediu para sair" };
+
+  // o mesmo id chega no sinal ao vivo e no registro final: só a primeira vez conta
+  const { error } = await db.from("conversation_messages").insert({
+    conversation_id: conv.id, direction: "inbound", kind: "other", content: CALL_NOTE, external_id: `call:${c.callId}`, sent_by: "contact", processed: true,
+  }).select("id").single();
+  if (error?.code === "23505") return { status: "duplicate", conversation_id: conv.id };
+  if (error) return { status: "ignored", reason: "falha ao gravar" };
+  await db.from("conversations").update({ last_inbound_at: new Date().toISOString(), followup_count: 0, ...(conv.status === "closed" ? { status: "bot" } : {}) }).eq("id", conv.id);
+
+  const calls = await countCalls(db, conv.id);
+  const { data: company } = conv.company_id ? await db.from("companies").select("name").eq("id", conv.company_id).maybeSingle() : { data: null };
+  const name = company?.name ?? `+${c.phone}`;
+  const owner = await ownerName(db, s.enabled_by);
+  const canReply = s.replies_enabled && uazConfigured();
+
+  if (conv.status === "human") {
+    await notifyOwner(db, `📞 ${name} tentou ligar de novo (a conversa já está com vocês).\nWhatsApp: https://wa.me/${c.phone}`);
+    return { status: "call", conversation_id: conv.id, reason: "conversa com humano: sócios avisados" };
+  }
+  if (calls >= 2 || !canReply) {
+    if (canReply) {
+      const text = callBackReply(owner);
+      try { await saveOutbound(db, conv.id, text, await sendText(c.phone, text, typingDelayMs(text))); } catch { /* o aviso aos sócios segue */ }
+    }
+    await toHuman(db, { id: conv.id, phone: c.phone, company_id: conv.company_id }, company?.name ?? null, s.enabled_by,
+      canReply ? `Cliente insistiu em ligação (${calls}x)` : "Cliente ligou (respostas do bot desligadas)",
+      callNotice(name, c.phone, conv.summary, calls), "handoff", 0, {}, `Ligar para ${name}`);
+    return { status: "call", conversation_id: conv.id, reason: "sócios avisados para ligar" };
+  }
+  try { await saveOutbound(db, conv.id, CALL_FIRST_REPLY, await sendText(c.phone, CALL_FIRST_REPLY, typingDelayMs(CALL_FIRST_REPLY))); }
+  catch (e) { return { status: "call", conversation_id: conv.id, reason: e instanceof Error ? e.message : "falha no envio" }; }
+  return { status: "call", conversation_id: conv.id, reason: "pediu para escrever" };
 }

@@ -185,5 +185,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-065 · 2026-12-19 · implementada** — Retomada de contato: cadência conservadora para não parecer spam nem arriscar bloqueio do número não oficial — quem conversou recebe 2 retomadas (24 h e +72 h), quem nunca respondeu recebe 1 (72 h); encerra 96 h após a última. Regras em código (`followupPlan`), texto pela IA com fallback fixo, uma mensagem por execução, só em horário comercial de dias úteis.
 
+**D-066 · 2026-12-19 · implementada** — Ligações no número do bot: sem atender/recusar pela API (a UazAPI documenta o evento `call`, não um endpoint de recusa); resposta por mensagem na 1ª, e na insistência (2ª em 48 h ou novo pedido por texto) aviso aos sócios para ligarem + tarefa urgente. Detecção e contagem em código; só o pedido por texto passa pela IA.
+
 ## Pendentes
 _(nenhuma)_

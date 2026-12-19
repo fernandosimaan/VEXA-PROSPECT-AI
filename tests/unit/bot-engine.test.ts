@@ -600,3 +600,64 @@ describe("retomada quando o cliente para de responder", () => {
     expect(f.rows("conversations")[0].followup_count).toBe(0);
   });
 });
+
+// ================================================================ ligações
+describe("ligações no número do bot", () => {
+  const call = (id: string, phone = "5561988887777") => ({ EventType: "call", token: "TOKEN", type: "Call", fromMe: false, isGroup: false, sender_pn: `${phone}@s.whatsapp.net`, callState: "offered", event: { CallID: id, Data: { Tag: "offer" } } });
+  const log = (id: string) => ({ EventType: "call", token: "TOKEN", type: "CallLog", sender_pn: "5561988887777@s.whatsapp.net", event: { callID: id, isIncoming: true, callResult: 4 } });
+  const texts = () => uaz.sendText.mock.calls.map((c) => [c[0], String(c[1])]);
+
+  it("1ª ligação: pede para escrever ou mandar áudio, sem chamar a IA nem os sócios", async () => {
+    const { f, db } = setup();
+    expect((await handleInbound(db, call("C1"))).status).toBe("call");
+    expect(texts()).toEqual([["5561988887777", expect.stringMatching(/não consigo atender ligação.*mensagem ou áudio/)]]);
+    expect(ai.runAi).not.toHaveBeenCalled();
+    expect(f.rows("conversations")[0].status).toBe("bot");
+    expect(f.rows("conversation_messages").find((m) => m.direction === "inbound")).toMatchObject({ content: "ligação recebida", processed: true, external_id: "call:C1" });
+  });
+  it("o registro final da mesma chamada não conta de novo", async () => {
+    const { db } = setup();
+    await handleInbound(db, call("C1"));
+    expect((await handleInbound(db, log("C1"))).status).toBe("duplicate");
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+  });
+  it("insistiu (2ª ligação): avisa o cliente, avisa os 2 sócios para ligar, tarefa 'Ligar para' e conversa com humano", async () => {
+    const { f, db } = setup({
+      bot_settings: [settings({ notify_phones: [OWNER, "5561999990002"] })],
+      companies: [{ id: "b", name: "OdontoMaxx", phone_normalized: "5561988887777" }],
+      outreach_messages: [{ company_id: "b", channel: "whatsapp", status: "sent", content: "oi" }],
+    });
+    await handleInbound(db, call("C1"));
+    await handleInbound(db, call("C2"));
+    const all = texts();
+    expect(all[1]).toEqual(["5561988887777", expect.stringMatching(/vai te ligar em breve/)]);
+    const avisos = all.filter(([to]) => to === OWNER || to === "5561999990002");
+    expect(avisos.map(([to]) => to).sort()).toEqual([OWNER, "5561999990002"].sort());
+    expect(avisos[0][1]).toMatch(/Ligar para o cliente — OdontoMaxx[\s\S]*Tentou ligar 2x[\s\S]*\+5561988887777/);
+    expect(f.rows("tasks")[0]).toMatchObject({ title: "Ligar para OdontoMaxx", priority: "urgent", company_id: "b" });
+    expect(f.rows("conversations")[0].status).toBe("human");
+  });
+  it("conversa já com vocês: só avisa os sócios, não responde o cliente", async () => {
+    const { db } = setup({ conversations: [{ id: "cv", phone: "5561988887777", status: "human" }] });
+    await handleInbound(db, call("C1"));
+    expect(texts().map(([to]) => to)).toEqual([OWNER]);
+    expect(texts()[0][1]).toMatch(/tentou ligar de novo/);
+  });
+  it("quem pediu para sair: ignora; ligação de sócio: ignora; token errado: recusa", async () => {
+    const a = setup({ conversations: [{ id: "cv", phone: "5561988887777", status: "opted_out" }] });
+    expect((await handleInbound(a.db, call("C1"))).status).toBe("ignored");
+    const b = setup();
+    expect((await handleInbound(b.db, call("C1", OWNER))).status).toBe("ignored");
+    expect((await handleInbound(b.db, { ...call("C2"), token: "x" })).status).toBe("unauthorized");
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+  it("cliente pede ligação por texto e insiste: IA usa call_request → sócios avisados para ligar", async () => {
+    const { f, db } = setup();
+    ai.runAi.mockResolvedValue(reply({ action: "call_request", reply: "O Fernando vai te ligar em breve neste número.", summary: "Quer falar por telefone." }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
+    expect(f.rows("tasks")[0].title).toMatch(/^Ligar para/);
+    expect(texts().some(([to, t]) => to === OWNER && /Ligar para o cliente/.test(t))).toBe(true);
+    expect(ai.runAi.mock.calls[0][0].system as string).toContain("call_request");
+  });
+});

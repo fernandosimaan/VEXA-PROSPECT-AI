@@ -172,5 +172,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 ## Etapa 12 — Auditoria final
 **D-059 · 2026-12-19 · implementada (autorizada)** — Backup diário por `pg_dump` (Docker postgres:17) no VPS às 3h, 14 cópias, URL do banco só no `deploy/.env` e passada por variável de ambiente; logs do container limitados (3 × 10 MB); `anon` sem EXECUTE em funções. Roteiros SQL antigos atualizados às regras D-035/D-042 (usuário grava logs/auditorias só em nome próprio).
 
+**D-060 · 2026-12-19 · implementada** — Cópia externa do backup no Google Drive a cada 14 dias via rclone (Docker) no próprio VPS, escopo `drive.file`, retenção 120 dias. Descartado n8n: o container do n8n não enxerga a pasta de backups e a credencial Google existente é só do Sheets.
+
 ## Pendentes
 _(nenhuma)_

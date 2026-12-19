@@ -38,3 +38,18 @@ sem instalar nada) para `/opt/vexa-prospect-ai/backups/` (pasta 700, arquivos 60
 
 Restaurar (num projeto novo ou após um desastre): `docker run --rm -it -v /opt/vexa-prospect-ai/backups:/in postgres:17-alpine pg_restore --no-owner -d "URL_DO_DESTINO" /in/vpa-AAAAMMDD-HHMM.dump`.
 Recomendado: copiar periodicamente um arquivo para fora do VPS (Google Drive, computador).
+
+### Cópia automática para o Google Drive (a cada 14 dias)
+`deploy/enviar-drive.sh` envia o backup mais recente para a pasta **"Vexa Prospect AI - Backups"** no seu Drive a cada 14 dias
+e apaga lá as cópias com mais de 120 dias. Usa o rclone via Docker (nada instalado no VPS) com permissão `drive.file`:
+ele só enxerga os arquivos que ele mesmo criou, não o resto do seu Drive.
+
+Configuração única (precisa do navegador do seu computador):
+1. No **seu computador**, conecte ao VPS com túnel: `ssh -L 53682:localhost:53682 root@IP_DO_VPS`
+2. No VPS: `cd /opt/vexa-prospect-ai/deploy && bash configurar-drive.sh` e responda:
+   `n` (novo) → nome `drive` → tipo `drive` (Google Drive) → client_id e client_secret: Enter → scope: **drive.file** →
+   service_account_file: Enter → advanced config: `n` → auto config / web browser: `y` → abra no navegador o link
+   `http://127.0.0.1:53682/auth?...` exibido, entre com a conta Google e autorize → Shared Drive: `n` → `y` (keep) → `q`.
+3. O script agenda a verificação diária (4h30) e já envia uma cópia na hora. Confira a pasta no Drive e o `backups/backup.log`.
+
+Enviar fora do ciclo: `bash deploy/enviar-drive.sh --agora`. O token fica em `deploy/rclone/rclone.conf` (600, fora do Git).

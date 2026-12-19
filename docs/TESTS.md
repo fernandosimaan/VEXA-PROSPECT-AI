@@ -87,3 +87,4 @@
 | 2026-12-19 | 12 — Auditoria | Migration `function_privileges`: local, todos os roteiros SQL passam (validation sem falhas, VALIDACAO_OK 33, PIPELINE/AUDITOR/SDR/AI/HUNTER/METRICAS/REPORTS/BOT_OK); Supabase real: anon sem EXECUTE em nenhuma função, authenticated/service_role mantêm normalize_* | OK |
 | 2026-12-19 | 12 — Auditoria | `deploy/backup.sh` com docker simulado: cria dump (pasta 700, arquivo 600), mantém 14 mais recentes, falha sem URL; `bash -n` nos dois scripts | OK |
 | 2026-12-19 | 12 — Auditoria | Roteiros SQL antigos atualizados: usuário grava ai_logs/auditoria só em nome próprio (regras D-035/D-042) | OK |
+| 2026-12-19 | 12 — Auditoria | `deploy/enviar-drive.sh` com docker simulado: envia o dump mais recente, pula se o último envio tem <14 dias, envia de novo após 15 dias, sempre com escopo drive.file, falha sem configuração | OK |

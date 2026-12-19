@@ -18,3 +18,4 @@ next-env.d.ts
 /build/
 deploy/.env
 backups/
+deploy/rclone/

@@ -187,5 +187,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-066 · 2026-12-19 · implementada** — Ligações no número do bot: sem atender/recusar pela API (a UazAPI documenta o evento `call`, não um endpoint de recusa); resposta por mensagem na 1ª, e na insistência (2ª em 48 h ou novo pedido por texto) aviso aos sócios para ligarem + tarefa urgente. Detecção e contagem em código; só o pedido por texto passa pela IA.
 
+**D-067 · 2026-12-19 · implementada** — Para o cliente, o bot nunca cita nome de sócio: fala sempre "nossa equipe" (ligação, transferência, reunião, retomada e primeira mensagem), porque quem atende pode ser o Fernando ou o Bertrand.
+
 ## Pendentes
 _(nenhuma)_

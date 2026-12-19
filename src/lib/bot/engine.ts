@@ -10,7 +10,7 @@ import { availableSlots, bookMeeting } from "@/lib/agenda/service";
 import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage,
-  followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, callBackReply, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
+  followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
 
@@ -21,12 +21,6 @@ async function settingsOf(db: Db) {
   const { data } = await db.from("bot_settings").select("*").eq("id", true).single();
   if (!data) throw new Error("Configuração do bot não encontrada.");
   return data;
-}
-
-async function ownerName(db: Db, userId: string | null): Promise<string> {
-  if (!userId) return "nossa equipe";
-  const { data } = await db.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-  return data?.full_name?.trim().split(/\s+/)[0] || "nossa equipe";
 }
 
 async function notifyOwner(db: Db, text: string) {
@@ -157,7 +151,6 @@ export async function processConversation(db: Db, conversationId: string, extern
     db.from("agenda_settings").select("meeting_minutes").eq("id", true).maybeSingle(),
     conv.meeting_id ? db.from("meetings").select("starts_at, status, meet_link").eq("id", conv.meeting_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const owner = await ownerName(db, s.enabled_by);
   const minutes = agenda?.meeting_minutes ?? 30;
   const companyText = company
     ? `${company.name}${company.segment ? ` · ${company.segment}` : ""}${company.city ? ` · ${company.city}` : ""}\nAnálise interna: ${audit?.summary ?? "—"}\nServiço recomendado: ${(audit?.recommended as { name?: string } | null)?.name ?? "—"}`
@@ -179,7 +172,7 @@ export async function processConversation(db: Db, conversationId: string, extern
     ai = await runAi({
       task: "bot_reply",
       system: botSystemPrompt({
-        ownerName: owner, catalog, company: companyText, objectionsLeft, meetingMinutes: minutes,
+        catalog, company: companyText, objectionsLeft, meetingMinutes: minutes,
         offered: offeredIso.map((x) => formatSlot(new Date(x))),
         meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
       }),
@@ -222,7 +215,7 @@ export async function processConversation(db: Db, conversationId: string, extern
     }
 
     if (r.action === "call_request") {
-      const parts = await send(r.reply || callBackReply(owner));
+      const parts = await send(r.reply || CALL_BACK_REPLY);
       return toHuman(db, conv, company?.name ?? null, s.enabled_by, "Cliente pediu ligação",
         callNotice(name, conv.phone, r.summary, callAttempts), "handoff", parts, { ...base, objection_count: objectionCount }, `Ligar para ${name}`);
     }
@@ -243,14 +236,14 @@ export async function processConversation(db: Db, conversationId: string, extern
         });
         if (booked.ok) {
           const when = formatSlot(booked.start);
-          const parts = await send(`Reunião confirmada: ${when} (${minutes} min) com ${owner}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
+          const parts = await send(`Reunião confirmada: ${when} (${minutes} min) com a ${TEAM}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
           await db.from("conversations").update({ ...base, interest: "high", objection_count: objectionCount, meeting_id: booked.meetingId, offered_slots: null, offered_at: null }).eq("id", conv.id);
           if (conv.company_id) await advanceDeal(db, conv.company_id, "meeting_scheduled", { create: true, serviceId: null, userId: s.enabled_by });
           await notifyOwner(db, `📅 Reunião marcada pelo bot — ${name}\n${when} (${minutes} min)\n${booked.meetLink ?? ""}\nResumo: ${r.summary}\nWhatsApp: https://wa.me/${conv.phone}`);
           return { status: "booked", parts };
         }
         if (booked.reason === "google") {
-          const parts = await send(`Tive um problema para confirmar na agenda agora. ${owner} vai confirmar o horário com você por aqui em instantes.`);
+          const parts = await send(`Tive um problema para confirmar na agenda agora. A ${TEAM} vai confirmar o horário com você por aqui em instantes.`);
           return toHuman(db, conv, company?.name ?? null, s.enabled_by, `Falha ao marcar reunião: ${booked.message}`,
             `⚠️ Bot não conseguiu marcar a reunião de ${name} (${booked.message}). Cliente escolheu ${formatSlot(new Date(chosen))}. https://wa.me/${conv.phone}`, "handoff", parts, base);
         }
@@ -457,7 +450,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
     try {
       const ai = await runAi({
         task: "bot_reply",
-        system: followupPrompt({ attempt: plan.attempt!, total: plan.total!, engaged: plan.engaged!, ownerName: await ownerName(db, s.enabled_by) }),
+        system: followupPrompt({ attempt: plan.attempt!, total: plan.total!, engaged: plan.engaged! }),
         prompt: `Empresa: ${company?.name ?? "não identificada"}\nConversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}`,
         schema: followupSchema, toolName: "retomar_contato", toolDescription: "Mensagem curta de retomada no WhatsApp.",
         maxTokens: 300, companyId: c.company_id,
@@ -528,7 +521,6 @@ async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
   const calls = await countCalls(db, conv.id);
   const { data: company } = conv.company_id ? await db.from("companies").select("name").eq("id", conv.company_id).maybeSingle() : { data: null };
   const name = company?.name ?? `+${c.phone}`;
-  const owner = await ownerName(db, s.enabled_by);
   const canReply = s.replies_enabled && uazConfigured();
 
   if (conv.status === "human") {
@@ -537,7 +529,7 @@ async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
   }
   if (calls >= 2 || !canReply) {
     if (canReply) {
-      const text = callBackReply(owner);
+      const text = CALL_BACK_REPLY;
       try { await saveOutbound(db, conv.id, text, await sendText(c.phone, text, typingDelayMs(text))); } catch { /* o aviso aos sócios segue */ }
     }
     await toHuman(db, { id: conv.id, phone: c.phone, company_id: conv.company_id }, company?.name ?? null, s.enabled_by,

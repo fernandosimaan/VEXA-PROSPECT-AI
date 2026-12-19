@@ -64,7 +64,7 @@ export function buildSdrPrompt(opts: {
   const { company, audit, services, channel, sender, botMode } = opts;
   const lines = [
     botMode
-      ? `Remetente: assistente virtual (inteligência artificial) da Vexa Flows, que trabalha com ${sender}. Na primeira frase, apresente-se como assistente virtual da Vexa Flows (sem esconder que é IA). Não assine com nome de pessoa.`
+      ? `Remetente: assistente virtual (inteligência artificial) da Vexa Flows. Na primeira frase, apresente-se como assistente virtual da Vexa Flows (sem esconder que é IA). Não cite nem assine com nome de pessoa; fale em "nossa equipe".`
       : `Remetente: ${sender}, da Vexa Flows.`,
     CHANNEL_RULES[channel],
     "",

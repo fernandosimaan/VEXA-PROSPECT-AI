@@ -189,7 +189,8 @@ describe("resposta do bot", () => {
     const sys = String(ai.runAi.mock.calls[0][0].system);
     expect(sys).toContain("OdontoMaxx");
     expect(sys).toContain("Clínica com site");
-    expect(sys).toContain("Fernando");
+    expect(sys).toContain("nossa equipe");
+    expect(sys).not.toContain("Fernando"); // nunca cita nome de sócio para o cliente
   });
   it("sem vínculo: avisa a IA que não sabe qual empresa é", async () => {
     const { db } = setup();
@@ -440,7 +441,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect(gcal.createMeetEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Vexa Flows × OdontoMaxx", start: new Date("2026-12-22T09:00:00-03:00") }));
     const m = f.rows("meetings")[0];
     expect(m).toMatchObject({ company_id: "b", source: "bot", meet_link: "https://meet.google.com/abc-defg-hij" });
-    expect(texts().some((t) => t.includes("Reunião confirmada: ter. 22/12 às 09:00") && t.includes("meet.google.com"))).toBe(true);
+    expect(texts().some((t) => t.includes("Reunião confirmada: ter. 22/12 às 09:00 (30 min) com a nossa equipe") && t.includes("meet.google.com"))).toBe(true);
     expect(f.rows("conversations")[0]).toMatchObject({ meeting_id: m.id, offered_slots: null, interest: "high", status: "bot" });
     expect(f.rows("deals")[0].stage).toBe("meeting_scheduled");
     const avisos = uaz.sendText.mock.calls.filter((c) => String(c[1]).includes("Reunião marcada pelo bot")).map((c) => c[0]);
@@ -630,7 +631,8 @@ describe("ligações no número do bot", () => {
     await handleInbound(db, call("C1"));
     await handleInbound(db, call("C2"));
     const all = texts();
-    expect(all[1]).toEqual(["5561988887777", expect.stringMatching(/vai te ligar em breve/)]);
+    expect(all[1]).toEqual(["5561988887777", expect.stringMatching(/nossa equipe e vamos te ligar em breve/)]);
+    expect(all[1][1]).not.toMatch(/Fernando|Bertrand/);
     const avisos = all.filter(([to]) => to === OWNER || to === "5561999990002");
     expect(avisos.map(([to]) => to).sort()).toEqual([OWNER, "5561999990002"].sort());
     expect(avisos[0][1]).toMatch(/Ligar para o cliente — OdontoMaxx[\s\S]*Tentou ligar 2x[\s\S]*\+5561988887777/);

@@ -102,3 +102,4 @@
 - Etapa 13.3: bot vendedor — contorna até 2 objeções, convida para reunião quando perguntam preço, oferece 3 horários livres (agenda + Google, respeitando a preferência do cliente) e marca sozinho com Google Meet.
 - Bot: retomada automática quando o cliente para de responder (24 h e +72 h; 72 h para quem nunca respondeu) e encerramento sem resposta. Workflow n8n VPA_WF07_Bot_Rotinas.
 - Bot: ligações recebidas — pede para escrever; se o cliente insistir, avisa os sócios para ligarem (WhatsApp + tarefa urgente).
+- Bot: fala "nossa equipe" em vez do nome de um sócio.

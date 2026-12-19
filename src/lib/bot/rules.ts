@@ -100,7 +100,9 @@ export function parseCall(body: unknown): InboundCall | null {
 }
 
 export const CALL_FIRST_REPLY = "Oi! Por aqui eu não consigo atender ligação 🙂 Pode me mandar sua dúvida por mensagem ou áudio que eu te respondo rapidinho.";
-export const callBackReply = (owner: string) => `Certo! Já avisei a equipe: ${owner} vai te ligar em breve neste número. 👍`;
+/** Quem fala com o cliente é sempre "nossa equipe" (pode ser qualquer sócio), nunca um nome. */
+export const TEAM = "nossa equipe";
+export const CALL_BACK_REPLY = "Certo! Já avisei a nossa equipe e vamos te ligar em breve neste número. 👍";
 
 /** Divide a resposta em até 2 mensagens (parágrafos), sem markdown pesado. */
 export function splitReply(text: string): string[] {
@@ -131,7 +133,7 @@ export const botReplySchema = z.object({
 export type BotReply = z.infer<typeof botReplySchema>;
 
 export function botSystemPrompt(opts: {
-  ownerName: string; catalog: string; company: string;
+  catalog: string; company: string;
   objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number; callAttempts?: number;
 }) {
   const offered = opts.offered.length
@@ -140,7 +142,7 @@ export function botSystemPrompt(opts: {
   return `Você é o assistente virtual (inteligência artificial) da Vexa Flows, empresa de automação, IA e sistemas para negócios.
 Converse pelo WhatsApp com uma empresa abordada pela Vexa. Português do Brasil, tom humano, cordial, confiante e direto.
 
-OBJETIVO FINAL: marcar uma reunião online de ${opts.meetingMinutes} min (Google Meet) com ${opts.ownerName}.
+OBJETIVO FINAL: marcar uma reunião online de ${opts.meetingMinutes} min (Google Meet) com a nossa equipe.
 
 Regras de escrita:
 - Mensagens CURTAS: 1 a 2 frases (máx. ~280 caracteres). No máximo 1 pergunta por mensagem. Sem listas, sem markdown.
@@ -158,8 +160,8 @@ Objeções ("não sei", "tá caro", "agora não", "não tenho tempo", "já tenho
 Ações (campo action):
 - "offer_meeting": cliente topou conversar, quer agendar, perguntou preço/prazo, ou pediu outro dia/horário. Em reply escreva só uma frase curta de transição (ex.: "Ótimo! Vou te mandar os horários livres."). Em time_preference copie a preferência dele se houver (ex.: "quinta à tarde", "depois das 16h"), senão "".
 - "book": cliente escolheu um dos horários já oferecidos. slot_choice = número da opção (1, 2 ou 3). Em reply, só "Perfeito!".
-- "handoff": pediu para falar com pessoa; recusou a reunião mas quer seguir (ex.: quer proposta por escrito); reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que ${opts.ownerName} vai continuar por aqui. Preencha handoff_reason.
-- "call_request": o cliente INSISTE em falar por telefone/ligação (já pediu antes nesta conversa ou já tentou ligar). reply = diga que ${opts.ownerName} vai ligar em breve neste número.
+- "handoff": pediu para falar com pessoa; recusou a reunião mas quer seguir (ex.: quer proposta por escrito); reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que a nossa equipe vai continuar o atendimento por aqui (nunca cite nomes de pessoas). Preencha handoff_reason.
+- "call_request": o cliente INSISTE em falar por telefone/ligação (já pediu antes nesta conversa ou já tentou ligar). reply = diga que a nossa equipe vai ligar em breve neste número (nunca cite nomes de pessoas).
   Na PRIMEIRA vez que pedir ligação (sem ter ligado antes), explique com gentileza que por aqui você atende por mensagem ou áudio e pergunte como pode ajudar (action="none"); se fizer sentido, ofereça a reunião pelo Meet.
 - "close": sem interesse depois das tentativas, ou despedida após a reunião marcada.
 - "none": conversa normal.
@@ -186,7 +188,7 @@ export function slotsMessage(labels: string[], minutes: number, intro = "Tenho e
 /** Histórico em texto para a IA (últimas mensagens). */
 export function transcript(messages: { direction: string; kind: string; content: string | null; sent_by?: string }[]): string {
   return messages.map((m) => {
-    const who = m.direction === "inbound" ? "Cliente" : m.sent_by === "human" ? "Fernando (humano)" : "Assistente";
+    const who = m.direction === "inbound" ? "Cliente" : m.sent_by === "human" ? "Equipe Vexa (humano)" : "Assistente";
     const body = m.kind === "text" ? (m.content ?? "") : `[${m.kind === "audio" ? "áudio" : m.kind === "image" ? "imagem" : "mensagem"}${m.content ? `: ${m.content}` : ""}]`;
     return `${who}: ${body}`;
   }).join("\n");
@@ -238,14 +240,14 @@ export function followupFallback(attempt: number, total: number, engaged: boolea
   return "Vou deixar por aqui para não te incomodar. Se quiser retomar, é só responder esta mensagem. 👋";
 }
 
-export function followupPrompt(opts: { attempt: number; total: number; engaged: boolean; ownerName: string }) {
+export function followupPrompt(opts: { attempt: number; total: number; engaged: boolean }) {
   const last = opts.attempt >= opts.total;
   return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. O cliente parou de responder.
 Escreva UMA mensagem de retomada (tentativa ${opts.attempt} de ${opts.total}), em português do Brasil, natural e educada.
 - 1 a 2 frases, no máximo ~220 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
 - Não repita a última mensagem; traga um gancho ligado à dor do cliente ou ao serviço conversado.
 - Sem pressão, sem culpa, sem "última chance". Não fale preço. Não escreva datas nem horários.
-- ${last ? "É a última tentativa: deixe a porta aberta e diga que não vai mais insistir." : `Termine com uma pergunta simples ou convite para uma conversa de 30 min com ${opts.ownerName}.`}
+- ${last ? "É a última tentativa: deixe a porta aberta e diga que não vai mais insistir." : `Termine com uma pergunta simples ou convite para uma conversa de 30 min com a nossa equipe.`}
 ${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e pergunte se faz sentido."}
 Responda APENAS um JSON: {"reply": string}.`;
 }

@@ -90,3 +90,4 @@
 | 2026-12-19 | 12 — Auditoria | `deploy/enviar-drive.sh` com docker simulado: envia o dump mais recente, pula se o último envio tem <14 dias, envia de novo após 15 dias, sempre com escopo drive.file, falha sem configuração | OK |
 | 2026-12-19 | 12 — Backup Drive | `/privacidade` pública: 200 sem login (build de produção), rota privada `/bot` continua redirecionando para login; `npm run check` OK | OK |
 | 2026-12-19 | 12 — Backup Drive | Produção: backup diário ativo no VPS e primeira cópia enviada ao Google Drive (vexaflows@gmail.com), confirmada pelo usuário | OK |
+| 2026-12-19 | Bot (produção) | Conversa real com Gemini 3.5 Flash-Lite: 4 respostas com sucesso (~0,8 s, custo 0), 2 mensagens seguidas agrupadas numa resposta, conversa sem vínculo com empresa (D-058) e encerrada ao "não sei se tenho interesse". Falta: áudio e passagem para humano | OK parcial |

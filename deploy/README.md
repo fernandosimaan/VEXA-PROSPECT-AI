@@ -57,4 +57,8 @@ Configuração única (precisa do navegador do seu computador):
    `http://127.0.0.1:53682/auth?...` exibido, entre com a conta Google e autorize → Shared Drive: `n` → `y` (keep) → `q`.
 3. O script agenda a verificação diária (4h30) e já envia uma cópia na hora. Confira a pasta no Drive e o `backups/backup.log`.
 
+Se entrar pelo terminal web da Hostinger (sem túnel): responda `n` em "Use web browser", copie o comando
+`rclone authorize "drive" "..."` (Ctrl+Shift+C), rode-o no PowerShell do seu computador (rclone via `winget install Rclone.Rclone`,
+PowerShell sem administrador), autorize no navegador e cole o código resultante em `config_token>` (Ctrl+Shift+V).
+
 Enviar fora do ciclo: `bash deploy/enviar-drive.sh --agora`. O token fica em `deploy/rclone/rclone.conf` (600, fora do Git).

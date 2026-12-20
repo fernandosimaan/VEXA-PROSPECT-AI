@@ -8,6 +8,8 @@ import { generateOutreach } from "@/lib/sdr/run";
 import { downloadMedia, instanceToken, sendText, uazConfigured } from "@/lib/bot/uazapi";
 import { availableSlots, bookMeeting } from "@/lib/agenda/service";
 import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
+import { readCompanySite } from "@/lib/auditor/site";
+import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
@@ -158,6 +160,7 @@ export async function processConversation(db: Db, conversationId: string, extern
   const catalog = (services ?? []).map((x) => `- ${x.name}: ${(x.description ?? "").slice(0, 200)}${x.problems_solved ? ` Resolve: ${x.problems_solved.slice(0, 160)}` : ""}${x.benefits ? ` Benefícios: ${x.benefits.slice(0, 160)}` : ""}`).join("\n");
   const offeredIso = Array.isArray(conv.offered_slots) ? (conv.offered_slots as string[]) : [];
   const activeMeeting = meeting && meeting.status === "scheduled" && new Date(meeting.starts_at) > new Date() ? meeting : null;
+  const siteReview = await reviewSharedLink(db, conv, pending.map((m) => m.content ?? "").join("\n"));
   const objectionsLeft = Math.max(0, MAX_OBJECTIONS - (conv.objection_count ?? 0));
   const callAttempts = await countCalls(db, conv.id);
 
@@ -175,6 +178,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         catalog, company: companyText, objectionsLeft, meetingMinutes: minutes,
         offered: offeredIso.map((x) => formatSlot(new Date(x))),
         meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
+        siteReview, differentials: s.differentials,
       }),
       prompt: `Conversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}\n\nResponda à(s) última(s) mensagem(ns) do cliente.${attachments.length ? " O arquivo anexo é a última mídia enviada pelo cliente." : ""}`,
       attachments,
@@ -590,4 +594,23 @@ export async function meetingReminderTick(db: Db, now = new Date()): Promise<Rem
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- avaliação do site enviado pelo cliente
+/**
+ * Se o cliente mandou um site (ou @ do Instagram) nesta leva de mensagens, avalia uma vez e guarda na conversa.
+ * Devolve a avaliação mais recente da conversa (ou null). A leitura do site usa as proteções do Auditor.
+ */
+async function reviewSharedLink(
+  db: Db, conv: { id: string; reviewed_url: string | null; site_review: string | null }, text: string,
+): Promise<string | null> {
+  const link = extractSharedLink(text);
+  if (!link) return conv.site_review;
+  const key = link.kind === "site" ? link.url : `instagram.com/${link.handle}`;
+  if (key === conv.reviewed_url && conv.site_review) return conv.site_review;
+  const review = link.kind === "site"
+    ? summarizeSite(link.url, await readCompanySite(link.url))
+    : `Perfil do Instagram enviado: @${link.handle}. Não é possível abrir automaticamente: pergunte quantos contatos chegam por lá, quanto tempo levam para responder e se perdem vendas por demora.`;
+  await db.from("conversations").update({ reviewed_url: key.slice(0, 300), site_review: review, reviewed_at: new Date().toISOString() }).eq("id", conv.id);
+  return review;
 }

@@ -8,6 +8,8 @@ const ai = vi.hoisted(() => ({ runAi: vi.fn() }));
 vi.mock("@/lib/ai/router", () => ({ runAi: ai.runAi }));
 const sdr = vi.hoisted(() => ({ generateOutreach: vi.fn() }));
 vi.mock("@/lib/sdr/run", () => ({ generateOutreach: sdr.generateOutreach }));
+const site = vi.hoisted(() => ({ readCompanySite: vi.fn() }));
+vi.mock("@/lib/auditor/site", () => site);
 const gcal = vi.hoisted(() => ({ googleBusy: vi.fn(), createMeetEvent: vi.fn(), deleteEvent: vi.fn() }));
 vi.mock("@/lib/agenda/google", () => {
   class GoogleError extends Error { constructor(public kind: string, m: string) { super(m); } }
@@ -729,5 +731,46 @@ describe("lembrete 2 h antes da reunião", () => {
     const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
     const { db } = setup({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", meeting_id: "m1", last_inbound_at: ago(200), last_outbound_at: ago(30), followup_count: 0 }], meetings: [{ id: "m1", status: "done" }] });
     expect((await followupTick(db, new Date("2026-12-22T10:00:00-03:00"))).status).toBe("skipped");
+  });
+});
+
+
+// ================================================================ abordagem consultiva (site enviado pelo cliente)
+describe("bot consultivo: avalia o site enviado", () => {
+  const okRead = {
+    status: "ok", finalUrl: "https://francaecosta.com.br/", https: true, loadMs: 6100,
+    pages: [{ id: "site:inicio", url: "https://francaecosta.com.br/", text: "Esquadrias de alumínio" }],
+    signals: { title: "França e Costa", description: null, whatsappLink: false, form: false, instagramLink: null, emails: [], chatWidget: false, analytics: false, booking: false, viewport: true, h1: "Esquadrias", images: 0, imagesNoAlt: 0 },
+  };
+  beforeEach(() => site.readCompanySite.mockResolvedValue(okRead));
+  const wa = (id: string, text: string) => ({ token: "TOKEN", chat: { wa_chatid: "5561988887777@s.whatsapp.net" }, message: { messageid: id, text, messageType: "conversation", fromMe: false } });
+
+  it("cliente manda o site: avalia uma vez, passa só fatos verificados e os diferenciais para a IA, e guarda na conversa", async () => {
+    const { f, db } = setup({ bot_settings: [settings({ differentials: "- Soluções sob medida.\n- Tudo integrado." })] });
+    const r = await handleInbound(db, wa("S1", "já tenho site: www.francaecosta.com.br"));
+    await processConversation(db, r.conversation_id!, "S1");
+    expect(site.readCompanySite).toHaveBeenCalledWith("https://francaecosta.com.br");
+    const sys = ai.runAi.mock.calls[0][0].system as string;
+    for (const t of ["Avaliação do site", "SEM botão de WhatsApp", "SEM descrição para o Google", "Lento", "Soluções sob medida", "Nunca invente problemas", "Já tenho site"]) expect(sys).toContain(t);
+    expect(f.rows("conversations")[0]).toMatchObject({ reviewed_url: "https://francaecosta.com.br" });
+    // próxima mensagem: não baixa o site de novo, mas a avaliação continua no contexto
+    const r2 = await handleInbound(db, wa("S2", "e o que vocês fariam?"));
+    await processConversation(db, r2.conversation_id!, "S2");
+    expect(site.readCompanySite).toHaveBeenCalledTimes(1);
+    expect(ai.runAi.mock.calls[1][0].system as string).toContain("SEM botão de WhatsApp");
+  });
+  it("site que não abre: a IA recebe isso como ponto de atenção", async () => {
+    site.readCompanySite.mockResolvedValue({ status: "error", reason: "Site não abriu (HTTP 500)." });
+    const { db } = setup();
+    const r = await handleInbound(db, wa("S1", "meusite.com.br"));
+    await processConversation(db, r.conversation_id!, "S1");
+    expect(ai.runAi.mock.calls[0][0].system as string).toMatch(/NÃO abriu na verificação/);
+  });
+  it("@ do Instagram: não tenta abrir, orienta a IA a perguntar sobre os contatos", async () => {
+    const { db } = setup();
+    const r = await handleInbound(db, wa("S1", "nosso insta é @francaecosta"));
+    await processConversation(db, r.conversation_id!, "S1");
+    expect(site.readCompanySite).not.toHaveBeenCalled();
+    expect(ai.runAi.mock.calls[0][0].system as string).toContain("Perfil do Instagram enviado: @francaecosta");
   });
 });

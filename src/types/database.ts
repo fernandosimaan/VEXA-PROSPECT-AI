@@ -478,6 +478,7 @@ export type Database = {
       bot_settings: {
         Row: {
           daily_limit: number
+          differentials: string
           enabled_by: string | null
           id: boolean
           min_score: number
@@ -494,6 +495,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           daily_limit?: number
+          differentials?: string
           enabled_by?: string | null
           id?: boolean
           min_score?: number
@@ -509,6 +511,7 @@ export type Database = {
         }
         Update: {
           daily_limit?: number
+          differentials?: string
           enabled_by?: string | null
           id?: boolean
           min_score?: number
@@ -863,6 +866,9 @@ export type Database = {
           offered_at: string | null
           offered_slots: Json | null
           phone: string
+          reviewed_at: string | null
+          reviewed_url: string | null
+          site_review: string | null
           status: string
           summary: string | null
           updated_at: string
@@ -883,6 +889,9 @@ export type Database = {
           offered_at?: string | null
           offered_slots?: Json | null
           phone: string
+          reviewed_at?: string | null
+          reviewed_url?: string | null
+          site_review?: string | null
           status?: string
           summary?: string | null
           updated_at?: string
@@ -902,6 +911,9 @@ export type Database = {
           offered_at?: string | null
           offered_slots?: Json | null
           phone?: string
+          reviewed_at?: string | null
+          reviewed_url?: string | null
+          site_review?: string | null
           status?: string
           summary?: string | null
           updated_at?: string

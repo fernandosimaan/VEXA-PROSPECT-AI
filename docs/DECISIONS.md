@@ -191,5 +191,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-068 · 2026-12-19 · implementada** — Lembrete de reunião por mensagem fixa (sem IA), 2 h antes, uma vez, com janela diária 6h–22h (cobre reuniões às 8h e datas especiais no fim de semana). Após uma reunião marcada, a conversa sai da retomada automática.
 
+**D-069 · 2026-12-19 · implementada** — Bot consultivo: site enviado pelo cliente é avaliado por código (reuso do leitor do Auditor, com proteção SSRF) e só os fatos verificados vão para a IA, que aponta 1–2 melhorias; avaliação cacheada na conversa. Diferenciais da Vexa ficam em `bot_settings.differentials`, editáveis no CRM (texto inicial é rascunho para o usuário revisar — o bot repete aos clientes).
+
 ## Pendentes
 _(nenhuma)_

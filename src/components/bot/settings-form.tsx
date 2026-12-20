@@ -3,9 +3,9 @@
 import { useActionState } from "react";
 import { resumeBotAction, saveBotSettingsAction } from "@/lib/bot/actions";
 import type { FormState } from "@/lib/auth/validation";
-import { CheckboxField, Field, FormAlert, SubmitButton } from "@/components/ui/form";
+import { CheckboxField, Field, FormAlert, SubmitButton, TextareaField } from "@/components/ui/form";
 
-type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[] };
+type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[]; differentials: string };
 
 export function BotSettingsForm({ s }: { s: S }) {
   const [state, action] = useActionState<FormState, FormData>(saveBotSettingsAction, {});
@@ -21,6 +21,8 @@ export function BotSettingsForm({ s }: { s: S }) {
         <Field label="Nota mínima" name="min_score" inputMode="numeric" defaultValue={v("min_score")} error={state.errors?.min_score} />
         <Field label="Limite diário (após aquecimento)" name="daily_limit" inputMode="numeric" defaultValue={v("daily_limit")} error={state.errors?.daily_limit} />
         </div>
+      <TextareaField label="Diferenciais da Vexa (o bot usa nos argumentos)" name="differentials" rows={5} defaultValue={v("differentials")} error={state.errors?.differentials}
+        hint="Um por linha. Escreva só o que for verdade: o bot repete isso para os clientes." />
       <Field label="WhatsApps dos sócios para avisos" name="notify_phones" placeholder="5561999998888, 5561988887777" defaultValue={v("notify_phones")} error={state.errors?.notify_phones}
         hint="Separe por vírgula. Esses números recebem os avisos e nunca são abordados nem ligados a empresas." />
       <SubmitButton pendingText="Salvando…">Salvar configuração</SubmitButton>

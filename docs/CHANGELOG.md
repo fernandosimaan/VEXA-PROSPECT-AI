@@ -105,3 +105,4 @@
 - Bot: fala "nossa equipe" em vez do nome de um sócio.
 - Etapa 13.4: lembrete pelo WhatsApp 2 h antes da reunião, com link do Meet (WF07).
 - Correção: o bot responde já na 1ª ligação também quando o número é de um sócio (testes pelo próprio celular).
+- Bot consultivo: pede e avalia o site do cliente (melhorias reais), roteiros para "já tenho" e diferenciais da Vexa editáveis no CRM.

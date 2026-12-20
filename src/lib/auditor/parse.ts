@@ -92,6 +92,11 @@ export type SiteSignals = {
   chatWidget: boolean;
   analytics: boolean;
   booking: boolean;
+  /** adaptado ao celular (meta viewport) */
+  viewport?: boolean;
+  h1?: string | null;
+  images?: number;
+  imagesNoAlt?: number;
 };
 
 export function extractSignals(html: string): SiteSignals {
@@ -109,6 +114,10 @@ export function extractSignals(html: string): SiteSignals {
     chatWidget: /tawk\.to|jivochat|crisp\.chat|intercom|zendesk|hubspot|manychat|blip\.ai|kommo|octadesk|zenvia/i.test(html),
     analytics: /googletagmanager|gtag\(|google-analytics|fbq\(|facebook\.net\/.*fbevents/i.test(html),
     booking: /agend|marcar (sua )?consulta|calendly|doctoralia|booking/i.test(html),
+    viewport: /<meta[^>]+name=["']viewport["']/i.test(html),
+    h1: decodeEntities((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 160) || null,
+    images: (html.match(/<img\b/gi) ?? []).length,
+    imagesNoAlt: (html.match(/<img\b(?![^>]*\balt=["'][^"']+["'])[^>]*>/gi) ?? []).length,
   };
 }
 

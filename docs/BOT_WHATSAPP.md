@@ -25,6 +25,12 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   `{reply, action: none|offer_meeting|book|handoff|close, slot_choice, time_preference, objection, handoff_reason, interest, summary}`
   (campos novos com padrão seguro se omitidos).
 - **Objetivo final:** reunião de 30 min no Google Meet. Mensagens de 1–2 frases (~280 caracteres).
+- **Consultivo:** descobre antes de oferecer. "Já tenho site" → pede o link; o sistema avalia o site uma vez (leitor do Auditor,
+  mesmas proteções) e passa à IA só fatos verificados (HTTPS, velocidade, celular, título/descrição no Google, WhatsApp,
+  formulário, agendamento, chat, medição, imagens sem texto alternativo); a IA aponta 1–2 melhorias reais + como a Vexa resolve
+  e convida para a reunião. Site que não abre vira ponto de atenção. @ do Instagram → pergunta sobre volume e tempo de resposta.
+  Roteiros para "já tenho" atendente, CRM/planilha/sistema, agência/tráfego, loja/app. Nunca critica o fornecedor atual.
+  Avaliação guardada na conversa (`reviewed_url`, `site_review`). **Diferenciais** editáveis em Bot WhatsApp → Configuração.
 - **Objeções** ("não sei", "tá caro", "agora não", "não tenho interesse"): até **2** contornos ligados à dor do cliente e ao serviço do
   catálogo, como investimento; sem inventar números (só contas com números que o cliente der). O limite é garantido pelo código:
   na 3ª o bot agradece e encerra, mesmo que a IA queira insistir.

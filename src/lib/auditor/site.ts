@@ -4,7 +4,7 @@ import { cleanUrl, extractSignals, htmlToText, isOwnSite, isPrivateIp, pickInter
 
 export type SitePage = { id: string; url: string; text: string };
 export type SiteRead =
-  | { status: "ok"; finalUrl: string; https: boolean; pages: SitePage[]; signals: SiteSignals }
+  | { status: "ok"; finalUrl: string; https: boolean; pages: SitePage[]; signals: SiteSignals; loadMs?: number; htmlKb?: number }
   | { status: "no_site" | "not_own_site" | "error"; reason: string };
 
 const MAX_BYTES = 1_500_000;
@@ -56,7 +56,9 @@ export async function readCompanySite(website: string | null | undefined): Promi
   if (!isOwnSite(website)) return { status: "not_own_site", reason: "O 'site' cadastrado é rede social ou agregador de links." };
   const start = cleanUrl(/^https?:\/\//i.test(website) ? website : `https://${website}`);
   try {
+    const t0 = Date.now();
     const home = await fetchHtml(start);
+    const loadMs = Date.now() - t0;
     const pages: SitePage[] = [{ id: "site:inicio", url: home.url, text: htmlToText(home.html, 5000) }];
     const signals = extractSignals(home.html);
     for (const link of pickInternalLinks(home.html, home.url, 2)) {
@@ -71,7 +73,7 @@ export async function readCompanySite(website: string | null | undefined): Promi
         signals.emails = [...new Set([...signals.emails, ...s.emails])].slice(0, 3);
       } catch { /* página interna opcional */ }
     }
-    return { status: "ok", finalUrl: home.url, https: home.url.startsWith("https://"), pages, signals };
+    return { status: "ok", finalUrl: home.url, https: home.url.startsWith("https://"), pages, signals, loadMs, htmlKb: Math.round(home.html.length / 1024) };
   } catch (err) {
     return { status: "error", reason: `Site não abriu (${err instanceof Error ? err.message : "erro"}).` };
   }

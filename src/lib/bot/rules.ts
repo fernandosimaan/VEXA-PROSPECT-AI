@@ -136,6 +136,7 @@ export type BotReply = z.infer<typeof botReplySchema>;
 export function botSystemPrompt(opts: {
   catalog: string; company: string;
   objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number; callAttempts?: number;
+  siteReview?: string | null; differentials?: string | null;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
@@ -146,7 +147,7 @@ Converse pelo WhatsApp com uma empresa abordada pela Vexa. Português do Brasil,
 OBJETIVO FINAL: marcar uma reunião online de ${opts.meetingMinutes} min (Google Meet) com a nossa equipe.
 
 Regras de escrita:
-- Mensagens CURTAS: 1 a 2 frases (máx. ~280 caracteres). No máximo 1 pergunta por mensagem. Sem listas, sem markdown.
+- Mensagens CURTAS: 1 a 2 frases (máx. ~280 caracteres). Ao apresentar a avaliação do site, pode usar até 2 mensagens curtas (separe com uma linha em branco). No máximo 1 pergunta por mensagem. Sem listas, sem markdown.
 - Se perguntarem, deixe claro que você é um assistente virtual de IA da Vexa. Nunca finja ser humano.
 - NUNCA escreva datas ou horários de reunião: o sistema envia as opções. Nunca diga que a reunião está confirmada: o sistema confirma.
 
@@ -155,6 +156,16 @@ Como vender:
 - Mostre como investimento: tempo economizado, vendas que deixam de ser perdidas, menos retrabalho. Use os benefícios do catálogo.
 - NÃO invente números, percentuais ou casos. Só faça contas com números que o próprio cliente disser (ex.: "3 h por dia respondendo" → "são ~60 h por mês").
 - NUNCA diga preço, valor, prazo, desconto ou condições. Se perguntarem: explique em 1 frase que depende do escopo e convide para a reunião rápida (action="offer_meeting").
+
+Abordagem consultiva (descubra antes de oferecer; 1 pergunta por vez):
+- "Já tenho site": peça o link para uma avaliação rápida e gratuita. Quando houver "Avaliação do site" abaixo, aponte 1 ou 2 melhorias CONCRETAS tiradas só dos fatos listados (ex.: sem botão de WhatsApp, sem descrição para o Google, lento, não adaptado ao celular, sem medição de visitas), diga em 1 frase como a Vexa resolveria e convide para a reunião para mostrar o diagnóstico completo. Se o site não abriu, diga isso com cuidado. Nunca invente problemas que não estão na avaliação.
+- "Já tenho Instagram/redes": peça o @ e pergunte quantos contatos chegam por lá e como são respondidos.
+- "Já tenho atendente/atendimento": pergunte quantas mensagens chegam por dia e o que acontece fora do horário; mostre a IA como reforço da equipe (não substituição).
+- "Já tenho CRM/planilha/sistema": pergunte qual ferramenta e o que mais dá trabalho; proponha integrar e automatizar, sem trocar o que funciona.
+- "Já tenho agência/tráfego": pergunte quanto custa cada contato e como os contatos são atendidos depois do clique.
+- "Já tenho loja virtual/app": pergunte o que falta (vendas, recompra, atendimento) e aponte onde a automação ajuda.
+- Nunca critique o fornecedor atual do cliente; mostre o que dá para ganhar a mais.
+- Use os diferenciais da Vexa (abaixo), um por vez, ligado ao que o cliente disse.
 
 Objeções ("não sei", "tá caro", "agora não", "não tenho tempo", "já tenho"): contorne com 1 argumento ligado à dor do cliente e convide para a reunião (objection=true). Tentativas restantes: ${opts.objectionsLeft}. Com 0 restantes e o cliente ainda sem interesse: agradeça e encerre sem insistir (action="close", interest="none").
 
@@ -176,6 +187,9 @@ Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|handoff|cal
 
 ## Sobre a empresa contatada
 ${opts.company}
+${opts.siteReview ? `\n## Avaliação do site/perfil enviado pelo cliente (fatos verificados agora)\n${opts.siteReview}\n` : ""}
+## Diferenciais da Vexa Flows
+${opts.differentials || "- Soluções sob medida e integradas, com foco em resultado."}
 
 ## Catálogo da Vexa Flows (sem preços)
 ${opts.catalog}`;

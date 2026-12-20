@@ -7,6 +7,8 @@ import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
 import { phoneSchema } from "@/lib/bot/rules";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendText, uazConfigured } from "@/lib/bot/uazapi";
 
 const settingsSchema = z.object({
   replies_enabled: z.boolean(),
@@ -73,4 +75,39 @@ export async function setConversationStatusAction(fd: FormData): Promise<void> {
   await supabase.from("conversations").update({ status, handoff_reason: status === "human" ? "Assumida manualmente no CRM" : null }).eq("id", id.data);
   revalidatePath("/bot");
   revalidatePath(`/bot/${id.data}`);
+}
+
+const manualSchema = z.object({ id: uuidSchema, text: z.string().trim().min(1, "Escreva a mensagem.").max(2000, "Máximo de 2000 caracteres.") });
+
+/**
+ * Responder o cliente pelo CRM (sai pelo número do bot, pela UazAPI — sem IA, sem custo extra).
+ * Ao responder, a conversa fica "Com você" para o bot não responder junto.
+ */
+export async function sendManualMessageAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const user = await getActionUser();
+  if (!user) return { message: "Sua sessão expirou. Entre novamente." };
+  const parsed = manualSchema.safeParse({ id: fd.get("id"), text: fd.get("text") });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: { text: String(fd.get("text") ?? "") } };
+  const { id, text } = parsed.data;
+  const supabase = await createClient();
+  const { data: conv } = await supabase.from("conversations").select("id, phone, status, company:companies(do_not_contact)").eq("id", id).maybeSingle();
+  if (!conv) return { message: "Conversa não encontrada." };
+  if (conv.status === "opted_out" || (conv.company as { do_not_contact?: boolean } | null)?.do_not_contact)
+    return { message: "Este contato pediu para não receber mensagens.", values: { text } };
+  if (!uazConfigured()) return { message: "WhatsApp do bot não configurado no servidor.", values: { text } };
+
+  let externalId: string | null;
+  try { externalId = await sendText(conv.phone, text, 800); }
+  catch (e) { return { message: `Não foi possível enviar: ${e instanceof Error ? e.message : "erro"}.`, values: { text } }; }
+
+  // gravação pelo servidor (usuários não inserem mensagens diretamente), depois da checagem de sessão
+  const db = createAdminClient();
+  await db.from("conversation_messages").insert({ conversation_id: conv.id, direction: "outbound", content: text, external_id: externalId, processed: true, sent_by: "human" });
+  await db.from("conversations").update({
+    last_outbound_at: new Date().toISOString(),
+    ...(conv.status !== "human" ? { status: "human", handoff_reason: "Assumida manualmente no CRM" } : {}),
+  }).eq("id", conv.id);
+  revalidatePath(`/bot/${conv.id}`);
+  revalidatePath("/bot");
+  return { ok: true };
 }

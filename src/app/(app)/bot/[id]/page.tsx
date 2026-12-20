@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/user";
 import { setConversationStatusAction } from "@/lib/bot/actions";
 import { getConversation } from "@/lib/bot/queries";
+import { AutoRefresh, ManualReply } from "@/components/bot/manual-reply";
 import { uuidSchema } from "@/lib/crm/validation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -23,7 +24,7 @@ const btn = "inline-flex h-9 items-center rounded-lg border border-line bg-white
 export default function ConversaPage({ params }: PageProps<"/bot/[id]">) {
   return (
     <>
-      <PageHeader title="Conversa no WhatsApp" description="Histórico completo. Para responder você mesmo, abra no WhatsApp do número do bot." />
+      <PageHeader title="Conversa no WhatsApp" description="Histórico completo. Você pode responder o cliente por aqui: a mensagem sai pelo número do bot, sem custo de IA." />
       <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}><Content params={params} /></Suspense>
     </>
   );
@@ -69,12 +70,16 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
           <li key={m.id} className={`flex ${m.direction === "outbound" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === "outbound" ? "bg-brand-600 text-white" : "border border-line bg-white text-ink"}`}>
               <p className="whitespace-pre-wrap">{m.kind === "text" ? m.content : `[${m.kind === "audio" ? "áudio" : m.kind === "image" ? "imagem" : "mensagem"}]${m.content ? ` ${m.content}` : ""}`}</p>
-              <p className={`mt-1 text-[10px] ${m.direction === "outbound" ? "text-brand-100" : "text-muted"}`}>{m.sent_by === "bot" ? "Bot" : m.sent_by === "human" ? "Você" : "Cliente"} · {dt.format(new Date(m.created_at))}</p>
+              <p className={`mt-1 text-[10px] ${m.direction === "outbound" ? "text-brand-100" : "text-muted"}`}>{m.sent_by === "bot" ? "Bot" : m.sent_by === "human" ? "Equipe" : "Cliente"} · {dt.format(new Date(m.created_at))}</p>
             </div>
           </li>
         ))}
         {messages.length === 0 && <li className="text-sm text-muted">Sem mensagens.</li>}
       </ul>
+      {conv.status !== "opted_out"
+        ? <ManualReply conversationId={conv.id} botActive={conv.status === "bot"} />
+        : <p className="text-sm text-muted">Este contato pediu para não receber mensagens.</p>}
+      <AutoRefresh />
     </div>
   );
 }

@@ -43,6 +43,9 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   reunião, assunto fora do catálogo, Google Agenda indisponível ou sem horários livres, falha da IA.
 - **Saída (LGPD):** "sair", "parar", "não me mande mais", "me tira da lista", "não quero mais receber"… → marca "não contatar",
   confirma uma vez e encerra, sem passar pela IA. "Não tenho interesse" é objeção (não saída).
+- **Responder pelo CRM:** na página da conversa há uma caixa de mensagem (Enter envia). Sai pelo número do bot via UazAPI —
+  sem IA e sem custo extra. Ao enviar, a conversa fica "Com você" (o bot não responde junto); a página se atualiza a cada 8 s
+  para mostrar as respostas do cliente. Bloqueado para quem pediu para sair/"não contatar". Só texto por enquanto.
 - **Retomada (cliente parou de responder):** só com a conversa no bot, aguardando o cliente, sem reunião futura e sem "não contatar";
   dias úteis 9h–12h/13h–18h; uma mensagem por chamada (WF07, a cada 15 min). Cliente que já conversou: 1ª retomada após **24 h**,
   2ª após mais **72 h** (deixa a porta aberta); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta

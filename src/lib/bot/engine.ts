@@ -261,13 +261,13 @@ export async function processConversation(db: Db, conversationId: string, extern
       const chosen = r.slot_choice >= 1 ? offeredIso[r.slot_choice - 1] : undefined;
       if (chosen) {
         const booked = await bookMeeting(db, {
-          start: new Date(chosen), title: `Vexa Flows × ${company?.name ?? "Contato WhatsApp"}`.slice(0, 200),
+          start: new Date(chosen), title: `Diagnóstico gratuito · Vexa Flows × ${company?.name ?? "Contato WhatsApp"}`.slice(0, 200),
           notes: `Marcada pelo bot. Resumo: ${r.summary}`.slice(0, 2000),
           companyId: conv.company_id, conversationId: conv.id, phone: conv.phone, source: "bot",
         });
         if (booked.ok) {
           const when = formatSlot(booked.start);
-          const parts = await send(`Reunião confirmada: ${when} (${minutes} min) com a ${TEAM}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
+          const parts = await send(`Diagnóstico gratuito confirmado: ${when} (${minutes} min) com a ${TEAM}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
           await db.from("conversations").update({ ...base, interest: "high", objection_count: objectionCount, meeting_id: booked.meetingId, offered_slots: null, offered_at: null }).eq("id", conv.id);
           if (conv.company_id) await advanceDeal(db, conv.company_id, "meeting_scheduled", { create: true, serviceId: null, userId: s.enabled_by });
           await notifyOwner(db, `📅 Reunião marcada pelo bot — ${name}\n${when} (${minutes} min)\n${booked.meetLink ?? ""}\nResumo: ${r.summary}\nWhatsApp: https://wa.me/${conv.phone}`);
@@ -579,7 +579,7 @@ export type ReminderResult = { status: "done"; sent: number; skipped: number; er
 export function reminderText(startsAt: Date, minutes: number, meetLink: string | null, now: Date): string {
   const sameDay = formatSlot(startsAt).split(" às ")[0] === formatSlot(now).split(" às ")[0];
   const hour = formatSlot(startsAt).split(" às ")[1];
-  return `Oi! Passando para lembrar da nossa reunião ${sameDay ? "hoje" : formatSlot(startsAt).split(" às ")[0]} às ${hour} (${minutes} min).`
+  return `Oi! Passando para lembrar do seu diagnóstico gratuito ${sameDay ? "hoje" : formatSlot(startsAt).split(" às ")[0]} às ${hour} (${minutes} min).`
     + `${meetLink ? `\nLink do Google Meet: ${meetLink}` : ""}\nSe precisar remarcar, é só me avisar por aqui.`;
 }
 

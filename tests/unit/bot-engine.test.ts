@@ -416,7 +416,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect(list).toContain("1) seg. 21/12 às 11:00");
     expect(list).toContain("2) ter. 22/12 às 09:00");
     expect(list).toContain("3) qua. 23/12 às 09:00");
-    expect(list).toMatch(/30 min, Google Meet/);
+    expect(list).toMatch(/diagnóstico 100% gratuito \(30 min, Google Meet, sem compromisso\)/);
     expect(f.rows("conversations")[0].offered_slots).toHaveLength(3);
     expect(f.rows("conversations")[0].status).toBe("bot");
     expect(f.rows("tasks")).toHaveLength(0); // preço não chama humano
@@ -440,10 +440,10 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 2, reply: "Perfeito!", summary: "Quer agente de IA." }));
     r = await inbound(db, "M2");
     expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("booked");
-    expect(gcal.createMeetEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Vexa Flows × OdontoMaxx", start: new Date("2026-12-22T09:00:00-03:00") }));
+    expect(gcal.createMeetEvent).toHaveBeenCalledWith(expect.objectContaining({ title: "Diagnóstico gratuito · Vexa Flows × OdontoMaxx", start: new Date("2026-12-22T09:00:00-03:00") }));
     const m = f.rows("meetings")[0];
     expect(m).toMatchObject({ company_id: "b", source: "bot", meet_link: "https://meet.google.com/abc-defg-hij" });
-    expect(texts().some((t) => t.includes("Reunião confirmada: ter. 22/12 às 09:00 (30 min) com a nossa equipe") && t.includes("meet.google.com"))).toBe(true);
+    expect(texts().some((t) => t.includes("Diagnóstico gratuito confirmado: ter. 22/12 às 09:00 (30 min) com a nossa equipe") && t.includes("meet.google.com"))).toBe(true);
     expect(f.rows("conversations")[0]).toMatchObject({ meeting_id: m.id, offered_slots: null, interest: "high", status: "bot" });
     expect(f.rows("deals")[0].stage).toBe("meeting_scheduled");
     const avisos = uaz.sendText.mock.calls.filter((c) => String(c[1]).includes("Reunião marcada pelo bot")).map((c) => c[0]);
@@ -538,7 +538,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     const sys = ai.runAi.mock.calls[0][0].system as string;
-    for (const t of ["OBJETIVO FINAL: marcar uma reunião online de 30 min", "~280 caracteres", "NÃO invente números", "NUNCA diga preço", "NUNCA escreva datas ou horários"]) expect(sys).toContain(t);
+    for (const t of ["REUNIÃO DE DIAGNÓSTICO 100% GRATUITA, online, de 30 min", "~280 caracteres", "NÃO invente números", "NUNCA diga preço", "NUNCA escreva datas ou horários"]) expect(sys).toContain(t);
   });
 });
 
@@ -694,7 +694,7 @@ describe("lembrete 2 h antes da reunião", () => {
     expect(await meetingReminderTick(db, NOW)).toMatchObject({ sent: 1 });
     const [to, text] = uaz.sendText.mock.calls[0];
     expect(to).toBe("5561988887777");
-    expect(String(text)).toMatch(/lembrar da nossa reunião hoje às 09:00 \(30 min\)[\s\S]*meet\.google\.com\/abc-defg-hij[\s\S]*remarcar/);
+    expect(String(text)).toMatch(/lembrar do seu diagnóstico gratuito hoje às 09:00 \(30 min\)[\s\S]*meet\.google\.com\/abc-defg-hij[\s\S]*remarcar/);
     expect(f.rows("meetings")[0].reminder_sent_at).toBeTruthy();
     expect(f.rows("conversation_messages")[0]).toMatchObject({ conversation_id: "cv", direction: "outbound" });
     expect((await meetingReminderTick(db, new Date(NOW.getTime() + 10 * 60_000))).sent).toBe(0);

@@ -47,15 +47,20 @@ export function isMobileBR(normalized: string | null | undefined): boolean {
 
 /** IP privado/reservado (bloqueia leitura de endereços internos — proteção SSRF). */
 export function isPrivateIp(ip: string): boolean {
-  const v4 = ip.replace(/^::ffff:/i, "");
+  const lower = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  // IPv4 mapeado/embutido em IPv6 (::ffff:a.b.c.d, 64:ff9b::a.b.c.d) → avalia o IPv4
+  const embedded = lower.match(/^(?:::ffff:|::|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/);
+  const v4 = embedded ? embedded[1] : lower;
   const m = v4.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (m) {
-    const [a, b] = [Number(m[1]), Number(m[2])];
+    const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113) || a >= 224;
   }
-  const s = ip.toLowerCase();
-  return s === "::" || s === "::1" || s.startsWith("fc") || s.startsWith("fd") || s.startsWith("fe80");
+  // IPv6: forma hexadecimal de IPv4 mapeado (::ffff:7f00:1) ou NAT64 → bloqueia por segurança
+  if (/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(lower) || lower.startsWith("64:ff9b:")) return true;
+  return lower === "::" || lower === "::1" || lower.startsWith("fc") || lower.startsWith("fd") || /^fe[89ab]/.test(lower) || lower.startsWith("ff") || lower.startsWith("2001:db8");
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ccedil: "ç", atilde: "ã", otilde: "õ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", acirc: "â", ecirc: "ê", ocirc: "ô" };

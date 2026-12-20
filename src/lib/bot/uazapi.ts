@@ -38,15 +38,25 @@ export async function sendText(phone: string, text: string, delayMs = 0): Promis
   return String(r.messageid ?? r.id ?? (r.message as Record<string, unknown> | undefined)?.messageid ?? "") || null;
 }
 
+const MAX_MEDIA = 8 * 1024 * 1024;
+
 /** Baixa áudio/imagem recebidos (até 8 MB) e devolve em base64. */
 export async function downloadMedia(messageId: string): Promise<{ mimeType: string; data: string } | null> {
   const r = await call("/message/download", { method: "POST", body: { id: messageId, return_link: true } });
   const url = String(r.fileURL ?? r.fileUrl ?? "");
   if (!/^https:\/\//.test(url)) return null;
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000), cache: "no-store" });
-  if (!res.ok) return null;
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.byteLength > 8 * 1024 * 1024) return null;
+  if (!res.ok || !res.body) return null;
+  if (Number(res.headers.get("content-length") ?? 0) > MAX_MEDIA) return null;
+  // Lê em partes e para ao passar do limite (não carrega arquivos enormes na memória)
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > MAX_MEDIA) return null;
+    chunks.push(chunk);
+  }
+  const buf = Buffer.concat(chunks);
   const mimeType = String(r.mimetype ?? res.headers.get("content-type") ?? "application/octet-stream").split(";")[0];
   return { mimeType, data: buf.toString("base64") };
 }

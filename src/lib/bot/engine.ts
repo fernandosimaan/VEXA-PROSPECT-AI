@@ -9,6 +9,7 @@ import { downloadMedia, instanceToken, sendText, uazConfigured } from "@/lib/bot
 import { availableSlots, bookMeeting } from "@/lib/agenda/service";
 import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
 import { readCompanySite } from "@/lib/auditor/site";
+import { keyMatches } from "@/lib/automation/protocol";
 import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
@@ -68,13 +69,19 @@ export async function resolveCompany(db: Db, phone: string, ownerPhones: string 
   return { companyId: null, contacted: false, reason: "número em mais de uma empresa" };
 }
 
+/** Compara o token da instância em tempo constante (não revela quantos caracteres acertou). */
+function tokenOk(received: string | null | undefined): boolean {
+  const expected = instanceToken();
+  return !!expected && keyMatches(received ?? null, expected);
+}
+
 /** Grava a mensagem recebida (sem IA). Valida o token da instância e ignora o que não é conversa. */
 export async function handleInbound(db: Db, body: unknown): Promise<InboundResult> {
   const call = parseCall(body);
   if (call) return handleCall(db, call);
   const p = parseInbound(body);
   if (!p) return { status: "ignored", reason: "payload sem chat/mensagem" };
-  if (!instanceToken() || p.instanceToken !== instanceToken()) return { status: "unauthorized" };
+  if (!tokenOk(p.instanceToken)) return { status: "unauthorized" };
   if (p.kind === "ignore" || !/^\d{10,15}$/.test(p.phone)) return { status: "ignored", reason: "não é mensagem de contato" };
   const s = await settingsOf(db);
 
@@ -524,7 +531,7 @@ const callNotice = (name: string, phone: string, summary: string | null | undefi
  * Ligação de um sócio é tratada como a de qualquer contato (igual às mensagens): só nunca é vinculada a empresa.
  */
 async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
-  if (!instanceToken() || c.instanceToken !== instanceToken()) return { status: "unauthorized" };
+  if (!tokenOk(c.instanceToken)) return { status: "unauthorized" };
   if (!c.relevant) return { status: "ignored", reason: "evento de ligação sem ação" };
   const s = await settingsOf(db);
 

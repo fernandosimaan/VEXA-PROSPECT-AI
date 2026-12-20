@@ -206,3 +206,6 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 ## Pendentes
 _(nenhuma)_
+
+**D-076 · 2026-12-20 · implementada** — Revisão de segurança. Maior risco encontrado: o bot avalia sites enviados por clientes no WhatsApp; a checagem de IP acontecia antes da conexão (DNS rebinding permitiria alcançar serviços internos do VPS). Leitura de sites passou para `node:http/https` com `lookup` próprio que valida o IP no momento da conexão, portas 80/443, sem credenciais na URL, redirecionamentos revalidados a cada salto e limite de descompressão. Também: comparação em tempo constante do token da UazAPI, mídia baixada com limite em streaming, CSP só em produção (scripts inline mantidos por exigência do Next; bloqueia iframes, plugins, `<base>`, formulários e conexões externas exceto Supabase) e GRANT por coluna em `conversations` (status, handoff_reason) e `meetings` (status). Mantidos por decisão: proteção de senhas vazadas (plano pago) e `google_credentials` sem política (só service role).
+

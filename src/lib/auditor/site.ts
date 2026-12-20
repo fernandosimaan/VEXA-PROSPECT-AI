@@ -1,5 +1,9 @@
 import "server-only";
-import { lookup } from "node:dns/promises";
+import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from "node:dns";
+import http from "node:http";
+import https from "node:https";
+import { isIP } from "node:net";
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 import { cleanUrl, extractSignals, htmlToText, isOwnSite, isPrivateIp, pickInternalLinks, type SiteSignals } from "@/lib/auditor/parse";
 
 export type SitePage = { id: string; url: string; text: string };
@@ -10,42 +14,88 @@ export type SiteRead =
 const MAX_BYTES = 1_500_000;
 const UA = "Mozilla/5.0 (compatible; VexaProspectBot/1.0; +https://crm.vexaflows.com)";
 
-async function assertPublicHost(url: URL) {
+/**
+ * Resolve o nome e recusa endereços internos NO MOMENTO DA CONEXÃO (o socket usa exatamente o IP verificado),
+ * o que fecha o ataque de "DNS rebinding" (responder um IP público na checagem e um interno na conexão).
+ */
+export function makeSafeLookup(resolve: typeof dnsLookup = dnsLookup) {
+  return (hostname: string, options: LookupOptions, cb: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) => {
+    resolve(hostname, { ...options, all: true }, (err, addrs) => {
+      if (err) return cb(err, "");
+      const list = (Array.isArray(addrs) ? addrs : [{ address: String(addrs), family: 4 }]) as LookupAddress[];
+      if (list.length === 0 || list.some((x) => isPrivateIp(x.address))) {
+        return cb(Object.assign(new Error("endereço interno bloqueado"), { code: "EBLOCKED" }), "");
+      }
+      if (options.all) cb(null, list);
+      else cb(null, list[0].address, list[0].family);
+    });
+  };
+}
+const safeLookup = makeSafeLookup();
+
+function assertPublicUrl(url: URL) {
   if (!/^https?:$/.test(url.protocol)) throw new Error("protocolo não permitido");
   if (url.port && !["80", "443"].includes(url.port)) throw new Error("porta não permitida");
-  const addrs = await lookup(url.hostname, { all: true });
-  if (addrs.length === 0 || addrs.some((a) => isPrivateIp(a.address))) throw new Error("endereço interno bloqueado");
+  if (url.username || url.password) throw new Error("endereço com credenciais não permitido");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  // IP literal não passa pelo lookup: verifica aqui
+  if (isIP(host) && isPrivateIp(host)) throw new Error("endereço interno bloqueado");
+  if (/^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i.test(host)) throw new Error("endereço interno bloqueado");
 }
 
-/** Baixa uma página HTML com limites (tempo, tamanho, redirecionamentos) e checagem de IP a cada salto. */
+type RawResponse = { status: number; location: string | null; contentType: string; encoding: string; body: Buffer };
+
+/** Um GET com o IP fixado pelo lookup seguro, tempo e tamanho limitados (sem seguir redirecionamentos). */
+function rawGet(url: URL): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.request(url, {
+      method: "GET", lookup: safeLookup, timeout: 10_000,
+      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml", "accept-language": "pt-BR,pt;q=0.9", "accept-encoding": "gzip, deflate, br" },
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_BYTES) { res.destroy(); return; }
+        chunks.push(c);
+      });
+      res.on("close", () => resolve({
+        status: res.statusCode ?? 0, location: typeof res.headers.location === "string" ? res.headers.location : null,
+        contentType: String(res.headers["content-type"] ?? ""), encoding: String(res.headers["content-encoding"] ?? ""), body: Buffer.concat(chunks),
+      }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("tempo esgotado")));
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+function decode(r: RawResponse): string {
+  const opts = { maxOutputLength: MAX_BYTES * 4 }; // evita "bomba de compressão"
+  let buf = r.body;
+  try {
+    if (/\bgzip\b/i.test(r.encoding)) buf = gunzipSync(buf, opts);
+    else if (/\bdeflate\b/i.test(r.encoding)) buf = inflateSync(buf, opts);
+    else if (/\bbr\b/i.test(r.encoding)) buf = brotliDecompressSync(buf, opts);
+  } catch { /* conteúdo truncado pelo limite: usa o que veio */ }
+  return new TextDecoder("utf-8", { fatal: false }).decode(buf);
+}
+
+/** Baixa uma página HTML com limites (tempo, tamanho, redirecionamentos) e checagem de IP a cada salto e a cada conexão. */
 async function fetchHtml(start: string): Promise<{ url: string; html: string }> {
   let url = new URL(start);
   for (let hop = 0; hop < 4; hop++) {
-    await assertPublicHost(url);
-    const res = await fetch(url, {
-      redirect: "manual",
-      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml", "accept-language": "pt-BR,pt;q=0.9" },
-      signal: AbortSignal.timeout(10_000),
-      cache: "no-store",
-    });
-    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-      url = new URL(res.headers.get("location")!, url);
+    assertPublicUrl(url);
+    const res = await rawGet(url);
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      url = new URL(res.location, url);
       continue;
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    if (!/text\/html|xhtml/i.test(res.headers.get("content-type") ?? "")) throw new Error("não é página HTML");
-    const reader = res.body?.getReader();
-    if (!reader) throw new Error("sem conteúdo");
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BYTES) { await reader.cancel(); break; }
-      chunks.push(value);
-    }
-    return { url: url.toString(), html: new TextDecoder("utf-8", { fatal: false }).decode(Buffer.concat(chunks)) };
+    if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
+    if (!/text\/html|xhtml/i.test(res.contentType)) throw new Error("não é página HTML");
+    return { url: url.toString(), html: decode(res) };
   }
   throw new Error("redirecionamentos demais");
 }

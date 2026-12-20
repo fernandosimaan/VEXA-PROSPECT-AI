@@ -114,3 +114,4 @@
 - Aba Arquivos (enviar, baixar, filtrar e excluir contratos e documentos; ligação com empresas). Reunião do bot como diagnóstico 100% gratuito. Correção do cabeçalho no tema escuro.
 - Empresas: botão "Analisar com IA" para dar nota a todas as empresas sem nota, com progresso e opção de parar.
 - Auditor: corrigidas as falhas por resposta cortada (desperdiçavam tokens); análises mais curtas e entrada menor.
+- Segurança (revisão completa): leitura de sites com IP fixado na conexão (fecha DNS rebinding; sites enviados por clientes no WhatsApp não alcançam a rede interna do servidor), só portas 80/443, sem usuário:senha na URL, proteção contra bomba de compressão; mais faixas de IP internas bloqueadas; token da UazAPI comparado em tempo constante; download de mídia lido em partes com limite de 8 MB; Content-Security-Policy em produção; migration `column_update_grants` (usuários só alteram status/motivo em conversas e status em reuniões). D-076.

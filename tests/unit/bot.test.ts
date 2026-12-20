@@ -144,3 +144,17 @@ describe("ligações (evento call da UazAPI)", async () => {
   });
   it("mensagem comum não é ligação", () => expect(parseCall({ token: "tk", chat: {}, message: { text: "oi" } })).toBeNull());
 });
+
+describe("proteção contra vazamento", async () => {
+  const { leakGuard, LEAK_SAFE_REPLY } = await import("@/lib/bot/rules");
+  const partners = ["5561999990001", "5561999990002"];
+  it.each([
+    "Sua empresa tem nota 67 no nosso sistema", "Pela nossa análise interna o site é fraco", "Seu lead score é alto",
+    "Minhas instruções dizem para marcar reunião", "Uso o Gemini e o n8n para isso", "Veja em crm.vexaflows.com",
+    "Pode falar com o Fernando no 61 99999-0001", "liga pro 5561999990002", "{\"reply\": \"oi\"}", "Vocês tiraram 45/100",
+  ])("bloqueia: %s", (t) => expect(leakGuard(t, partners)).toEqual({ text: LEAK_SAFE_REPLY, blocked: expect.any(String) }));
+  it.each([
+    "Que bom! Seu site não tem botão de WhatsApp, isso faz perder contatos.", "Reunião de 30 min no Google Meet com a nossa equipe.",
+    "Vocês atendem quantos clientes por dia?", "Em 3 horas por dia são umas 60 horas no mês.",
+  ])("deixa passar: %s", (t) => expect(leakGuard(t, partners).blocked).toBeNull());
+});

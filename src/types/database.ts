@@ -859,6 +859,7 @@ export type Database = {
           id: string
           interest: string | null
           last_followup_at: string | null
+          last_human_alert_at: string | null
           last_inbound_at: string | null
           last_outbound_at: string | null
           meeting_id: string | null
@@ -882,6 +883,7 @@ export type Database = {
           id?: string
           interest?: string | null
           last_followup_at?: string | null
+          last_human_alert_at?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
           meeting_id?: string | null
@@ -904,6 +906,7 @@ export type Database = {
           id?: string
           interest?: string | null
           last_followup_at?: string | null
+          last_human_alert_at?: string | null
           last_inbound_at?: string | null
           last_outbound_at?: string | null
           meeting_id?: string | null

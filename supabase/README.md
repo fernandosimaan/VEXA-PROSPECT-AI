@@ -16,6 +16,7 @@ Status: **10 migrations aplicadas em 2026-12-16** (via conector MCP). Nomes dos 
 | `20261216173056_seed_service_catalog` | Catálogo real da Vexa (gerado por `scripts/gen_catalog.py`, idempotente) |
 | `20261216183025_dashboard_metrics` | RPC `dashboard_metrics()` (security invoker; RLS aplica) |
 | `20261216214114_hunter` | `companies.google_maps_url`, `campaigns.last_run_*`, `places_usage`, RPC `places_usage_month()` |
+| `20261220023532_bot_alerts` | controle do aviso de mensagem em conversa humana |
 | `20261220021156_bot_consultive` | avaliação do site na conversa + diferenciais editáveis |
 | `20261219192926_bot_followup` | contagem de retomadas por conversa |
 | `20261219192041_bot_sales` | objeções, horários oferecidos e reunião na conversa |

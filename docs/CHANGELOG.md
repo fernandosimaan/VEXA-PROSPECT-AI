@@ -109,3 +109,4 @@
 - Bot: responder o cliente direto pela conversa no CRM (sem custo de IA), com atualização automática da conversa.
 - n8n: agendamentos sem restrição de horário (a janela de Brasília fica no CRM); Etapa 13 aprovada.
 - Tema escuro como padrão no CRM, com opção de tema claro no menu do usuário.
+- Segurança do bot (anti-vazamento e anti-abuso), aviso quando o cliente escreve numa conversa com a equipe, painel com reuniões e conversas aguardando.

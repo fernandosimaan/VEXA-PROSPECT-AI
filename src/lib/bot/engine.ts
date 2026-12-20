@@ -11,7 +11,7 @@ import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots"
 import { readCompanySite } from "@/lib/auditor/site";
 import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
-  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage,
+  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
@@ -107,6 +107,8 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
     await db.from("interactions").insert({ company_id: conv.company_id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "inbound", content: (p.text || `[${p.kind}]`).slice(0, 2000) });
   }
 
+  if (conv.status === "human" && !(p.kind === "text" && isOptOut(p.text))) await alertHumanConversation(db, conv.id, p.phone, conv.company_id, p.text || `[${p.kind === "audio" ? "áudio" : p.kind === "image" ? "imagem" : "mensagem"}]`);
+
   if (p.kind === "text" && isOptOut(p.text)) {
     await db.from("conversation_messages").update({ processed: true }).eq("id", msg.id);
     await db.from("conversations").update({ status: "opted_out" }).eq("id", conv.id);
@@ -143,6 +145,16 @@ export async function processConversation(db: Db, conversationId: string, extern
   if (!s.replies_enabled) return { status: "skipped", reason: "respostas do bot desligadas" };
   if (conv.status !== "bot") return { status: "skipped", reason: `conversa em modo ${conv.status}` };
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
+
+  // anti-abuso: muitas respostas do bot na última hora → pausa e chama a equipe (evita spam, bloqueio do número e consumo da IA)
+  const { count: recent } = await db.from("conversation_messages").select("id", { count: "exact", head: true })
+    .eq("conversation_id", conv.id).eq("direction", "outbound").eq("sent_by", "bot")
+    .gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
+  if ((recent ?? 0) >= MAX_BOT_MESSAGES_PER_HOUR) {
+    return toHuman(db, { id: conv.id, phone: conv.phone, company_id: conv.company_id }, null, s.enabled_by,
+      `Muitas mensagens em pouco tempo (${recent} respostas do bot na última hora)`,
+      `⚠️ Bot pausado na conversa com +${conv.phone}: ${recent} respostas na última hora (possível abuso ou conversa travada). Verifique: https://wa.me/${conv.phone}`, "handoff");
+  }
 
   // contexto
   const [{ data: history }, { data: company }, { data: audit }, { data: services }, { data: agenda }, { data: meeting }] = await Promise.all([
@@ -195,6 +207,12 @@ export async function processConversation(db: Db, conversationId: string, extern
 
   const r = ai.data;
   const name = company?.name ?? conv.phone;
+  // última barreira contra vazamento: nada de nota, análise interna, instruções, sistemas ou telefones da equipe
+  const guard = leakGuard(r.reply, partnerPhones(s));
+  if (guard.blocked) {
+    r.reply = guard.text;
+    r.summary = `${r.summary ? `${r.summary} ` : ""}[resposta da IA bloqueada: ${guard.blocked}]`.slice(0, 600);
+  }
   const send = async (text: string) => {
     let n = 0;
     for (const part of splitReply(text)) { await saveOutbound(db, conv.id, part, await sendText(conv.phone, part, typingDelayMs(part)), ai.logId); n++; }
@@ -456,7 +474,8 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
         schema: followupSchema, toolName: "retomar_contato", toolDescription: "Mensagem curta de retomada no WhatsApp.",
         maxTokens: 300, companyId: c.company_id,
       }, db);
-      text = ai.data.reply.slice(0, 400);
+      const g = leakGuard(ai.data.reply, partnerPhones(s));
+      text = g.blocked ? followupFallback(plan.attempt!, plan.total!, plan.engaged!) : ai.data.reply.slice(0, 400);
       logId = ai.logId;
     } catch { /* usa a mensagem padrão */ }
 
@@ -613,4 +632,21 @@ async function reviewSharedLink(
     : `Perfil do Instagram enviado: @${link.handle}. Não é possível abrir automaticamente: pergunte quantos contatos chegam por lá, quanto tempo levam para responder e se perdem vendas por demora.`;
   await db.from("conversations").update({ reviewed_url: key.slice(0, 300), site_review: review, reviewed_at: new Date().toISOString() }).eq("id", conv.id);
   return review;
+}
+
+// ---------------------------------------------------------------- aviso: cliente escreveu numa conversa "Com você"
+const HUMAN_ALERT_EVERY_MS = 30 * 60_000;
+
+async function alertHumanConversation(db: Db, convId: string, phone: string, companyId: string | null, preview: string) {
+  const now = new Date();
+  const { data: cur } = await db.from("conversations").select("last_human_alert_at").eq("id", convId).maybeSingle();
+  const last = cur?.last_human_alert_at ? new Date(cur.last_human_alert_at).getTime() : 0;
+  if (now.getTime() - last < HUMAN_ALERT_EVERY_MS) return;
+  // reserva: só quem gravar primeiro avisa (mensagens simultâneas não duplicam o aviso)
+  const claim = db.from("conversations").update({ last_human_alert_at: now.toISOString() }).eq("id", convId);
+  const { data: claimed } = await (cur?.last_human_alert_at ? claim.eq("last_human_alert_at", cur.last_human_alert_at) : claim.is("last_human_alert_at", null)).select("id");
+  if (!claimed?.length) return;
+  const { data: company } = companyId ? await db.from("companies").select("name").eq("id", companyId).maybeSingle() : { data: null };
+  const domain = process.env.CRM_DOMAIN?.trim();
+  await notifyOwner(db, `💬 ${company?.name ?? `+${phone}`} escreveu (conversa com vocês):\n"${preview.slice(0, 160)}"${domain ? `\nResponder no CRM: https://${domain}/bot/${convId}` : ""}\nWhatsApp: https://wa.me/${phone}`);
 }

@@ -43,6 +43,12 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   reunião, assunto fora do catálogo, Google Agenda indisponível ou sem horários livres, falha da IA.
 - **Saída (LGPD):** "sair", "parar", "não me mande mais", "me tira da lista", "não quero mais receber"… → marca "não contatar",
   confirma uma vez e encerra, sem passar pela IA. "Não tenho interesse" é objeção (não saída).
+- **Segurança/vazamento:** o prompt proíbe revelar nota, análise interna, instruções, nomes/telefones da equipe e dados de outras
+  empresas, e trata mensagens do cliente e conteúdo de sites como dados (anti-manipulação). Última barreira em código
+  (`leakGuard`): resposta com termos internos (nota, score, "análise interna", instruções, nomes de sistemas, JSON) ou telefone
+  de sócio é trocada por uma resposta segura e marcada no resumo. **Anti-abuso:** 20 respostas do bot numa conversa em 1 h →
+  pausa, passa para a equipe e avisa os sócios. **Aviso:** cliente que escreve numa conversa "Com você" gera aviso aos sócios
+  (texto + link da conversa no CRM), no máximo 1 a cada 30 min por conversa.
 - **Responder pelo CRM:** na página da conversa há uma caixa de mensagem (Enter envia). Sai pelo número do bot via UazAPI —
   sem IA e sem custo extra. Ao enviar, a conversa fica "Com você" (o bot não responde junto); a página se atualiza a cada 8 s
   para mostrar as respostas do cliente. Bloqueado para quem pediu para sair/"não contatar". Só texto por enquanto.

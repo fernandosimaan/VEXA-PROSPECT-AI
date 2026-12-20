@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import { signOutAction } from "@/lib/auth/actions";
 import { Badge } from "@/components/ui/badge";
 
@@ -11,6 +11,25 @@ const ROLE_LABEL = { admin: "Administrador", sales: "Comercial" } as const;
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
+/** Alterna tema escuro (padrão) / claro e lembra a escolha neste navegador. */
+function ThemeToggle() {
+  // só aparece com o menu aberto (depois da hidratação), então pode ler o documento direto
+  const [theme, setTheme] = useState<"dark" | "light">(() =>
+    typeof document !== "undefined" && document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  const toggle = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("vpa-theme", next); } catch { /* navegador sem armazenamento: vale só nesta aba */ }
+    setTheme(next);
+  };
+  return (
+    <button type="button" role="menuitem" onClick={toggle} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-brand-50">
+      {theme === "dark" ? <Sun className="size-4 text-muted" aria-hidden /> : <Moon className="size-4 text-muted" aria-hidden />}
+      {theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
+    </button>
+  );
 }
 
 export function UserMenuButton({ name, email, role }: { name: string; email: string; role: "admin" | "sales" }) {
@@ -64,6 +83,7 @@ export function UserMenuButton({ name, email, role }: { name: string; email: str
           >
             <UserRound className="size-4 text-muted" aria-hidden /> Meu perfil
           </Link>
+          <ThemeToggle />
           <form action={signOutAction}>
             <button
               type="submit"

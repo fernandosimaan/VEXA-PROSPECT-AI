@@ -9,11 +9,16 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0c0619",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className="h-full">
+    <html lang="pt-BR" className="h-full" data-theme="dark" suppressHydrationWarning>
+      <head>
+        {/* aplica o tema salvo antes da primeira pintura (padrão: escuro) */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("vpa-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}` }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

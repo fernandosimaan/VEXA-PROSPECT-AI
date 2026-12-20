@@ -199,5 +199,8 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-072 · 2026-12-20 · implementada** — Faixas de preço por serviço no catálogo (sugestão do documento "Vexa Flows — concorrentes e tabela de valores", a validar pelos sócios). O bot só cita faixa após N pedidos de valor (padrão 3, contado em código); antes disso valores em reais são bloqueados na saída.
 
+**D-073 · 2026-12-20 · implementada** — Arquivos: bucket privado `vpa-files` (20 MB, só tipos de documento/imagem, MIME definido pela extensão) sem políticas para usuários; envio direto do navegador por link assinado de uso único emitido pelo servidor, registro invisível até o servidor confirmar que o arquivo chegou; download por link de 60 s; exclusão por quem enviou ou admin. Os arquivos NÃO entram no backup diário (pg_dump cobre só o banco).
+**D-074 · 2026-12-20 · implementada** — Reunião do bot apresentada como "diagnóstico 100% gratuito" em convite, horários, confirmação, título do evento e lembrete.
+
 ## Pendentes
 _(nenhuma)_

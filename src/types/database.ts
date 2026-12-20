@@ -1028,6 +1028,64 @@ export type Database = {
           },
         ]
       }
+      documents: {
+        Row: {
+          category: string
+          company_id: string | null
+          created_at: string
+          id: string
+          mime_type: string
+          name: string
+          notes: string | null
+          size_bytes: number
+          storage_path: string
+          uploaded: boolean
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          mime_type: string
+          name: string
+          notes?: string | null
+          size_bytes: number
+          storage_path: string
+          uploaded?: boolean
+          uploaded_by?: string | null
+        }
+        Update: {
+          category?: string
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          mime_type?: string
+          name?: string
+          notes?: string | null
+          size_bytes?: number
+          storage_path?: string
+          uploaded?: boolean
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       google_credentials: {
         Row: {
           connected_at: string

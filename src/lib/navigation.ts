@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   FileText,
+  FolderOpen,
   KanbanSquare,
   LayoutDashboard,
   MessageSquareText,
@@ -46,6 +47,7 @@ export const navigation: NavGroup[] = [
       { href: "/agenda", label: "Agenda", icon: CalendarDays, ready: true },
       { href: "/tarefas", label: "Tarefas", icon: ClipboardList, ready: true },
       { href: "/propostas", label: "Propostas", icon: FileText, ready: true },
+      { href: "/arquivos", label: "Arquivos", icon: FolderOpen, ready: true },
     ],
   },
   {

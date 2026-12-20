@@ -111,3 +111,4 @@
 - Tema escuro como padrão no CRM, com opção de tema claro no menu do usuário.
 - Segurança do bot (anti-vazamento e anti-abuso), aviso quando o cliente escreve numa conversa com a equipe, painel com reuniões e conversas aguardando.
 - Bot: faixa de preço só depois de o cliente insistir (3º pedido, configurável); faixas por serviço no catálogo. Documento de concorrentes e tabela de valores.
+- Aba Arquivos (enviar, baixar, filtrar e excluir contratos e documentos; ligação com empresas). Reunião do bot como diagnóstico 100% gratuito. Correção do cabeçalho no tema escuro.

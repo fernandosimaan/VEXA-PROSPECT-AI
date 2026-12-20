@@ -193,5 +193,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-069 · 2026-12-19 · implementada** — Bot consultivo: site enviado pelo cliente é avaliado por código (reuso do leitor do Auditor, com proteção SSRF) e só os fatos verificados vão para a IA, que aponta 1–2 melhorias; avaliação cacheada na conversa. Diferenciais da Vexa ficam em `bot_settings.differentials`, editáveis no CRM (texto inicial é rascunho para o usuário revisar — o bot repete aos clientes).
 
+**D-070 · 2026-12-19 · implementada** — Agendamentos do n8n sem restrição de horário/dia (WF05 a cada 5 min, WF07 a cada 15/5 min): o fuso do n8n não é garantido, então a janela (dias úteis 9h–12h/13h–18h de Brasília) é aplicada só pelo CRM, que já fazia isso.
+
 ## Pendentes
 _(nenhuma)_

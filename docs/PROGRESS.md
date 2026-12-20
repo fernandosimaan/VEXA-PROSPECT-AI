@@ -1,7 +1,7 @@
 # PROGRESS — Vexa Prospect AI
 
 **Última atualização:** 2026-12-18
-**Etapa atual:** 13 — Bot vendedor + Agenda concluída em código (13.1–13.4, retomada, ligações). Aguardando: atualizar.sh no VPS, evento "Chamadas" no Orkesio, credencial nos 2 nós do WF07 + publicar, teste real e aprovação do checkpoint.
+**Etapa atual:** 13 concluída e aprovada pelo usuário ("pode avançar", 19/12). Próximo: lançamento da prospecção automática (diferenciais revisados → mais leads com nota → WF02 Auditor → "Primeira mensagem automática" + WF05).
 
 | Fase | Status | Validação |
 |---|---|---|

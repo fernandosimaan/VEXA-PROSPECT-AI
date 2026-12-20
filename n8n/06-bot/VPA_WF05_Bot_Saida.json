@@ -2,41 +2,32 @@
   "name": "VPA_WF05_Bot_Saida",
   "nodes": [
     {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "*/5 * * * *",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      },
       "id": "176b0713-021c-4054-8754-e36ceb2aefb5",
-      "name": "A cada 5 min, dias úteis 9h-18h",
+      "name": "A cada 5 min (CRM aplica a janela)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
         0,
         0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "*/5 9-17 * * 1-5"
-            }
-          ]
-        }
-      }
+      ]
     },
     {
-      "id": "70e58230-6ee0-4312-b72b-89b7081f69f5",
-      "name": "CRM: próximo primeiro contato",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        224,
-        0
-      ],
       "parameters": {
         "method": "POST",
         "url": "https://crm.vexaflows.com/api/internal/v1",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
-        "specifyHeaders": "keypair",
         "headerParameters": {
           "parameters": [
             {
@@ -50,17 +41,24 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ request_id: \"00000005-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.outreach_tick\" }) }}",
         "options": {
           "timeout": 120000
         }
-      }
+      },
+      "id": "70e58230-6ee0-4312-b72b-89b7081f69f5",
+      "name": "CRM: próximo primeiro contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ]
     }
   ],
   "connections": {
-    "A cada 5 min, dias úteis 9h-18h": {
+    "A cada 5 min (CRM aplica a janela)": {
       "main": [
         [
           {
@@ -74,6 +72,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   }
 }

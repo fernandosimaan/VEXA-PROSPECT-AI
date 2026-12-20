@@ -107,3 +107,4 @@
 - Correção: o bot responde já na 1ª ligação também quando o número é de um sócio (testes pelo próprio celular).
 - Bot consultivo: pede e avalia o site do cliente (melhorias reais), roteiros para "já tenho" e diferenciais da Vexa editáveis no CRM.
 - Bot: responder o cliente direto pela conversa no CRM (sem custo de IA), com atualização automática da conversa.
+- n8n: agendamentos sem restrição de horário (a janela de Brasília fica no CRM); Etapa 13 aprovada.

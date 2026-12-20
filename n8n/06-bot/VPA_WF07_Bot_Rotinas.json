@@ -2,26 +2,51 @@
   "name": "VPA_WF07_Bot_Rotinas",
   "nodes": [
     {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "7,22,37,52 * * * *",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      },
       "id": "dcc1bb22-28cb-49d7-acd2-1a38f20a927e",
-      "name": "A cada 15 min, dias úteis 9h-18h",
+      "name": "A cada 15 min (CRM aplica a janela)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
         0,
         0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "7,22,37,52 9-17 * * 1-5"
-            }
-          ]
-        }
-      }
+      ]
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "https://crm.vexaflows.com/api/internal/v1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-vexa-workflow",
+              "value": "VPA_WF07_Bot_Rotinas"
+            },
+            {
+              "name": "x-vexa-execution",
+              "value": "={{ $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000007-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.followup_tick\" }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
       "id": "c2de778d-b75e-4ebd-a288-0ad8eff4bd62",
       "name": "CRM: retomar conversa parada",
       "type": "n8n-nodes-base.httpRequest",
@@ -29,14 +54,35 @@
       "position": [
         224,
         0
-      ],
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "*/5 * * * *",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      },
+      "id": "6cfa43bb-a0cd-415f-a5be-f1cd29b6af8c",
+      "name": "A cada 5 min (lembretes)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "https://crm.vexaflows.com/api/internal/v1",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
-        "specifyHeaders": "keypair",
         "headerParameters": {
           "parameters": [
             {
@@ -50,35 +96,12 @@
           ]
         },
         "sendBody": true,
-        "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ request_id: \"00000007-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"whatsapp.followup_tick\" }) }}",
+        "jsonBody": "={{ JSON.stringify({ request_id: \"00000017-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"meetings.remind_tick\" }) }}",
         "options": {
           "timeout": 120000
         }
-      }
-    },
-    {
-      "id": "6cfa43bb-a0cd-415f-a5be-f1cd29b6af8c",
-      "name": "A cada 5 min, todo dia 6h-22h",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
-      "position": [
-        0,
-        240
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "expression": "*/5 6-21 * * *",
-              "field": "cronExpression"
-            }
-          ]
-        }
-      }
-    },
-    {
+      },
       "id": "12824c27-e84a-4426-a015-620b38ba29d2",
       "name": "CRM: lembrete de reunião",
       "type": "n8n-nodes-base.httpRequest",
@@ -86,38 +109,11 @@
       "position": [
         224,
         240
-      ],
-      "parameters": {
-        "authentication": "genericCredentialType",
-        "contentType": "json",
-        "genericAuthType": "httpHeaderAuth",
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-vexa-workflow",
-              "value": "VPA_WF07_Bot_Rotinas"
-            },
-            {
-              "name": "x-vexa-execution",
-              "value": "={{ $execution.id }}"
-            }
-          ]
-        },
-        "jsonBody": "={{ JSON.stringify({ request_id: \"00000017-0000-4000-8000-\" + String($execution.id).padStart(12, \"0\"), operation: \"meetings.remind_tick\" }) }}",
-        "method": "POST",
-        "options": {
-          "timeout": 120000
-        },
-        "sendBody": true,
-        "sendHeaders": true,
-        "specifyBody": "json",
-        "specifyHeaders": "keypair",
-        "url": "https://crm.vexaflows.com/api/internal/v1"
-      }
+      ]
     }
   ],
   "connections": {
-    "A cada 15 min, dias úteis 9h-18h": {
+    "A cada 15 min (CRM aplica a janela)": {
       "main": [
         [
           {
@@ -128,7 +124,7 @@
         ]
       ]
     },
-    "A cada 5 min, todo dia 6h-22h": {
+    "A cada 5 min (lembretes)": {
       "main": [
         [
           {
@@ -142,6 +138,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   }
 }

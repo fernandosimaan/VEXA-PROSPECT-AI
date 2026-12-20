@@ -34,7 +34,10 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - **Objeções** ("não sei", "tá caro", "agora não", "não tenho interesse"): até **2** contornos ligados à dor do cliente e ao serviço do
   catálogo, como investimento; sem inventar números (só contas com números que o cliente der). O limite é garantido pelo código:
   na 3ª o bot agradece e encerra, mesmo que a IA queira insistir.
-- **Preço/prazo:** não informa; explica que depende do escopo e oferece a reunião.
+- **Preço/prazo:** até o 3º pedido de valor (configurável, `price_reveal_after`), não informa: explica que depende do escopo e
+  oferece a reunião. A IA marca `asked_price`; o sistema conta (`conversations.price_asks`). A partir do limite, as faixas do
+  catálogo (`services.price_min/max`, `monthly_min/max`; média R$ 5–20 mil) entram no contexto e o bot pode dar só a faixa,
+  puxando a reunião. Antes disso, qualquer valor em reais na resposta é bloqueado pelo `leakGuard`.
 - **Horários:** a IA nunca escreve datas. O sistema calcula os horários livres (agenda do CRM + Google Agenda), filtra pela
   preferência do cliente ("quinta à tarde", "depois das 16h", "amanhã cedo") e envia até 3 opções numeradas.
 - **Marcação:** cliente escolhe o número → o sistema revalida, cria o evento com Meet, confirma com o link, liga a reunião à

@@ -5,7 +5,7 @@ import { resumeBotAction, saveBotSettingsAction } from "@/lib/bot/actions";
 import type { FormState } from "@/lib/auth/validation";
 import { CheckboxField, Field, FormAlert, SubmitButton, TextareaField } from "@/components/ui/form";
 
-type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[]; differentials: string };
+type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[]; differentials: string; price_reveal_after: number };
 
 export function BotSettingsForm({ s }: { s: S }) {
   const [state, action] = useActionState<FormState, FormData>(saveBotSettingsAction, {});
@@ -21,6 +21,8 @@ export function BotSettingsForm({ s }: { s: S }) {
         <Field label="Nota mínima" name="min_score" inputMode="numeric" defaultValue={v("min_score")} error={state.errors?.min_score} />
         <Field label="Limite diário (após aquecimento)" name="daily_limit" inputMode="numeric" defaultValue={v("daily_limit")} error={state.errors?.daily_limit} />
         </div>
+      <Field label="Bot cita a faixa de preço a partir do pedido nº" name="price_reveal_after" inputMode="numeric" defaultValue={v("price_reveal_after")} error={state.errors?.price_reveal_after}
+        hint="Antes disso ele só convida para a reunião. Faixas por serviço vêm do catálogo; média geral R$ 5 mil a R$ 20 mil." />
       <TextareaField label="Diferenciais da Vexa (o bot usa nos argumentos)" name="differentials" rows={5} defaultValue={v("differentials")} error={state.errors?.differentials}
         hint="Um por linha. Escreva só o que for verdade: o bot repete isso para os clientes." />
       <Field label="WhatsApps dos sócios para avisos" name="notify_phones" placeholder="5561999998888, 5561988887777" defaultValue={v("notify_phones")} error={state.errors?.notify_phones}

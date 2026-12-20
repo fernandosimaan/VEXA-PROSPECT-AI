@@ -11,7 +11,7 @@ import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots"
 import { readCompanySite } from "@/lib/auditor/site";
 import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
-  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR,
+  botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
@@ -161,7 +161,7 @@ export async function processConversation(db: Db, conversationId: string, extern
     db.from("conversation_messages").select("direction, kind, content, sent_by").eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(20),
     conv.company_id ? db.from("companies").select("id, name, segment, city").eq("id", conv.company_id).maybeSingle() : Promise.resolve({ data: null }),
     conv.company_id ? db.from("audits").select("summary, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    db.from("services").select("id, name, description, problems_solved, benefits").eq("active", true).order("name"),
+    db.from("services").select("id, name, description, problems_solved, benefits, price_min, price_max, monthly_min, monthly_max").eq("active", true).order("name"),
     db.from("agenda_settings").select("meeting_minutes").eq("id", true).maybeSingle(),
     conv.meeting_id ? db.from("meetings").select("starts_at, status, meet_link").eq("id", conv.meeting_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
@@ -172,6 +172,10 @@ export async function processConversation(db: Db, conversationId: string, extern
   const catalog = (services ?? []).map((x) => `- ${x.name}: ${(x.description ?? "").slice(0, 200)}${x.problems_solved ? ` Resolve: ${x.problems_solved.slice(0, 160)}` : ""}${x.benefits ? ` Benefícios: ${x.benefits.slice(0, 160)}` : ""}`).join("\n");
   const offeredIso = Array.isArray(conv.offered_slots) ? (conv.offered_slots as string[]) : [];
   const activeMeeting = meeting && meeting.status === "scheduled" && new Date(meeting.starts_at) > new Date() ? meeting : null;
+  // preço: a faixa só entra no contexto da IA quando o cliente já pediu o valor várias vezes (regra em código)
+  const priceAsks = conv.price_asks ?? 0;
+  const revealAfter = s.price_reveal_after ?? 3;
+  const priceAllowed = priceAsks + 1 >= revealAfter; // contando o pedido desta mensagem, se for um
   const siteReview = await reviewSharedLink(db, conv, pending.map((m) => m.content ?? "").join("\n"));
   const objectionsLeft = Math.max(0, MAX_OBJECTIONS - (conv.objection_count ?? 0));
   const callAttempts = await countCalls(db, conv.id);
@@ -191,6 +195,8 @@ export async function processConversation(db: Db, conversationId: string, extern
         offered: offeredIso.map((x) => formatSlot(new Date(x))),
         meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
         siteReview, differentials: s.differentials,
+        priceAsks, priceRevealAfter: revealAfter,
+        priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,
       }),
       prompt: `Conversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}\n\nResponda à(s) última(s) mensagem(ns) do cliente.${attachments.length ? " O arquivo anexo é a última mídia enviada pelo cliente." : ""}`,
       attachments,
@@ -208,7 +214,10 @@ export async function processConversation(db: Db, conversationId: string, extern
   const r = ai.data;
   const name = company?.name ?? conv.phone;
   // última barreira contra vazamento: nada de nota, análise interna, instruções, sistemas ou telefones da equipe
-  const guard = leakGuard(r.reply, partnerPhones(s));
+  const newPriceAsks = priceAsks + (r.asked_price ? 1 : 0);
+  // valor só passa se este turno for de fato um pedido que atingiu o limite
+  const guard = leakGuard(r.reply, partnerPhones(s), { allowPrice: r.asked_price && newPriceAsks >= revealAfter });
+  if (newPriceAsks !== priceAsks) await db.from("conversations").update({ price_asks: newPriceAsks }).eq("id", conv.id);
   if (guard.blocked) {
     r.reply = guard.text;
     r.summary = `${r.summary ? `${r.summary} ` : ""}[resposta da IA bloqueada: ${guard.blocked}]`.slice(0, 600);

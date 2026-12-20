@@ -814,3 +814,26 @@ describe("segurança do bot", () => {
     delete process.env.CRM_DOMAIN;
   });
 });
+
+describe("faixa de preço só após insistência", () => {
+  const ask = (n: number) => reply({ asked_price: true, reply: n >= 3 ? "Em média de R$ 5 mil a R$ 20 mil, conforme o escopo. Quer ver o diagnóstico na reunião?" : "Depende do escopo, explico na reunião.", action: "none" });
+  it("1º e 2º pedidos: sem faixa no contexto e valor bloqueado; 3º pedido: faixa liberada", async () => {
+    const { f, db } = setup({ services: [{ id: "s1", name: "Agentes de IA para WhatsApp", active: true, price_min: 5000, price_max: 15000, monthly_min: 600, monthly_max: 2000 }] });
+    // IA "teimosa" tenta dar valor no 1º pedido → bloqueado
+    ai.runAi.mockResolvedValueOnce(reply({ asked_price: true, reply: "Custa R$ 7.000." }));
+    let r = await inbound(db, "P1");
+    await processConversation(db, r.conversation_id!, "P1");
+    expect(ai.runAi.mock.calls[0][0].system as string).not.toContain("implantação R$ 5 mil");
+    expect(uaz.sendText.mock.calls.at(-1)![1]).not.toMatch(/R\$/);
+    ai.runAi.mockResolvedValueOnce(ask(2));
+    r = await inbound(db, "P2");
+    await processConversation(db, r.conversation_id!, "P2");
+    expect(f.rows("conversations")[0].price_asks).toBe(2);
+    ai.runAi.mockResolvedValueOnce(ask(3));
+    r = await inbound(db, "P3");
+    await processConversation(db, r.conversation_id!, "P3");
+    expect(ai.runAi.mock.calls[2][0].system as string).toContain("JÁ INSISTIU");
+    expect(ai.runAi.mock.calls[2][0].system as string).toContain("implantação R$ 5 mil a R$ 15 mil");
+    expect(String(uaz.sendText.mock.calls.at(-1)![1])).toContain("R$ 5 mil a R$ 20 mil");
+  });
+});

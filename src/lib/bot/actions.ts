@@ -16,6 +16,7 @@ const settingsSchema = z.object({
   min_score: z.coerce.number().int().min(0, "Entre 0 e 100.").max(100, "Entre 0 e 100."),
   daily_limit: z.coerce.number().int().min(1, "Mínimo 1.").max(200, "Máximo 200."),
   notify_phones: z.array(phoneSchema).max(5, "No máximo 5 números."),
+  price_reveal_after: z.coerce.number().int().min(2, "Entre 2 e 10.").max(10, "Entre 2 e 10."),
   differentials: z.string().trim().min(10, "Descreva ao menos um diferencial.").max(2000, "Máximo de 2000 caracteres."),
 });
 
@@ -27,6 +28,7 @@ export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promis
     replies_enabled: fd.get("replies_enabled") === "on", outreach_enabled: fd.get("outreach_enabled") === "on",
     min_score: String(fd.get("min_score") ?? ""), daily_limit: String(fd.get("daily_limit") ?? ""),
     differentials: String(fd.get("differentials") ?? ""),
+    price_reveal_after: String(fd.get("price_reveal_after") ?? "3"),
     notify_phones: [...new Set(String(fd.get("notify_phones") ?? "").split(/[,;\n]/).map((x) => x.replace(/\D/g, "")).filter(Boolean))],
   };
   const parsed = settingsSchema.safeParse(values);

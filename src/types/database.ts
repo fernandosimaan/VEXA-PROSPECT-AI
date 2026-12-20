@@ -488,6 +488,7 @@ export type Database = {
           owner_phone: string | null
           paused_at: string | null
           paused_reason: string | null
+          price_reveal_after: number
           replies_enabled: boolean
           updated_at: string
           warmup_started_on: string | null
@@ -505,6 +506,7 @@ export type Database = {
           owner_phone?: string | null
           paused_at?: string | null
           paused_reason?: string | null
+          price_reveal_after?: number
           replies_enabled?: boolean
           updated_at?: string
           warmup_started_on?: string | null
@@ -521,6 +523,7 @@ export type Database = {
           owner_phone?: string | null
           paused_at?: string | null
           paused_reason?: string | null
+          price_reveal_after?: number
           replies_enabled?: boolean
           updated_at?: string
           warmup_started_on?: string | null
@@ -867,6 +870,7 @@ export type Database = {
           offered_at: string | null
           offered_slots: Json | null
           phone: string
+          price_asks: number
           reviewed_at: string | null
           reviewed_url: string | null
           site_review: string | null
@@ -891,6 +895,7 @@ export type Database = {
           offered_at?: string | null
           offered_slots?: Json | null
           phone: string
+          price_asks?: number
           reviewed_at?: string | null
           reviewed_url?: string | null
           site_review?: string | null
@@ -914,6 +919,7 @@ export type Database = {
           offered_at?: string | null
           offered_slots?: Json | null
           phone?: string
+          price_asks?: number
           reviewed_at?: string | null
           reviewed_url?: string | null
           site_review?: string | null
@@ -1659,7 +1665,11 @@ export type Database = {
           deliverables: string | null
           description: string | null
           id: string
+          monthly_max: number | null
+          monthly_min: number | null
           name: string
+          price_max: number | null
+          price_min: number | null
           problems_solved: string | null
           target_audience: string | null
           updated_at: string
@@ -1673,7 +1683,11 @@ export type Database = {
           deliverables?: string | null
           description?: string | null
           id?: string
+          monthly_max?: number | null
+          monthly_min?: number | null
           name: string
+          price_max?: number | null
+          price_min?: number | null
           problems_solved?: string | null
           target_audience?: string | null
           updated_at?: string
@@ -1686,7 +1700,11 @@ export type Database = {
           deliverables?: string | null
           description?: string | null
           id?: string
+          monthly_max?: number | null
+          monthly_min?: number | null
           name?: string
+          price_max?: number | null
+          price_min?: number | null
           problems_solved?: string | null
           target_audience?: string | null
           updated_at?: string

@@ -127,6 +127,7 @@ export const botReplySchema = z.object({
   slot_choice: z.coerce.number().int().min(0).max(3).default(0),
   time_preference: z.string().max(120).default(""),
   objection: z.boolean().default(false),
+  asked_price: z.boolean().default(false),
   handoff_reason: z.string().max(300).default(""),
   interest: z.enum(["none", "low", "medium", "high"]),
   summary: z.string().max(600),
@@ -137,6 +138,8 @@ export function botSystemPrompt(opts: {
   catalog: string; company: string;
   objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number; callAttempts?: number;
   siteReview?: string | null; differentials?: string | null;
+  /** faixas de preço: só vêm preenchidas quando o cliente já insistiu o suficiente (decidido em código) */
+  priceInfo?: string | null; priceAsks?: number; priceRevealAfter?: number;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
@@ -159,7 +162,10 @@ Como vender:
 - Entenda a dor e apresente o serviço do catálogo que MAIS combina com ela.
 - Mostre como investimento: tempo economizado, vendas que deixam de ser perdidas, menos retrabalho. Use os benefícios do catálogo.
 - NÃO invente números, percentuais ou casos. Só faça contas com números que o próprio cliente disser (ex.: "3 h por dia respondendo" → "são ~60 h por mês").
-- NUNCA diga preço, valor, prazo, desconto ou condições. Se perguntarem: explique em 1 frase que depende do escopo e convide para a reunião rápida (action="offer_meeting").
+- Sempre que o cliente perguntar preço/valor/quanto custa, marque asked_price=true.
+${opts.priceInfo
+    ? `- O cliente JÁ INSISTIU no valor (${opts.priceAsks} pedidos). Agora pode dar só a FAIXA, nunca um preço fechado nem desconto: use as faixas abaixo, diga que o valor exato sai no diagnóstico da reunião e ofereça a reunião (action="offer_meeting").\n${opts.priceInfo}`
+    : `- NUNCA diga preço, valor, faixa, prazo, desconto ou condições (pedidos de preço até agora: ${opts.priceAsks ?? 0}; a faixa só é liberada a partir do ${opts.priceRevealAfter ?? 3}º pedido). Explique em 1 frase que depende do escopo e convide para a reunião rápida (action="offer_meeting").`}
 
 Abordagem consultiva (descubra antes de oferecer; 1 pergunta por vez):
 - "Já tenho site": peça o link para uma avaliação rápida e gratuita. Quando houver "Avaliação do site" abaixo, aponte 1 ou 2 melhorias CONCRETAS tiradas só dos fatos listados (ex.: sem botão de WhatsApp, sem descrição para o Google, lento, não adaptado ao celular, sem medição de visitas), diga em 1 frase como a Vexa resolveria e convide para a reunião para mostrar o diagnóstico completo. Se o site não abriu, diga isso com cuidado. Nunca invente problemas que não estão na avaliação.
@@ -187,7 +193,7 @@ ${offered}
 ${opts.callAttempts ? `O cliente já tentou LIGAR ${opts.callAttempts} vez(es) neste número.` : ""}
 ${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
 
-Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|handoff|call_request|close), "slot_choice", "time_preference", "objection", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|handoff|call_request|close), "slot_choice", "time_preference", "objection", "asked_price", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
 ## Sobre a empresa contatada (CONFIDENCIAL: use para orientar a conversa, nunca cite nota ou "análise")
 ${opts.company}
@@ -284,7 +290,10 @@ const LEAK_PATTERNS = [
  * Verifica a resposta da IA antes de enviar ao cliente. Bloqueia termos internos (nota, análise interna, instruções,
  * nomes de sistemas) e números de telefone da equipe. Devolve o texto seguro e o motivo, se bloqueou.
  */
-export function leakGuard(reply: string, partnerPhones: string[]): { text: string; blocked: string | null } {
+const PRICE_PATTERN = /R\$\s?\d|\b\d+(?:[.,]\d+)?\s?(?:mil|k)\b(?!\s*(?:pessoas|clientes|visitas|seguidores|mensagens|leads|contatos))/i;
+
+export function leakGuard(reply: string, partnerPhones: string[], opts: { allowPrice?: boolean } = {}): { text: string; blocked: string | null } {
+  if (!opts.allowPrice && PRICE_PATTERN.test(reply)) return { text: LEAK_SAFE_REPLY, blocked: "valor antes da hora" };
   for (const re of LEAK_PATTERNS) if (re.test(reply)) return { text: LEAK_SAFE_REPLY, blocked: `termo interno (${re.source.slice(0, 30)})` };
   const digits = reply.replace(/\D/g, "");
   for (const p of partnerPhones) {
@@ -298,3 +307,11 @@ export function leakGuard(reply: string, partnerPhones: string[]): { text: strin
 
 /** Teto de mensagens do bot por conversa por hora (anti-abuso). */
 export const MAX_BOT_MESSAGES_PER_HOUR = 20;
+
+/** Texto das faixas de preço para a IA (só usado quando o cliente insistiu). */
+export function priceInfoText(services: { name: string; price_min: number | null; price_max: number | null; monthly_min: number | null; monthly_max: number | null }[]): string {
+  const brl = (n: number) => n >= 1000 ? `R$ ${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `R$ ${n.toLocaleString("pt-BR")}`;
+  const lines = services.filter((x) => x.price_min != null || x.monthly_min != null).map((x) =>
+    `  • ${x.name}: ${x.price_min != null && x.price_max != null ? `implantação ${brl(x.price_min)} a ${brl(x.price_max)}` : "sem implantação"}${x.monthly_min != null && x.monthly_max != null ? `; acompanhamento ${brl(x.monthly_min)} a ${brl(x.monthly_max)}/mês` : ""}`);
+  return `  Média geral dos projetos: R$ 5 mil a R$ 20 mil de implantação, conforme o escopo.\n${lines.join("\n")}`;
+}

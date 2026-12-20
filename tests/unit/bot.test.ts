@@ -158,3 +158,20 @@ describe("proteção contra vazamento", async () => {
     "Vocês atendem quantos clientes por dia?", "Em 3 horas por dia são umas 60 horas no mês.",
   ])("deixa passar: %s", (t) => expect(leakGuard(t, partners).blocked).toBeNull());
 });
+
+describe("preço só depois de insistir", async () => {
+  const { leakGuard, priceInfoText } = await import("@/lib/bot/rules");
+  it("bloqueia valor antes da hora e libera quando permitido", () => {
+    for (const t of ["Fica em torno de R$ 5.000", "uns 8 mil reais", "entre 5k e 20k"]) {
+      expect(leakGuard(t, []).blocked).toBe("valor antes da hora");
+      expect(leakGuard(t, [], { allowPrice: true }).blocked).toBeNull();
+    }
+    expect(leakGuard("vocês têm uns 3 mil seguidores?", []).blocked).toBeNull();
+  });
+  it("monta as faixas por serviço e a média geral", () => {
+    const t = priceInfoText([{ name: "Agentes de IA para WhatsApp", price_min: 5000, price_max: 15000, monthly_min: 600, monthly_max: 2000 }, { name: "Acompanhamento", price_min: null, price_max: null, monthly_min: 800, monthly_max: 3000 }]);
+    expect(t).toContain("R$ 5 mil a R$ 20 mil");
+    expect(t).toContain("Agentes de IA para WhatsApp: implantação R$ 5 mil a R$ 15 mil; acompanhamento R$ 600 a R$ 2 mil/mês");
+    expect(t).toContain("Acompanhamento: sem implantação; acompanhamento R$ 800 a R$ 3 mil/mês");
+  });
+});

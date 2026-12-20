@@ -197,5 +197,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 
 **D-071 · 2026-12-20 · implementada** — Revisão de segurança (autorizada): proteção contra vazamento em duas camadas (prompt + filtro em código), teto de 20 respostas/h por conversa, aviso aos sócios quando o cliente escreve em conversa humana (1/30 min), painel com reuniões e conversas aguardando. Tema escuro como padrão (claro opcional, guardado no navegador). Não aplicados (usuário não escolheu): backup criptografado, IP fixo na leitura de sites, nova tentativa do Auditor, Auditor no Gemini. Proteção de senhas vazadas do Supabase exige plano pago.
 
+**D-072 · 2026-12-20 · implementada** — Faixas de preço por serviço no catálogo (sugestão do documento "Vexa Flows — concorrentes e tabela de valores", a validar pelos sócios). O bot só cita faixa após N pedidos de valor (padrão 3, contado em código); antes disso valores em reais são bloqueados na saída.
+
 ## Pendentes
 _(nenhuma)_

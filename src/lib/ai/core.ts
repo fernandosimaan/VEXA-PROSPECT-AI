@@ -105,7 +105,7 @@ export function checkBudget(b: Budget, worstCase: number): { ok: true } | { ok: 
 // ---------- Roteador ----------
 /** JSON Schema do zod para input_schema de ferramenta (sem a chave "$schema"). */
 export function toToolSchema(schema: z.ZodType): Record<string, unknown> {
-  const { $schema: _drop, ...rest } = z.toJSONSchema(schema, { target: "draft-7" }) as Record<string, unknown>;
+  const { $schema: _drop, ...rest } = z.toJSONSchema(schema, { target: "draft-7", io: "input" }) as Record<string, unknown>;
   void _drop;
   return rest;
 }

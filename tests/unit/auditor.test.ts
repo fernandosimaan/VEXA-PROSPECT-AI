@@ -58,7 +58,20 @@ describe("prompt do Auditor", () => {
     expect(prompt).toContain("Instagram: https://instagram.com/x");
     expect(prompt).toContain("Não lido: rede social");
   });
-  it("schema vira ferramenta válida", () => expect(toToolSchema(auditOutputSchema)).toMatchObject({ type: "object", required: expect.arrayContaining(["observed_facts", "fit_score"]) }));
+  it("schema vira ferramenta válida, com os campos decisivos primeiro e obrigatórios", () => {
+    const t = toToolSchema(auditOutputSchema) as { type: string; required: string[]; properties: Record<string, unknown> };
+    expect(t.type).toBe("object");
+    expect(t.required).toEqual(expect.arrayContaining(["fit_score", "fit_justification", "recommended_service", "confidence", "summary"]));
+    expect(Object.keys(t.properties).slice(0, 3)).toEqual(["fit_score", "fit_justification", "recommended_service"]);
+  });
+  it("resposta longa ou sem listas finais não invalida a análise (já foi paga)", () => {
+    const r = auditOutputSchema.parse({ fit_score: 70, fit_justification: "x".repeat(800), recommended_service: "S1", confidence: 0.7, summary: "y".repeat(1200), observed_facts: Array.from({ length: 12 }, () => ({ fact: "f", source: "crm" })) });
+    expect(r.fit_justification).toHaveLength(500);
+    expect(r.summary).toHaveLength(900);
+    expect(r.observed_facts).toHaveLength(8);
+    expect(r.hypotheses).toEqual([]);
+    expect(r.opportunities).toEqual([]);
+  });
 });
 
 describe("saneamento da resposta", () => {

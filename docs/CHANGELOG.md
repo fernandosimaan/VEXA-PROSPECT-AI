@@ -113,3 +113,4 @@
 - Bot: faixa de preço só depois de o cliente insistir (3º pedido, configurável); faixas por serviço no catálogo. Documento de concorrentes e tabela de valores.
 - Aba Arquivos (enviar, baixar, filtrar e excluir contratos e documentos; ligação com empresas). Reunião do bot como diagnóstico 100% gratuito. Correção do cabeçalho no tema escuro.
 - Empresas: botão "Analisar com IA" para dar nota a todas as empresas sem nota, com progresso e opção de parar.
+- Auditor: corrigidas as falhas por resposta cortada (desperdiçavam tokens); análises mais curtas e entrada menor.

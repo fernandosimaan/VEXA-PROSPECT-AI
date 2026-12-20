@@ -16,15 +16,19 @@ export type SiteSummary =
   | { status: "no_site" | "not_own_site" | "error"; reason: string };
 
 // ---------- Saída da IA ----------
+// Campos decisivos primeiro (a IA gera na ordem do schema: se a resposta for cortada, perde só o fim, não a nota).
+// Textos longos demais são cortados em vez de invalidar a análise inteira (a chamada já foi paga).
+const txt = (max: number) => z.string().min(1).transform((s) => s.slice(0, max));
+const upTo = <T extends z.ZodType>(item: T, n: number) => z.array(item).transform((a) => a.slice(0, n));
 export const auditOutputSchema = z.object({
-  summary: z.string().min(1).max(900),
-  observed_facts: z.array(z.object({ fact: z.string().min(1).max(300), source: z.string().min(1).max(80) })).max(12),
-  hypotheses: z.array(z.object({ hypothesis: z.string().min(1).max(300), based_on: z.string().min(1).max(300) })).max(6),
-  opportunities: z.array(z.object({ service: z.string().max(10), reason: z.string().min(1).max(400) })).max(3),
-  recommended_service: z.string().max(10),
-  confidence: z.number().min(0).max(1),
   fit_score: z.number().int().min(0).max(100),
-  fit_justification: z.string().min(1).max(500),
+  fit_justification: txt(500),
+  recommended_service: z.string().transform((s) => s.slice(0, 10)),
+  confidence: z.number().min(0).max(1),
+  summary: txt(900),
+  opportunities: upTo(z.object({ service: z.string().transform((s) => s.slice(0, 10)), reason: txt(400) }), 3).default([]),
+  observed_facts: upTo(z.object({ fact: txt(300), source: txt(80) }), 8).default([]),
+  hypotheses: upTo(z.object({ hypothesis: txt(300), based_on: txt(300) }), 4).default([]),
 });
 export type AuditOutput = z.infer<typeof auditOutputSchema>;
 
@@ -60,6 +64,7 @@ Regras obrigatórias:
 - Não cite preços, prazos ou limites. Não prometa integrações.
 - fit_score (0–100): o quanto a empresa provavelmente se beneficiaria dos serviços da Vexa, considerando sinais digitais e porte aparente. Dados escassos → nota moderada e confiança baixa.
 - confidence (0–1): quanto os dados sustentam a análise. Sem site lido, confiança ≤ 0,5.
+- Seja CONCISO (a resposta tem limite de tamanho): summary em até 3 frases; no máximo 6 fatos e 3 hipóteses, cada um com até 1 frase curta; justificativas com até 2 frases. Preencha primeiro fit_score, fit_justification e recommended_service.
 - Escreva em português do Brasil, objetivo. Se não houver serviço adequado, use recommended_service = "none".`;
 
 const clip = (s: string | null | undefined, n: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -85,7 +90,7 @@ export function buildAuditPrompt(c: CompanyInput, site: SiteSummary, services: S
     lines.push(`Sinais detectados no código: link WhatsApp=${s.whatsappLink ? "sim" : "não"}, formulário=${s.form ? "sim" : "não"}, chat/atendimento online=${s.chatWidget ? "sim" : "não"}, agendamento online/menção a agendar=${s.booking ? "sim" : "não"}, pixel/analytics=${s.analytics ? "sim" : "não"}, Instagram linkado=${s.instagramLink ? "sim" : "não"}, e-mails=${s.emails.join(", ") || "nenhum"}`);
     for (const p of site.pages) {
       sources.push(p.id);
-      lines.push("", `### Texto da página (fonte: ${p.id}) — ${p.url}`, p.text);
+      lines.push("", `### Texto da página (fonte: ${p.id}) — ${p.url}`, clip(p.text, p.id === "site:inicio" ? 3000 : 1500));
     }
   } else {
     lines.push(`Não lido: ${site.reason}`);

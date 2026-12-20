@@ -202,5 +202,7 @@ Motivo: uma fonte de verdade (mesmo código da tela, já testado), menos credenc
 **D-073 · 2026-12-20 · implementada** — Arquivos: bucket privado `vpa-files` (20 MB, só tipos de documento/imagem, MIME definido pela extensão) sem políticas para usuários; envio direto do navegador por link assinado de uso único emitido pelo servidor, registro invisível até o servidor confirmar que o arquivo chegou; download por link de 60 s; exclusão por quem enviou ou admin. Os arquivos NÃO entram no backup diário (pg_dump cobre só o banco).
 **D-074 · 2026-12-20 · implementada** — Reunião do bot apresentada como "diagnóstico 100% gratuito" em convite, horários, confirmação, título do evento e lembrete.
 
+**D-075 · 2026-12-20 · implementada** — Auditor falhava em ~55% (44 de 80 em 3 h, US$ 0,069 desperdiçados): 39 respostas cortadas no limite de 1.800 tokens. Correção: limite de 3.000, pedido de concisão, campos decisivos primeiro no schema, textos/listas longos cortados em vez de invalidar, listas finais opcionais, menos texto do site na entrada (3.000/1.500 caracteres). Esquema da ferramenta passa a ser gerado no modo "entrada" do zod (aceita transformações).
+
 ## Pendentes
 _(nenhuma)_

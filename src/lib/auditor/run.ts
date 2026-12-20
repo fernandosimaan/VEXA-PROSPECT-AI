@@ -38,7 +38,7 @@ export async function auditCompany(supabase: SupabaseClient<Database>, companyId
       schema: auditOutputSchema,
       toolName: "registrar_auditoria",
       toolDescription: "Registra a auditoria comercial da empresa: fatos com fonte, hipóteses, oportunidades do catálogo, confiança e aderência.",
-      maxTokens: 1800,
+      maxTokens: 3000, // 1800 cortava respostas (falha paga sem resultado); o pedido de concisão mantém o uso real menor
       companyId: company.id,
     }, supabase);
   } catch (err) {

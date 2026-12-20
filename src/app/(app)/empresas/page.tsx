@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListFilters } from "@/components/ui/list-filters";
 import { scoreBand } from "@/lib/auditor/audit";
 import { PageHeader } from "@/components/ui/page-header";
+import { BulkAnalyze } from "@/components/companies/bulk-analyze";
+import { createClient } from "@/lib/supabase/server";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -41,9 +43,12 @@ async function CompanyList({ searchParams }: { searchParams: PageProps<"/empresa
   const p = parseListParams(await searchParams);
   const { rows, total } = await listCompanies(p);
   const filtered = Boolean(p.q || p.status || p.archived);
+  const { count: unscored } = await (await createClient()).from("companies").select("id", { count: "exact", head: true })
+    .is("archived_at", null).eq("do_not_contact", false).is("scored_at", null);
 
   return (
     <>
+      <div className="mb-4"><BulkAnalyze pending={unscored ?? 0} /></div>
       <ListFilters basePath="/empresas" q={p.q} placeholder="Buscar por nome, cidade, segmento ou site" status={p.status}
         statusOptions={statusOptions} archived={p.archived} sort={p.sort === "score" ? "nota" : ""}
         sortOptions={[{ value: "", label: "Mais recentes" }, { value: "nota", label: "Maior nota" }]} />

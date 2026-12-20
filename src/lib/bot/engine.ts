@@ -489,12 +489,12 @@ const callNotice = (name: string, phone: string, summary: string | null | undefi
  * Ligação no número do bot (a IA não atende voz):
  * 1ª ligação → pede para escrever ou mandar áudio; insistiu (2ª ligação em 48 h) → avisa os sócios para ligarem,
  * cria tarefa urgente "Ligar para…" e passa a conversa para humano. Cada ligação conta uma vez (id da chamada).
+ * Ligação de um sócio é tratada como a de qualquer contato (igual às mensagens): só nunca é vinculada a empresa.
  */
 async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
   if (!instanceToken() || c.instanceToken !== instanceToken()) return { status: "unauthorized" };
   if (!c.relevant) return { status: "ignored", reason: "evento de ligação sem ação" };
   const s = await settingsOf(db);
-  if (partnerPhones(s).flatMap(phoneVariants).some((v) => phoneVariants(c.phone).includes(v))) return { status: "ignored", reason: "ligação de sócio" };
 
   let { data: conv } = await db.from("conversations").select("id, company_id, status, summary").in("phone", phoneVariants(c.phone)).limit(1).maybeSingle();
   if (!conv) {

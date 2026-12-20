@@ -46,7 +46,7 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   para escrever ou mandar áudio. Insistiu (2ª ligação em 48 h, ou pediu ligação por texto de novo → `action: call_request`) →
   o bot diz que vamos ligar, avisa os sócios no WhatsApp pessoal com o número, cria tarefa urgente "Ligar para …" e a conversa
   passa para humano. Cada chamada conta uma vez (id da chamada; sinal ao vivo e registro final são o mesmo). Conversa já com
-  vocês → só avisa os sócios. Quem pediu para sair e ligações dos sócios são ignoradas.
+  vocês → só avisa os sócios. Quem pediu para sair é ignorado. Ligação de sócio é tratada como a de um contato comum (sem vínculo com empresa). O número do contato vem de `chatid` (no evento "reject" o `sender_pn` traz o número do próprio bot).
 - Áudio/imagem: baixados pela UazAPI e enviados ao Gemini (entende nativamente). Outros tipos: pede texto.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.

@@ -616,6 +616,21 @@ describe("ligações no número do bot", () => {
     expect(f.rows("conversations")[0].status).toBe("bot");
     expect(f.rows("conversation_messages").find((m) => m.direction === "inbound")).toMatchObject({ content: "ligação recebida", processed: true, external_id: "call:C1" });
   });
+  it("ligação de um sócio (teste pelo próprio celular) também recebe a resposta, sem vincular empresa", async () => {
+    const { f, db } = setup({ companies: [{ id: "x", name: "Primavia", phone_normalized: OWNER }] });
+    expect((await handleInbound(db, call("C9", OWNER))).status).toBe("call");
+    expect(uaz.sendText.mock.calls[0][0]).toBe(OWNER);
+    expect(f.rows("conversations")[0].company_id).toBeNull();
+  });
+  it("payload real da UazAPI: offer conta; reject (sender_pn = número do bot) e terminate da mesma chamada não", async () => {
+    const { db } = setup();
+    const base = { EventType: "call", token: "TOKEN", type: "Call", fromMe: false, chatid: "5561988887777@s.whatsapp.net", callID: "AB12" };
+    expect((await handleInbound(db, { ...base, callState: "offered", sender_pn: "5561988887777@s.whatsapp.net", event: { CallID: "AB12", From: "31873069789198@lid", Data: { Tag: "offer" } } })).status).toBe("call");
+    expect((await handleInbound(db, { ...base, callState: "rejected", sender_pn: "556131993939@s.whatsapp.net", event: { CallID: "AB12", Data: { Tag: "reject" } } })).status).toBe("ignored");
+    expect((await handleInbound(db, { ...base, callState: "terminated", sender_pn: "5561988887777@s.whatsapp.net", event: { CallID: "AB12", From: "31873069789198@lid", Reason: "rejected_elsewhere", Data: { Tag: "terminate" } } })).status).toBe("ignored");
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+    expect(uaz.sendText.mock.calls[0][0]).toBe("5561988887777");
+  });
   it("o registro final da mesma chamada não conta de novo", async () => {
     const { db } = setup();
     await handleInbound(db, call("C1"));
@@ -645,11 +660,10 @@ describe("ligações no número do bot", () => {
     expect(texts().map(([to]) => to)).toEqual([OWNER]);
     expect(texts()[0][1]).toMatch(/tentou ligar de novo/);
   });
-  it("quem pediu para sair: ignora; ligação de sócio: ignora; token errado: recusa", async () => {
+  it("quem pediu para sair: ignora; token errado: recusa", async () => {
     const a = setup({ conversations: [{ id: "cv", phone: "5561988887777", status: "opted_out" }] });
     expect((await handleInbound(a.db, call("C1"))).status).toBe("ignored");
     const b = setup();
-    expect((await handleInbound(b.db, call("C1", OWNER))).status).toBe("ignored");
     expect((await handleInbound(b.db, { ...call("C2"), token: "x" })).status).toBe("unauthorized");
     expect(uaz.sendText).not.toHaveBeenCalled();
   });

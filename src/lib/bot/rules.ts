@@ -88,7 +88,8 @@ export function parseCall(body: unknown): InboundCall | null {
   if (String(b.EventType ?? b.eventType ?? "").toLowerCase() !== "call") return null;
   const ev = (b.event ?? {}) as Record<string, unknown>;
   const data = (ev.Data ?? {}) as Record<string, unknown>;
-  const jid = String(b.sender_pn ?? b.chatid ?? ev.From ?? ev.CallCreator ?? ev.callCreatorJID ?? "");
+  // chatid = o contato do outro lado em todos os eventos; sender_pn às vezes vem com o número do próprio bot (ex.: "reject")
+  const jid = [b.chatid, b.sender_pn, ev.From, ev.CallCreator, ev.callCreatorJID].map((v) => String(v ?? "")).find((v) => v.endsWith("@s.whatsapp.net")) ?? "";
   const phone = jid.endsWith("@lid") ? "" : jid.split("@")[0].split(":")[0].replace(/\D/g, "");
   const callId = String(ev.CallID ?? ev.callID ?? "");
   const type = String(b.type ?? "");

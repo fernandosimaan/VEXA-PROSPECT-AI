@@ -223,3 +223,5 @@ _(nenhuma)_
 
 **D-083 · 2026-12-21 · implementada** — Feedback do usuário (OdontoZ: "no momento não temos interesse" → o bot perguntou do volume de mensagens): com resposta fria não se faz descoberta; o bot desarma (sem pressão, "accusation audit" de Chris Voss) e propõe o diagnóstico gratuito com pergunta orientada ao "não". Retomadas de quem não deu continuidade passam a convidar para o diagnóstico. A descoberta primeiro (D-081) fica para quando o cliente está aberto.
 
+**D-084 · 2026-12-21 · implementada** — Pedido do usuário: o bot deixa de se apresentar como assistente de IA e passa a dizer que faz parte da equipe da Vexa Flows (SDR em modo bot, prompt da conversa, retomadas). Limite mantido por honestidade com quem conversa e por risco jurídico/reputacional: nunca afirmar ser humano nem inventar nome; pergunta direta ("é robô?") → resposta sincera. Contexto: o PL 2.338/2023 (Marco Legal da IA, com regras de transparência) teve urgência aprovada na Câmara em 16/12/2026 e ainda não é lei.
+

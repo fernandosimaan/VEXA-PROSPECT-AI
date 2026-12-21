@@ -124,3 +124,4 @@
 - Empresas: quadro "Conversa no WhatsApp" na ficha da empresa (status, interesse, o que o cliente contou do negócio, resumo do bot, reunião marcada ou retomada combinada e botão "Abrir conversa"); some quando a empresa não tem conversa.
 - Bot: quando a equipe responde pelo celular (no número do bot) ou pelo CRM, a mensagem fica registrada na conversa (áudio transcrito) e o bot pausa; se a equipe ficar 2 h sem responder (ajustável em Configuração, 1–72 h), o bot volta sozinho e responde quem estiver esperando. "Assumir" continua sem prazo; "Devolver ao bot" já responde o cliente que esperava. D-082.
 - Bot: resposta fria ("no momento não temos interesse") → desarma e propõe o diagnóstico gratuito, sem pergunta de descoberta; retomadas de quem não deu continuidade convidam para o diagnóstico. D-083.
+- Bot: apresenta-se como parte da equipe da Vexa Flows (sem anunciar que é IA); nunca afirma ser humano e, se perguntarem diretamente, responde com sinceridade. D-084.

@@ -323,3 +323,29 @@ describe("resposta fria: desarmar e propor o diagnóstico (caso OdontoZ)", async
     expect(followupFallback(1, 1, false).length).toBeLessThanOrEqual(220);
   });
 });
+
+describe("apresentação: parte da equipe, sem esconder quando perguntam", async () => {
+  const { botSystemPrompt, followupPrompt, resumePrompt } = await import("@/lib/bot/rules");
+  const { buildSdrPrompt } = await import("@/lib/sdr/sdr");
+  const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+  it("conversa: se apresenta como parte da equipe, sem se dizer IA por conta própria e sem fingir ser pessoa", () => {
+    expect(p).toContain('Apresente-se como parte da equipe da Vexa Flows (ex.: "faço parte da equipe da Vexa Flows")');
+    expect(p).toContain("não diga por conta própria que é IA ou assistente virtual");
+    expect(p).toContain("Nunca invente nome de pessoa e nunca afirme ser humano");
+    expect(p).not.toContain("deixe claro que você é um assistente virtual de IA");
+  });
+  it("pergunta direta (é robô? é IA?) → resposta sincera", () => {
+    expect(p).toContain("Se o cliente perguntar de forma direta se é robô, IA ou se está falando com uma pessoa, seja sincero");
+  });
+  it("retomadas e primeira mensagem seguem a mesma regra", () => {
+    expect(followupPrompt({ attempt: 1, total: 2, engaged: true })).toContain("Fale como alguém da equipe da Vexa Flows");
+    expect(resumePrompt({ note: "janeiro", today: "segunda-feira, 04/01/2027" })).toContain("não afirme ser humano");
+    const sdr = buildSdrPrompt({
+      company: { name: "OdontoZ", segment: "Odontologia", city: "Brasília" } as never,
+      audit: { summary: "s", observed_facts: [], hypotheses: [], opportunities: [], recommended_service_id: null },
+      services: [], channel: "whatsapp", sender: "Fernando", botMode: true,
+    });
+    expect(JSON.stringify(sdr)).toContain("Faço parte da equipe da Vexa Flows");
+    expect(JSON.stringify(sdr)).toContain("Não diga que é IA nem assistente virtual");
+  });
+});

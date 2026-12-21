@@ -70,6 +70,12 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.
 - Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
 
+## Como o bot se apresenta (D-084)
+- Pedido do usuário: o bot se apresenta como **parte da equipe da Vexa Flows** ("faço parte da equipe da Vexa Flows") e não diz por
+  conta própria que é IA — na 1ª mensagem, nas respostas e nas retomadas.
+- Limites mantidos: nunca inventa nome de pessoa nem afirma ser humano; se o cliente **perguntar diretamente** se é robô/IA/pessoa,
+  responde com sinceridade (assistente virtual da Vexa, a equipe acompanha e pode assumir) e usa isso como demonstração do produto.
+
 ## Equipe respondendo no número do bot (D-082)
 - Mensagem mandada pelo **celular** no número do bot chega pelo webhook com `fromMe: true` e `wasSentByApi: false` (formato real
   conferido nas execuções do WF06 de 21/12). O CRM grava na conversa como "Equipe Vexa (humano)"; **áudio é transcrito** pelo

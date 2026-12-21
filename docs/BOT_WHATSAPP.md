@@ -83,6 +83,12 @@ Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSyst
   não abrir cardápio, tirar o risco (diagnóstico gratuito, 30 min, sem compromisso, sai com um plano).
 - **Sem pressão falsa**: nada de "últimas vagas"/"só hoje"/desconto inventado; custo de esperar só com números do próprio cliente.
 - **Sem porta de saída** (D-078): nunca "se não fizer sentido, é só me avisar"; filtro em código remove essas frases.
+- **Horários só com aceite** (D-080): a lista de horários só sai quando o cliente aceita o diagnóstico ou pede horários
+  (`client_accepted_meeting`); pergunta de preço → explica que depende do tamanho da operação + 1 pergunta de descoberta.
+  Se a IA tentar mandar horários sem aceite, o código segura (e troca "vou te mandar os horários" por uma pergunta de descoberta).
+- **"Não quero reunião"** (D-080): não é objeção nem fim (`meeting_refused`, não conta para o encerramento); o bot segue por aqui
+  entendendo a rotina (quem atende, volume, fora do horário, agenda/confirmação/faltas, retorno), mostra como funcionaria no caso
+  dele e só volta ao diagnóstico, como "plano para o seu caso", quando o cliente demonstrar interesse claro.
 - **Único dado de mercado** que o bot pode citar: Sebrae, "Transformação Digital nos Pequenos Negócios" (2026) — 52% dos donos
   de pequenos negócios usaram IA nas duas semanas anteriores à pesquisa; 60% pretendiam adotar ou ampliar no semestre seguinte.
 - **Objeção de momento** ("só ano que vem", "depois das festas", "depois do carnaval"): validar → 1 motivo para começar na frente

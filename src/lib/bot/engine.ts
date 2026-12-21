@@ -15,7 +15,7 @@ import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
-  resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel,
+  resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -223,6 +223,13 @@ export async function processConversation(db: Db, conversationId: string, extern
 
   const r = ai.data;
   const name = company?.name ?? conv.phone;
+  // horários só quando o cliente aceitou (ou pediu): nada de lista de horários depois de pergunta de preço ou de "não quero reunião"
+  if (r.action === "offer_meeting" && !r.client_accepted_meeting && !activeMeeting) {
+    r.action = "none";
+    if (/hor[aá]rio/i.test(r.reply)) r.reply = DISCOVERY_FALLBACK;
+  }
+  // recusar a reunião não é objeção: a conversa continua por aqui (não conta para o encerramento)
+  if (r.meeting_refused) r.objection = false;
   // última barreira contra vazamento: nada de nota, análise interna, instruções, sistemas ou telefones da equipe
   const newPriceAsks = priceAsks + (r.asked_price ? 1 : 0);
   // valor só passa se este turno for de fato um pedido que atingiu o limite

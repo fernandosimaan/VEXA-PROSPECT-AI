@@ -24,7 +24,7 @@ const ADMIN = "00000000-0000-4000-8000-0000000000a1";
 const settings = (o: Record<string, unknown> = {}) => ({ id: true, replies_enabled: true, outreach_enabled: true, min_score: 45, daily_limit: 40, owner_phone: OWNER, enabled_by: ADMIN, warmup_started_on: null, paused_reason: null, next_outbound_at: null, ...o });
 const wh = (phone: string, id: string, text = "oi", extra: Record<string, unknown> = {}) =>
   ({ token: "TOKEN", chat: { wa_chatid: `${phone}@s.whatsapp.net` }, message: { messageid: id, text, messageType: "conversation", fromMe: false, ...extra } });
-const reply = (o: Record<string, unknown> = {}) => ({ data: { reply: "Olá! Sou o assistente virtual da Vexa.", action: "none", slot_choice: 0, time_preference: "", objection: false, handoff_reason: "", interest: "medium", summary: "Conversa inicial.", ...o }, logId: null, cost: 0, model: "g", provider: "google" });
+const reply = (o: Record<string, unknown> = {}) => ({ data: { reply: "Olá! Sou o assistente virtual da Vexa.", action: "none", slot_choice: 0, time_preference: "", objection: false, meeting_refused: false, client_accepted_meeting: false, handoff_reason: "", interest: "medium", summary: "Conversa inicial.", ...o }, logId: null, cost: 0, model: "g", provider: "google" });
 const WEEKDAY = new Date("2026-12-18T10:00:00-03:00"); // sexta, 10h
 
 function setup(extra: Record<string, Record<string, unknown>[]> = {}) {
@@ -419,9 +419,19 @@ describe("bot vendedor: objeções, horários e reunião", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("pergunta de preço: não fala valor e oferece 3 horários calculados pelo sistema (não pela IA)", async () => {
+  it("pergunta de preço: não manda horários (só com o aceite); se a IA prometer horários, troca por pergunta de descoberta", async () => {
     const { f, db } = sales();
-    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Depende do escopo. Vou te mandar os horários livres.", interest: "high" }));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Depende do escopo. Vou te mandar os horários livres.", asked_price: true, interest: "high" }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("replied");
+    expect(texts()).toEqual(["Antes de falarmos de horário, me conta: hoje, como funciona o atendimento de vocês pelo WhatsApp?"]);
+    expect(f.rows("conversations")[0].offered_slots ?? null).toBeNull();
+    expect(f.rows("tasks")).toHaveLength(0); // preço não chama humano
+  });
+
+  it("cliente aceitou o diagnóstico: 3 horários calculados pelo sistema (não pela IA)", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo! Vou te mandar os horários livres.", interest: "high" }));
     const r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("offered");
     const list = texts().find((t) => t.includes("1)"))!;
@@ -436,7 +446,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 
   it("preferência do cliente ('terça à tarde') filtra os horários oferecidos", async () => {
     const { db } = sales();
-    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Claro!", time_preference: "terça à tarde" }));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Claro!", time_preference: "terça à tarde" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     const list = texts().find((t) => t.includes("1)"))!;
@@ -446,7 +456,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 
   it("'quinta à tarde' com as próximas quintas em véspera (24 e 31/12): procura mais adiante e oferece 07/01", async () => {
     const { db } = sales();
-    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Claro!", time_preference: "quinta à tarde" }));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Claro!", time_preference: "quinta à tarde" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     const list = texts().find((t) => t.includes("1)"))!;
@@ -457,7 +467,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 
   it("escolha do horário: marca no Google com Meet, confirma ao cliente, avança o pipeline e avisa os sócios", async () => {
     const { f, db } = sales({ bot_settings: [settings({ notify_phones: [OWNER, "5561999990002"] })] });
-    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!" }));
     let r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 2, reply: "Perfeito!", summary: "Quer agente de IA." }));
@@ -475,7 +485,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 
   it("horário escolhido foi ocupado nesse meio tempo: não marca e oferece novos", async () => {
     const { f, db } = sales();
-    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!" }));
     let r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     gcal.googleBusy.mockResolvedValue([{ start: new Date("2026-12-22T09:00:00-03:00"), end: new Date("2026-12-22T10:00:00-03:00") }]);
@@ -524,10 +534,32 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect(f.rows("tasks")[0]).toMatchObject({ priority: "urgent", company_id: "b" });
   });
 
+  it("'Não quero reunião' não é objeção: não encerra, não conta tentativa e não reenvia horários (caso OdontoMaxx)", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", objection_count: 2 }] });
+    ai.runAi.mockResolvedValueOnce(reply({ action: "none", meeting_refused: true, objection: true, reply: "Tranquilo, a gente conversa por aqui mesmo. Hoje quem responde o WhatsApp do consultório?" }));
+    let r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("replied");
+    expect(f.rows("conversations")[0]).toMatchObject({ status: "bot", objection_count: 2 });
+    // a IA tenta voltar a oferecer horários sem o cliente aceitar: o sistema segura
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Entendi! Num consultório, responder na hora faz diferença. O que acontece com quem chama à noite?" }));
+    r = await inbound(db, "M2");
+    expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("replied");
+    expect(texts().some((t) => t.includes("1)"))).toBe(false);
+    expect(texts().at(-1)).toBe("Entendi! Num consultório, responder na hora faz diferença. O que acontece com quem chama à noite?");
+  });
+
+  it("prompt ensina a seguir a conversa depois de recusar a reunião e a não mandar horários por causa de preço", async () => {
+    const { db } = sales();
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const system = String(ai.runAi.mock.calls[0][0].system);
+    for (const t of ["Cliente recusou a reunião", "NÃO é objeção", "siga POR AQUI", "Nunca reenvie horários sem ele aceitar", "Não mande horários por causa da pergunta de preço", "client_accepted_meeting"]) expect(system).toContain(t);
+  });
+
   it("Google Agenda fora do ar ao oferecer horários: avisa o cliente e passa para humano", async () => {
     const { f, db } = sales();
     gcal.googleBusy.mockRejectedValue(new Error("Acesso ao Google Agenda recusado"));
-    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!" }));
     const r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
     expect(texts().some((t) => t.includes("vai te mandar os horários") || t.includes("mandar os horários disponíveis"))).toBe(true);
@@ -537,7 +569,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 
   it("agenda sem nenhum horário livre: passa para humano", async () => {
     const { f, db } = sales({ agenda_availability: [] });
-    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Ótimo!" }));
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!" }));
     const r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("handoff");
     expect(f.rows("conversations")[0].handoff_reason).toMatch(/Sem horários livres/);
@@ -885,7 +917,7 @@ describe("objeção de momento e retomada combinada", () => {
 
   it("topou deixar reservado para janeiro: oferece só horários de janeiro (sem 1º/1) e marca além do limite de 14 dias", async () => {
     const { f, db } = sales();
-    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Boa! Vou te mandar uns horários de janeiro.", time_preference: "primeira semana de janeiro", objection: true }));
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Boa! Vou te mandar uns horários de janeiro.", time_preference: "primeira semana de janeiro", objection: true }));
     let r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("offered");
     const list = texts().find((t) => t.includes("1)"))!;
@@ -951,7 +983,7 @@ describe("objeção de momento e retomada combinada", () => {
     expect(system).toContain("Hoje é segunda-feira, 21/12/2026");
     expect(system).toContain("Retomada JÁ combinada com o cliente: seg. 04/01 (início de janeiro)");
     expect(f.rows("conversations")[0].resume_at).toBe("2027-01-04T12:30:00.000Z");
-    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Claro! Vou te mandar os horários." }));
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Claro! Vou te mandar os horários." }));
     r = await inbound(db, "M2");
     expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("offered");
     expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, resume_note: null });

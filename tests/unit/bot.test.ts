@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botReplySchema, brakeReason, brasiliaClock, dailyLimit, inSendWindow, isOptOut, nextOutboundAt, parseInbound, splitReply, transcript, typingDelayMs } from "@/lib/bot/rules";
+import { botReplySchema, brakeReason, brasiliaClock, dailyLimit, easterSunday, inSendWindow, isNoSendDay, isOptOut, nextOutboundAt, parseInbound, splitReply, transcript, typingDelayMs } from "@/lib/bot/rules";
 import { toToolSchema } from "@/lib/ai/core";
 
 describe("janela de envio (Brasília)", () => {
@@ -26,8 +26,8 @@ describe("aquecimento e intervalo", () => {
   });
   it("intervalo entre 4 e 12 min", () => {
     const now = new Date("2026-12-18T13:00:00Z");
-    expect((nextOutboundAt(now, 0).getTime() - now.getTime()) / 60000).toBe(4);
-    expect((nextOutboundAt(now, 0.999).getTime() - now.getTime()) / 60000).toBe(12);
+    expect((nextOutboundAt(now, 0).getTime() - now.getTime()) / 60000).toBe(10);
+    expect((nextOutboundAt(now, 0.999).getTime() - now.getTime()) / 60000).toBe(20);
   });
   it("freio", () => {
     expect(brakeReason(2, 2)).toBeNull();
@@ -173,5 +173,21 @@ describe("preço só depois de insistir", async () => {
     expect(t).toContain("R$ 5 mil a R$ 20 mil");
     expect(t).toContain("Agentes de IA para WhatsApp: implantação R$ 5 mil a R$ 15 mil; acompanhamento R$ 600 a R$ 2 mil/mês");
     expect(t).toContain("Acompanhamento: sem implantação; acompanhamento R$ 800 a R$ 3 mil/mês");
+  });
+});
+
+describe("feriados (sem envios automáticos)", () => {
+  it.each([[2026, "2026-04-05"], [2027, "2027-03-28"], [2028, "2028-04-16"]])("Páscoa %i = %s", (y, d) =>
+    expect(easterSunday(y).toISOString().slice(0, 10)).toBe(d));
+  it.each([
+    "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-04-21",
+    "2027-05-27", "2027-11-20", "2027-11-30",
+  ])("%s é dia sem envio", (d) => expect(isNoSendDay(d)).toBe(true));
+  it.each(["2026-12-23", "2027-01-04", "2027-02-10", "2027-03-29"])("%s é dia normal", (d) => expect(isNoSendDay(d)).toBe(false));
+  it("janela fecha no feriado e abre no dia útil seguinte", () => {
+    expect(inSendWindow(new Date("2026-12-23T13:00:00Z"))).toBe(true); // qua 10h Brasília
+    expect(inSendWindow(new Date("2026-12-24T13:00:00Z"))).toBe(false); // véspera de Natal
+    expect(inSendWindow(new Date("2026-12-25T13:00:00Z"))).toBe(false); // Natal (sexta)
+    expect(inSendWindow(new Date("2026-12-28T13:00:00Z"))).toBe(true); // seg 10h
   });
 });

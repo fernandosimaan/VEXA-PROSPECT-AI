@@ -301,7 +301,7 @@ describe("primeiro contato automático", () => {
     const s = f.rows("bot_settings")[0];
     expect(s.warmup_started_on).toBe("2026-12-18");
     const gap = (Date.parse(String(s.next_outbound_at)) - WEEKDAY.getTime()) / 60000;
-    expect(gap).toBeGreaterThanOrEqual(4); expect(gap).toBeLessThanOrEqual(12);
+    expect(gap).toBeGreaterThanOrEqual(10); expect(gap).toBeLessThanOrEqual(20);
   });
 
   it("logo depois → espera o intervalo; não manda dois ao mesmo tempo", async () => {
@@ -329,7 +329,7 @@ describe("primeiro contato automático", () => {
     const { f, db } = setup({ companies: [lead({ id: "L1", phone_normalized: "5561900000020" }), lead({ id: "L2", phone_normalized: "5561900000021" }), lead({ id: "L3", phone_normalized: "5561900000022" }), lead({ id: "L4", phone_normalized: "5561900000023" })] });
     uaz.sendText.mockImplementation(async (to: string) => { if (to === OWNER) return "W"; throw new Error("número não existe"); });
     let t = WEEKDAY.getTime();
-    for (let i = 0; i < 3; i++) { expect((await outreachTick(db, new Date(t))).status).toBe("error"); t += 13 * 60_000; }
+    for (let i = 0; i < 3; i++) { expect((await outreachTick(db, new Date(t))).status).toBe("error"); t += 21 * 60_000; }
     expect(f.rows("outreach_messages").every((m) => m.status === "rejected" && String(m.rejected_reason).startsWith("Falha de envio"))).toBe(true);
     const r = await outreachTick(db, new Date(t));
     expect(r.status).toBe("paused");
@@ -609,6 +609,9 @@ describe("ligações no número do bot", () => {
   const call = (id: string, phone = "5561988887777") => ({ EventType: "call", token: "TOKEN", type: "Call", fromMe: false, isGroup: false, sender_pn: `${phone}@s.whatsapp.net`, callState: "offered", event: { CallID: id, Data: { Tag: "offer" } } });
   const log = (id: string) => ({ EventType: "call", token: "TOKEN", type: "CallLog", sender_pn: "5561988887777@s.whatsapp.net", event: { callID: id, isIncoming: true, callResult: 4 } });
   const texts = () => uaz.sendText.mock.calls.map((c) => [c[0], String(c[1])]);
+  // Relógio fixo perto do relógio do banco simulado (a janela de 48 h usa a hora atual)
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-18T14:00:00Z")); });
+  afterEach(() => vi.useRealTimers());
 
   it("1ª ligação: pede para escrever ou mandar áudio, sem chamar a IA nem os sócios", async () => {
     const { f, db } = setup();

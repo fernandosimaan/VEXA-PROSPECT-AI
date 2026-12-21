@@ -13,7 +13,7 @@ CRM ──► UazAPI /send/text (envio) · /message/download (áudio/imagem)
 Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 
 ## Regras de envio (anti-bloqueio)
-- Janela: seg–sex, 9h–12h e 13h–18h (Brasília). Um primeiro contato por vez; intervalo aleatório 4–12 min.
+- Janela: seg–sex, 9h–12h e 13h–18h (Brasília), exceto feriados nacionais, Dia do Evangélico (DF), Carnaval, Sexta-feira Santa, Corpus Christi e vésperas de Natal/Ano-Novo (vale também para as retomadas). Um primeiro contato por vez; intervalo aleatório 10–20 min.
 - Aquecimento: semana 1 até 10/dia, semana 2 até 20/dia, depois o limite configurado (padrão 40).
 - Só celular válido, nota ≥ mínimo (45), sem "não contatar", nunca abordado, sem conversa aberta.
 - Freio: 3 erros de envio seguidos ou 3+ pedidos de "SAIR" no dia → pausa envios e avisa o dono.

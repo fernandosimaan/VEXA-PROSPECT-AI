@@ -16,7 +16,7 @@ export function BotSettingsForm({ s }: { s: S }) {
       <CheckboxField name="replies_enabled" label="Bot responde as conversas" defaultChecked={s.replies_enabled}
         hint="Responde quem escrever para o número do bot (texto, áudio e imagem), contorna até 2 objeções e marca reunião de 30 min no Google Meet. Só chama vocês se o cliente recusar a reunião, pedir uma pessoa ou houver problema." />
       <CheckboxField name="outreach_enabled" label="Primeira mensagem automática para leads" defaultChecked={s.outreach_enabled}
-        hint="Dias úteis 9h–12h e 13h–18h, uma por vez a cada 4–12 min, com aquecimento (10/dia na 1ª semana, 20 na 2ª). Ao ligar, você autoriza a aprovação automática dessas mensagens." />
+        hint="Dias úteis 9h–12h e 13h–18h, sem feriados, uma por vez a cada 10–20 min, com aquecimento (10/dia na 1ª semana, 20 na 2ª). Ao ligar, você autoriza a aprovação automática dessas mensagens." />
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Nota mínima" name="min_score" inputMode="numeric" defaultValue={v("min_score")} error={state.errors?.min_score} />
         <Field label="Limite diário (após aquecimento)" name="daily_limit" inputMode="numeric" defaultValue={v("daily_limit")} error={state.errors?.daily_limit} />

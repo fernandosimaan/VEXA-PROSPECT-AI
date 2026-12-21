@@ -15,10 +15,36 @@ export function brasiliaClock(now: Date): { weekday: number; minutes: number; da
   return { weekday, minutes: hour * 60 + Number(parts.minute), date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
-/** Janela de primeiros contatos: seg–sex, 9h–12h e 13h–18h (Brasília). */
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano). */
+export function easterSunday(year: number): Date {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/**
+ * Dias sem envio automático: feriados nacionais, Dia do Evangélico (DF), Carnaval, Sexta-feira Santa,
+ * Corpus Christi e as vésperas de Natal e Ano-Novo (pouca gente atende).
+ */
+export function noSendDays(year: number): Set<string> {
+  const fixed = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "11-30", "12-24", "12-25", "12-31"];
+  const easter = easterSunday(year).getTime();
+  const shift = (days: number) => iso(new Date(easter + days * 86_400_000));
+  return new Set([...fixed.map((md) => `${year}-${md}`), shift(-48), shift(-47), shift(-2), shift(60)]);
+}
+
+export function isNoSendDay(date: string): boolean {
+  return noSendDays(Number(date.slice(0, 4))).has(date);
+}
+
+/** Janela de envios automáticos (primeiro contato e retomadas): seg–sex, 9h–12h e 13h–18h (Brasília), exceto feriados. */
 export function inSendWindow(now: Date): boolean {
-  const { weekday, minutes } = brasiliaClock(now);
-  if (weekday < 1 || weekday > 5) return false;
+  const { weekday, minutes, date } = brasiliaClock(now);
+  if (weekday < 1 || weekday > 5 || isNoSendDay(date)) return false;
   return (minutes >= 9 * 60 && minutes < 12 * 60) || (minutes >= 13 * 60 && minutes < 18 * 60);
 }
 
@@ -31,9 +57,9 @@ export function dailyLimit(warmupStartedOn: string | null, today: string, config
   return configured;
 }
 
-/** Próximo envio: intervalo aleatório entre 4 e 12 minutos. */
+/** Próximo envio: intervalo aleatório entre 10 e 20 minutos (o n8n confere a cada 5 min). */
 export function nextOutboundAt(now: Date, rand = Math.random()): Date {
-  const minutes = 4 + Math.floor(rand * 9); // 4..12
+  const minutes = 10 + Math.floor(rand * 11); // 10..20
   return new Date(now.getTime() + minutes * 60_000);
 }
 

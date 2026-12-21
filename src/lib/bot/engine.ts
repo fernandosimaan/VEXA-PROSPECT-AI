@@ -357,7 +357,7 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   if (s.paused_reason) return { status: "paused", reason: s.paused_reason };
   if (!s.enabled_by) return { status: "skipped", reason: "sem administrador responsável pela aprovação automática" };
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
-  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h)" };
+  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h, sem feriados)" };
   if (s.next_outbound_at && new Date(s.next_outbound_at) > now) return { status: "skipped", reason: "aguardando intervalo" };
 
   const today = brasiliaClock(now).date;
@@ -449,7 +449,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
   const s = await settingsOf(db);
   if (!s.replies_enabled) return { status: "skipped", reason: "respostas do bot desligadas" };
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
-  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h)" };
+  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h, sem feriados)" };
 
   const { data: convs } = await db.from("conversations")
     .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at")

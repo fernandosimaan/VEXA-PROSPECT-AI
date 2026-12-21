@@ -11,6 +11,7 @@ export const INTEREST_LABEL: Record<string, string> = { none: "sem interesse", l
 export type ConversationRow = {
   id: string; phone: string; status: string; interest: string | null; summary: string | null; discovery: unknown;
   resume_at: string | null; resume_note: string | null; last_inbound_at: string | null; last_outbound_at: string | null;
+  bot_paused_until?: string | null;
   meeting: { starts_at: string; status: string } | null;
 };
 
@@ -28,6 +29,9 @@ export function conversationCard(c: ConversationRow, now = new Date()) {
     facts: discoveryLines(mergeDiscovery(c.discovery)).map((l) => l.slice(2)),
     summary: c.summary?.trim() || null,
     meeting: meetingAhead ? `Reunião marcada: ${formatSlot(new Date(meetingAhead.starts_at))}` : null,
+    pause: c.status === "human" && c.bot_paused_until && new Date(c.bot_paused_until) > now
+      ? `Vocês responderam · o bot volta sozinho em ${formatSlot(new Date(c.bot_paused_until))} se ninguém da equipe mandar mais nada`
+      : null,
     resume: c.resume_at && c.status === "bot"
       ? `Pediu para conversar depois · o bot volta em ${formatSlot(new Date(c.resume_at))}${c.resume_note ? ` (${c.resume_note.split(" — ")[0]})` : ""}`
       : null,

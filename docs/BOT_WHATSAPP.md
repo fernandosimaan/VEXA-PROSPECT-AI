@@ -70,6 +70,18 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.
 - Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
 
+## Equipe respondendo no número do bot (D-082)
+- Mensagem mandada pelo **celular** no número do bot chega pelo webhook com `fromMe: true` e `wasSentByApi: false` (formato real
+  conferido nas execuções do WF06 de 21/12). O CRM grava na conversa como "Equipe Vexa (humano)"; **áudio é transcrito** pelo
+  Gemini (sem custo) para o bot saber o que foi dito; vai também para o histórico da empresa.
+- O bot **pausa** (`conversations.bot_paused_until`) por `bot_settings.human_pause_hours` (padrão **2 h**, 1–72 h, em Configuração).
+  Cada nova mensagem da equipe (celular ou CRM) recomeça a contagem. Durante a pausa, mensagens do cliente avisam os sócios.
+- **Volta sozinho**: vencido o prazo sem mensagem da equipe, a rotina (WF07, a cada 15 min) devolve a conversa ao bot e ele
+  responde quem ficou esperando; se o cliente escrever depois do prazo, o bot já responde na hora.
+- Exceções: **"Assumir"** no CRM pausa sem prazo (só volta com "Devolver ao bot", que também responde quem esperava);
+  conversa **começada pela equipe** no celular (número novo) fica com vocês sem prazo; quem pediu para sair continua fora.
+- O que saiu pela API (bot, resposta pelo CRM) é ignorado no webhook (já está registrado).
+
 ## Playbook de vendas do bot (D-079)
 Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSystemPrompt` em `src/lib/bot/rules.ts`).
 - **Escutar mais do que falar** (Gong: vendedores que fecham perguntam menos — 15–16 perguntas contra ~20 nos negócios perdidos):

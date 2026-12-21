@@ -26,7 +26,22 @@ describe("responder o cliente pelo CRM", () => {
     expect(await sendManualMessageAction({}, fd("  Oi, aqui é da equipe Vexa!  "))).toEqual({ ok: true });
     expect(h.sendText).toHaveBeenCalledWith("5561988887777", "Oi, aqui é da equipe Vexa!", 800);
     expect(f.rows("conversation_messages")[0]).toMatchObject({ direction: "outbound", sent_by: "human", external_id: "EXT1", processed: true });
-    expect(f.rows("conversations")[0]).toMatchObject({ status: "human", handoff_reason: "Assumida manualmente no CRM" });
+    const conv = f.rows("conversations")[0];
+    expect(conv).toMatchObject({ status: "human", handoff_reason: "A equipe respondeu pelo CRM", followup_count: 0 });
+    // pausa com prazo: 2 h (padrão) a partir de agora; o bot volta sozinho se a equipe não responder mais
+    const ms = new Date(String(conv.bot_paused_until)).getTime() - Date.now();
+    expect(ms).toBeGreaterThan(2 * 3_600_000 - 60_000);
+    expect(ms).toBeLessThanOrEqual(2 * 3_600_000);
+  });
+  it("usa as horas configuradas e respeita 'Assumir' (sem prazo)", async () => {
+    const f = fakeSupabase({ conversations: [{ id: ID, phone: "5561988887777", status: "bot", company_id: null }], bot_settings: [{ id: true, human_pause_hours: 6 }], conversation_messages: [] });
+    h.db = f.client;
+    await sendManualMessageAction({}, fd("oi"));
+    const ms = new Date(String(f.rows("conversations")[0].bot_paused_until)).getTime() - Date.now();
+    expect(Math.round(ms / 3_600_000)).toBe(6);
+    const held = setup({ status: "human", handoff_reason: "Assumida manualmente no CRM", bot_paused_until: null });
+    await sendManualMessageAction({}, fd("oi de novo"));
+    expect(held.rows("conversations")[0]).toMatchObject({ status: "human", handoff_reason: "Assumida manualmente no CRM", bot_paused_until: null });
   });
   it("não envia: sem sessão, texto vazio, contato que pediu para sair, WhatsApp não configurado", async () => {
     setup({});

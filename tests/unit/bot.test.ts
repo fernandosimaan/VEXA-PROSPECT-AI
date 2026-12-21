@@ -44,19 +44,25 @@ describe("saída (não contatar)", () => {
 
 describe("webhook da UazAPI", () => {
   const base = { token: "tk", chat: { wa_chatid: "5561999990000@s.whatsapp.net" }, message: { messageid: "M1", text: "Olá", messageType: "conversation", fromMe: false } };
-  it("texto", () => expect(parseInbound(base)).toEqual({ instanceToken: "tk", phone: "5561999990000", messageId: "M1", kind: "text", text: "Olá", isGroup: false }));
+  it("texto", () => expect(parseInbound(base)).toEqual({ instanceToken: "tk", phone: "5561999990000", messageId: "M1", kind: "text", text: "Olá", isGroup: false, fromTeam: false }));
   it("áudio e imagem", () => {
     expect(parseInbound({ ...base, message: { ...base.message, text: "", messageType: "AudioMessage", mediaType: "ptt" } })?.kind).toBe("audio");
     expect(parseInbound({ ...base, message: { ...base.message, text: "", messageType: "ImageMessage" } })?.kind).toBe("image");
   });
-  it("ignora enviadas por nós, grupos, reações e texto vazio", () => {
-    expect(parseInbound({ ...base, message: { ...base.message, fromMe: true } })?.kind).toBe("ignore");
+  it("ignora o que saiu pela API (bot/CRM), grupos, reações e texto vazio", () => {
+    expect(parseInbound({ ...base, message: { ...base.message, fromMe: true, wasSentByApi: true } })?.kind).toBe("ignore");
     expect(parseInbound({ ...base, message: { ...base.message, wasSentByApi: true } })?.kind).toBe("ignore");
     expect(parseInbound({ ...base, chat: { wa_chatid: "123@g.us" } })?.kind).toBe("ignore");
     expect(parseInbound({ ...base, message: { ...base.message, messageType: "ReactionMessage" } })?.kind).toBe("ignore");
     expect(parseInbound({ ...base, message: { ...base.message, text: "  " } })?.kind).toBe("ignore");
   });
   it("sem id → nulo", () => expect(parseInbound({ chat: {} })).toBeNull());
+  it("mensagem da equipe pelo celular (fromMe, não pela API): texto e áudio marcados como da equipe (formato real do Orkesio)", () => {
+    expect(parseInbound({ ...base, message: { ...base.message, fromMe: true, wasSentByApi: false } })).toMatchObject({ kind: "text", fromTeam: true, phone: "5561999990000" });
+    expect(parseInbound({ ...base, message: { ...base.message, text: "", fromMe: true, wasSentByApi: false, messageType: "AudioMessage", mediaType: "ptt", type: "media" } }))
+      .toMatchObject({ kind: "audio", fromTeam: true });
+    expect(parseInbound({ ...base, message: { ...base.message, fromMe: true, messageType: "ReactionMessage" } })).toMatchObject({ kind: "ignore", fromTeam: false });
+  });
 });
 
 describe("resposta", () => {

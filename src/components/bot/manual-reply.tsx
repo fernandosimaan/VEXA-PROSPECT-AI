@@ -7,7 +7,7 @@ import type { FormState } from "@/lib/auth/validation";
 import { FormAlert, SubmitButton } from "@/components/ui/form";
 
 /** Caixa para responder o cliente pelo CRM. Enter envia, Shift+Enter quebra linha. */
-export function ManualReply({ conversationId, botActive }: { conversationId: string; botActive: boolean }) {
+export function ManualReply({ conversationId, botActive, pauseHours = 2 }: { conversationId: string; botActive: boolean; pauseHours?: number }) {
   const [state, run] = useActionState<FormState, FormData>(sendManualMessageAction, {});
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
@@ -21,7 +21,7 @@ export function ManualReply({ conversationId, botActive }: { conversationId: str
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ref.current?.requestSubmit(); } }}
         className="w-full resize-y rounded-lg border border-line px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted">{botActive ? "Ao enviar, o bot pausa nesta conversa." : "Sai pelo número do bot. Sem custo de IA."}</p>
+        <p className="text-xs text-muted">{botActive ? `Ao enviar, o bot pausa e volta sozinho após ${pauseHours} h sem resposta de vocês.` : "Sai pelo número do bot. Sem custo de IA."}</p>
         <SubmitButton size="sm" pendingText="Enviando…">Enviar</SubmitButton>
       </div>
     </form>

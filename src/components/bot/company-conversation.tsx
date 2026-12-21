@@ -26,6 +26,7 @@ export async function CompanyConversationCard({ companyId }: { companyId: string
         </div>
         {main.meeting && <p className="text-sm font-medium text-emerald-700">{main.meeting}</p>}
         {main.resume && <p className="text-sm text-brand-700">{main.resume}</p>}
+        {main.pause && <p className="text-sm text-amber-700">{main.pause}</p>}
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted">O que o cliente contou do negócio</p>
           {main.facts.length

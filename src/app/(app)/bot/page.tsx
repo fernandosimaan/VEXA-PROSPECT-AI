@@ -84,7 +84,7 @@ async function Content() {
                         <Badge tone={st.tone}>{st.label}</Badge>
                         {c.interest && <span className="text-xs text-muted">interesse {INTEREST[c.interest] ?? c.interest}</span>}
                       </div>
-                      {(c.handoff_reason && c.status === "human") && <p className="mt-0.5 text-xs text-amber-700">{c.handoff_reason}</p>}
+                      {(c.handoff_reason && c.status === "human") && <p className="mt-0.5 text-xs text-amber-700">{c.handoff_reason}{c.bot_paused_until && new Date(c.bot_paused_until) > new Date() ? ` · o bot volta em ${formatSlot(new Date(c.bot_paused_until))}` : ""}</p>}
                       {(c.resume_at && c.status === "bot") && <p className="mt-0.5 text-xs text-brand-700">Pediu para conversar depois · o bot volta em {formatSlot(new Date(c.resume_at)).split(" às ")[0]}</p>}
                       {c.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{c.summary}</p>}
                     </div>

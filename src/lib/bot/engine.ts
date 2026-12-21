@@ -16,6 +16,7 @@ import {
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
+  MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -42,7 +43,7 @@ async function saveOutbound(db: Db, conversationId: string, text: string, extern
 }
 
 // ---------------------------------------------------------------- entrada
-export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opted_out" | "unauthorized" | "call"; conversation_id?: string; message_id?: string; reason?: string };
+export type InboundResult = { status: "stored" | "ignored" | "duplicate" | "opted_out" | "unauthorized" | "call" | "team_message"; conversation_id?: string; message_id?: string; reason?: string };
 
 /**
  * Qual empresa é dona deste número? Regra conservadora (evita misturar empresas):
@@ -84,17 +85,23 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
   if (!p) return { status: "ignored", reason: "payload sem chat/mensagem" };
   if (!tokenOk(p.instanceToken)) return { status: "unauthorized" };
   if (p.kind === "ignore" || !/^\d{10,15}$/.test(p.phone)) return { status: "ignored", reason: "não é mensagem de contato" };
+  if (p.fromTeam) return recordTeamMessage(db, p);
   const s = await settingsOf(db);
 
-  let { data: conv } = await db.from("conversations").select("id, company_id, status, last_inbound_at").in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
+  let { data: conv } = await db.from("conversations").select("id, company_id, status, last_inbound_at, bot_paused_until").in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
   if (!conv) {
     const link = await resolveCompany(db, p.phone, partnerPhones(s));
     const { data: created } = await db.from("conversations")
       .insert({ phone: p.phone, company_id: link.companyId, summary: link.companyId ? null : `Sem vínculo com empresa (${link.reason}).` })
-      .select("id, company_id, status, last_inbound_at").single();
+      .select("id, company_id, status, last_inbound_at, bot_paused_until").single();
     conv = created;
   }
   if (!conv) return { status: "ignored", reason: "falha ao abrir conversa" };
+  // a equipe parou de responder e a pausa venceu: o bot volta e responde esta mensagem
+  if (conv.status === "human" && conv.bot_paused_until && new Date(conv.bot_paused_until) <= new Date()) {
+    await db.from("conversations").update({ status: "bot", bot_paused_until: null, handoff_reason: null }).eq("id", conv.id);
+    conv = { ...conv, status: "bot", bot_paused_until: null };
+  }
 
   const { data: msg, error } = await db.from("conversation_messages").insert({
     conversation_id: conv.id, direction: "inbound", kind: p.kind, content: p.text || null, external_id: p.messageId, sent_by: "contact",
@@ -127,6 +134,90 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
     return { status: "opted_out", conversation_id: conv.id };
   }
   return { status: "stored", conversation_id: conv.id, message_id: p.messageId };
+}
+
+// ---------------------------------------------------------------- equipe respondeu pelo celular
+const HOUR = 3_600_000;
+
+/** Pausa com prazo, a partir de agora. */
+export const pauseUntil = (hours: number | null | undefined, now = new Date()) => new Date(now.getTime() + (hours ?? 2) * HOUR).toISOString();
+
+/**
+ * Alguém da equipe respondeu pelo celular, no número do bot: grava a mensagem na conversa (áudio vira texto) e pausa o bot.
+ * A pausa vale `human_pause_hours` a partir da última mensagem da equipe; vencida, o bot volta sozinho.
+ * "Assumir" no CRM continua sem prazo; quem pediu para sair continua fora; conversa começada pelo celular fica com vocês.
+ */
+async function recordTeamMessage(db: Db, p: Inbound): Promise<InboundResult> {
+  const { data: known } = await db.from("conversation_messages").select("id").eq("external_id", p.messageId).maybeSingle();
+  if (known) return { status: "duplicate" };
+  const s = await settingsOf(db);
+  const now = new Date();
+  let { data: conv } = await db.from("conversations").select("id, company_id, status, handoff_reason, bot_paused_until")
+    .in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
+  if (!conv) {
+    const link = await resolveCompany(db, p.phone, partnerPhones(s));
+    const { data: created } = await db.from("conversations").insert({
+      phone: p.phone, company_id: link.companyId, status: "human", handoff_reason: "Conversa iniciada pela equipe no celular",
+      summary: link.companyId ? null : `Sem vínculo com empresa (${link.reason}).`,
+    }).select("id, company_id, status, handoff_reason, bot_paused_until").single();
+    conv = created;
+  }
+  if (!conv) return { status: "ignored", reason: "falha ao abrir conversa" };
+
+  const content = p.kind === "audio" ? await transcribeTeamAudio(db, p.messageId, conv.company_id) : (p.text || null);
+  const { error } = await db.from("conversation_messages").insert({
+    conversation_id: conv.id, direction: "outbound", kind: p.kind, content, external_id: p.messageId, processed: true, sent_by: "human",
+  });
+  if (error?.code === "23505") return { status: "duplicate", conversation_id: conv.id };
+  if (error) return { status: "ignored", reason: "falha ao gravar" };
+
+  const manualHold = conv.status === "human" && !conv.bot_paused_until && conv.handoff_reason === MANUAL_HOLD_REASON;
+  const pause = conv.status === "opted_out" || manualHold || (conv.status === "human" && conv.handoff_reason === "Conversa iniciada pela equipe no celular")
+    ? {}
+    : { status: "human", bot_paused_until: pauseUntil(s.human_pause_hours, now), handoff_reason: "A equipe respondeu pelo celular" };
+  await db.from("conversations").update({
+    ...pause, last_outbound_at: now.toISOString(), followup_count: 0, offered_slots: null, offered_at: null,
+  }).eq("id", conv.id);
+  if (conv.company_id) {
+    await db.from("interactions").insert({
+      company_id: conv.company_id, channel: "whatsapp", type: "message", direction: "outbound",
+      content: (content ?? (p.kind === "audio" ? "[áudio da equipe]" : `[${p.kind}]`)).slice(0, 2000),
+    });
+  }
+  return { status: "team_message", conversation_id: conv.id, message_id: p.messageId };
+}
+
+/** Transcreve o áudio que a equipe mandou (Gemini, sem custo). Falhou → grava sem texto (aparece como [áudio]). */
+async function transcribeTeamAudio(db: Db, messageId: string, companyId: string | null): Promise<string | null> {
+  try {
+    const file = await downloadMedia(messageId);
+    if (!file) return null;
+    const ai = await runAi({
+      task: "bot_reply", system: TRANSCRIBE_SYSTEM, prompt: "Transcreva o áudio anexo.", attachments: [file],
+      schema: transcriptionSchema, toolName: "transcrever_audio", toolDescription: "Transcrição do áudio da equipe.", maxTokens: 800, companyId,
+    }, db);
+    return ai.data.text;
+  } catch { return null; }
+}
+
+/**
+ * O bot volta a uma conversa que estava com a equipe e, se o cliente ficou esperando, responde agora.
+ * Usado quando a pausa vence (rotina) e quando alguém clica em "Devolver ao bot".
+ */
+export async function wakeBot(db: Db, conversationId: string): Promise<ProcessResult | { status: "woke" }> {
+  const { data: c } = await db.from("conversations").select("id, status, last_inbound_at, last_outbound_at").eq("id", conversationId).maybeSingle();
+  if (!c || c.status === "opted_out") return { status: "skipped", reason: "conversa indisponível" };
+  await db.from("conversations").update({ status: "bot", bot_paused_until: null, handoff_reason: null }).eq("id", c.id);
+  if (!c.last_inbound_at || (c.last_outbound_at && c.last_inbound_at <= c.last_outbound_at)) return { status: "woke" };
+  // mensagens do cliente depois da nossa última (relógio do banco nos dois lados): ficaram sem resposta durante a pausa
+  const { data: lastOut } = await db.from("conversation_messages").select("created_at")
+    .eq("conversation_id", c.id).eq("direction", "outbound").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: waiting } = await db.from("conversation_messages").select("id, external_id")
+    .eq("conversation_id", c.id).eq("direction", "inbound").gte("created_at", lastOut?.created_at ?? "1970-01-01T00:00:00Z").order("created_at");
+  const last = waiting?.at(-1);
+  if (!waiting?.length || !last?.external_id) return { status: "woke" };
+  await db.from("conversation_messages").update({ processed: false }).in("id", waiting.map((w) => w.id));
+  return processConversation(db, c.id, last.external_id);
 }
 
 // ---------------------------------------------------------------- resposta
@@ -483,7 +574,7 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
 }
 
 // ---------------------------------------------------------------- retomada de contato
-export type FollowupResult = { status: "sent" | "skipped" | "error"; reason?: string; company?: string; closed?: number };
+export type FollowupResult = { status: "sent" | "skipped" | "error"; reason?: string; company?: string; closed?: number; woke?: number };
 
 /**
  * Retoma conversas em que o cliente parou de responder (no máximo uma mensagem por chamada).
@@ -494,7 +585,14 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
   const s = await settingsOf(db);
   if (!s.replies_enabled) return { status: "skipped", reason: "respostas do bot desligadas" };
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
-  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h, sem feriados)" };
+
+  // 0) a equipe parou de responder e a pausa venceu: o bot volta sozinho (e responde quem ficou esperando)
+  const { data: expired } = await db.from("conversations").select("id")
+    .eq("status", "human").not("bot_paused_until", "is", null).lte("bot_paused_until", now.toISOString()).order("bot_paused_until").limit(10);
+  let woke = 0;
+  for (const c of expired ?? []) { await wakeBot(db, c.id); woke++; }
+
+  if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h, sem feriados)", woke };
 
   // 1) retomadas combinadas que venceram ("me chama em janeiro"): têm prioridade e não ocupam a fila das outras
   const { data: due } = await db.from("conversations")

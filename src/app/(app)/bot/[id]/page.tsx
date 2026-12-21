@@ -36,7 +36,8 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
   if (!uuidSchema.safeParse(id).success) notFound();
   const data = await getConversation(id);
   if (!data) notFound();
-  const { conv, messages } = data;
+  const { conv, messages, pauseHours } = data;
+  const pausedUntil = conv.status === "human" && conv.bot_paused_until && new Date(conv.bot_paused_until) > new Date() ? new Date(conv.bot_paused_until) : null;
   const st = STATUS[conv.status] ?? STATUS.bot;
   const action = (status: string, label: string) => (
     <form action={setConversationStatusAction}>
@@ -71,8 +72,14 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
               {conv.resume_note ? ` (${conv.resume_note})` : ""}.{conv.status !== "bot" ? " Só vale com a conversa devolvida ao bot." : ""}
             </p>
           )}
+          {pausedUntil && (
+            <p className="text-sm text-amber-700">
+              <span className="font-medium">Bot pausado:</span> vocês responderam; ele volta sozinho em {formatSlot(pausedUntil)} se vocês não mandarem mais nada (cada mensagem de vocês recomeça os {pauseHours} h).
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {conv.status === "bot" && action("human", "Assumir (pausar o bot)")}
+            {pausedUntil && action("human", "Manter com vocês (sem prazo)")}
             {(conv.status === "human" || conv.status === "closed") && action("bot", "Devolver ao bot")}
             {conv.status !== "closed" && conv.status !== "opted_out" && action("closed", "Encerrar")}
             {conv.company && <Link href={`/empresas/${conv.company.id}`} className={btn}>Ver empresa</Link>}
@@ -91,7 +98,7 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
         {messages.length === 0 && <li className="text-sm text-muted">Sem mensagens.</li>}
       </ul>
       {conv.status !== "opted_out"
-        ? <ManualReply conversationId={conv.id} botActive={conv.status === "bot"} />
+        ? <ManualReply conversationId={conv.id} botActive={conv.status === "bot"} pauseHours={pauseHours} />
         : <p className="text-sm text-muted">Este contato pediu para não receber mensagens.</p>}
       <AutoRefresh />
     </div>

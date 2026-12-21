@@ -16,7 +16,7 @@ vi.mock("@/lib/agenda/google", () => {
   return { ...gcal, GoogleError };
 });
 
-import { followupTick, handleInbound, meetingReminderTick, outreachTick, partnerPhones, processConversation, resolveCompany } from "@/lib/bot/engine";
+import { followupTick, handleInbound, meetingReminderTick, outreachTick, partnerPhones, processConversation, resolveCompany, wakeBot } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
 
 const OWNER = "5561999990001";
@@ -118,8 +118,7 @@ describe("entrada (webhook)", () => {
     expect(f.rows("conversations")).toHaveLength(0);
   });
   it.each([
-    ["enviada por nós", { fromMe: true }],
-    ["enviada pela API", { wasSentByApi: true }],
+    ["enviada pela API (bot/CRM)", { wasSentByApi: true, fromMe: true }],
     ["reação", { messageType: "ReactionMessage" }],
   ])("ignora %s", async (_n, extra) => {
     const { f, db } = setup();
@@ -1021,5 +1020,100 @@ describe("objeção de momento e retomada combinada", () => {
     ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Ficou alguma dúvida?" }, logId: "L1" });
     expect(await followupTick(db, new Date("2026-12-21T10:07:00-03:00"))).toMatchObject({ status: "sent" });
     expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561988880000"]);
+  });
+});
+
+// ================================================================ equipe respondeu pelo celular
+describe("equipe responde pelo celular no número do bot", () => {
+  const PHONE = "5561988887777";
+  const team = (id: string, text = "Oi! Aqui é o Fernando, da Vexa.", extra: Record<string, unknown> = {}) => wh(PHONE, id, text, { fromMe: true, wasSentByApi: false, ...extra });
+  const conv = (o: Record<string, unknown> = {}) => ({ id: "cv", phone: PHONE, status: "bot", company_id: "b", last_inbound_at: "2026-12-21T13:00:47Z", last_outbound_at: "2026-12-21T13:01:35Z", followup_count: 1, offered_slots: ["2026-12-22T12:00:00.000Z"], ...o });
+  const base = (extra: Record<string, Record<string, unknown>[]> = {}) => setup({ companies: [{ id: "b", name: "OdontoMaxx", phone_normalized: PHONE }], conversations: [conv()], ...extra });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-21T10:02:00-03:00")); });
+  afterEach(() => vi.useRealTimers());
+
+  it("texto: grava como mensagem da equipe, pausa o bot por 2 h, limpa horários e não chama a IA", async () => {
+    const { f, db } = base();
+    expect(await handleInbound(db, team("P1"))).toMatchObject({ status: "team_message", conversation_id: "cv" });
+    expect(f.rows("conversation_messages")[0]).toMatchObject({ direction: "outbound", sent_by: "human", kind: "text", content: "Oi! Aqui é o Fernando, da Vexa.", external_id: "P1", processed: true });
+    expect(f.rows("conversations")[0]).toMatchObject({ status: "human", bot_paused_until: "2026-12-21T15:02:00.000Z", handoff_reason: "A equipe respondeu pelo celular", followup_count: 0, offered_slots: null });
+    expect(f.rows("interactions").at(-1)).toMatchObject({ direction: "outbound", content: "Oi! Aqui é o Fernando, da Vexa." });
+    expect(ai.runAi).not.toHaveBeenCalled();
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+
+  it("áudio: transcreve (Gemini) e guarda o texto para o bot saber o que foi dito", async () => {
+    const { f, db } = base();
+    ai.runAi.mockResolvedValueOnce({ data: { text: "Oi doutor, é o Fernando. Queria entender como funciona a agenda aí." }, logId: "T1" });
+    expect((await handleInbound(db, team("P2", "", { messageType: "AudioMessage", mediaType: "ptt", type: "media" }))).status).toBe("team_message");
+    expect(uaz.downloadMedia).toHaveBeenCalledWith("P2");
+    expect(f.rows("conversation_messages")[0]).toMatchObject({ kind: "audio", sent_by: "human", content: "Oi doutor, é o Fernando. Queria entender como funciona a agenda aí." });
+  });
+
+  it("cada mensagem da equipe recomeça a contagem; horas configuráveis", async () => {
+    const { f, db } = base({ bot_settings: [settings({ human_pause_hours: 6 })] });
+    await handleInbound(db, team("P1"));
+    vi.setSystemTime(new Date("2026-12-21T11:30:00-03:00"));
+    await handleInbound(db, team("P2", "Pode me mandar uma foto da recepção?"));
+    expect(f.rows("conversations")[0].bot_paused_until).toBe("2026-12-21T20:30:00.000Z");
+  });
+
+  it("não muda: 'Assumir' (sem prazo), quem pediu para sair, mensagem já registrada; conversa começada pelo celular fica com vocês", async () => {
+    const held = base({ conversations: [conv({ status: "human", handoff_reason: "Assumida manualmente no CRM", bot_paused_until: null })] });
+    await handleInbound(held.db, team("P1"));
+    expect(held.f.rows("conversations")[0]).toMatchObject({ status: "human", bot_paused_until: null, handoff_reason: "Assumida manualmente no CRM" });
+    const out = base({ conversations: [conv({ status: "opted_out" })] });
+    await handleInbound(out.db, team("P1"));
+    expect(out.f.rows("conversations")[0]).toMatchObject({ status: "opted_out" });
+    const dup = base({ conversation_messages: [{ conversation_id: "cv", direction: "outbound", external_id: "P1", sent_by: "bot", content: "x" }] });
+    expect((await handleInbound(dup.db, team("P1"))).status).toBe("duplicate");
+    expect(dup.f.rows("conversations")[0].status).toBe("bot");
+    const fresh = setup();
+    await handleInbound(fresh.db, team("P9"));
+    expect(fresh.f.rows("conversations")[0]).toMatchObject({ status: "human", handoff_reason: "Conversa iniciada pela equipe no celular" });
+    expect(fresh.f.rows("conversations")[0].bot_paused_until ?? null).toBeNull();
+  });
+
+  it("cliente escreve durante a pausa: o bot não responde e avisa os sócios; depois do prazo, responde sozinho", async () => {
+    const { f, db } = base();
+    await handleInbound(db, team("P1"));
+    vi.setSystemTime(new Date("2026-12-21T10:30:00-03:00"));
+    let r = await handleInbound(db, wh(PHONE, "C1", "Quanto custa?"));
+    expect(r.status).toBe("stored");
+    expect((await processConversation(db, "cv", "C1")).status).toBe("skipped");
+    expect(uaz.sendText.mock.calls.some((c) => c[0] === OWNER && String(c[1]).includes("Quanto custa?"))).toBe(true);
+    // pausa vence (12:02) sem a equipe responder: a próxima mensagem do cliente já é com o bot
+    vi.setSystemTime(new Date("2026-12-21T12:10:00-03:00"));
+    r = await handleInbound(db, wh(PHONE, "C2", "?"));
+    expect(f.rows("conversations")[0]).toMatchObject({ status: "bot", bot_paused_until: null });
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Depende do tamanho da operação. Hoje quantas mensagens chegam por dia aí?" }));
+    expect((await processConversation(db, "cv", "C2")).status).toBe("replied");
+    expect(String(ai.runAi.mock.calls.at(-1)![0].prompt)).toContain("Equipe Vexa (humano): Oi! Aqui é o Fernando, da Vexa.");
+  });
+
+  it("rotina: pausa vencida → o bot volta e responde quem ficou esperando; sem cliente esperando, só volta", async () => {
+    const { f, db } = base();
+    await handleInbound(db, team("P1"));
+    vi.setSystemTime(new Date("2026-12-21T10:40:00-03:00"));
+    await handleInbound(db, wh(PHONE, "C1", "E como funciona?"));
+    await processConversation(db, "cv", "C1"); // pausado: não responde
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Funciona assim: o agente responde na hora e organiza a agenda. Hoje quem atende o WhatsApp aí?" }));
+    expect(await followupTick(db, new Date("2026-12-21T12:07:00-03:00"))).toMatchObject({ woke: 1 });
+    expect(f.rows("conversations")[0].status).toBe("bot");
+    expect(uaz.sendText.mock.calls.some((c) => c[0] === PHONE && String(c[1]).startsWith("Funciona assim"))).toBe(true);
+
+    const quiet = base();
+    await handleInbound(quiet.db, team("P1"));
+    const before = uaz.sendText.mock.calls.length;
+    expect((await wakeBot(quiet.db, "cv")).status).toBe("woke");
+    expect(quiet.f.rows("conversations")[0]).toMatchObject({ status: "bot", bot_paused_until: null, handoff_reason: null });
+    expect(uaz.sendText.mock.calls.length).toBe(before);
+  });
+
+  it("prompt avisa a IA sobre as mensagens da equipe", async () => {
+    const { db } = base({ conversations: [conv({ status: "bot" })] });
+    await handleInbound(db, wh(PHONE, "C1", "oi"));
+    await processConversation(db, "cv", "C1");
+    expect(String(ai.runAi.mock.calls[0][0].system)).toContain("Equipe Vexa (humano)\" foram escritas por alguém da nossa equipe");
   });
 });

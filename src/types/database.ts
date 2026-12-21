@@ -480,6 +480,7 @@ export type Database = {
           daily_limit: number
           differentials: string
           enabled_by: string | null
+          human_pause_hours: number
           id: boolean
           min_score: number
           next_outbound_at: string | null
@@ -498,6 +499,7 @@ export type Database = {
           daily_limit?: number
           differentials?: string
           enabled_by?: string | null
+          human_pause_hours?: number
           id?: boolean
           min_score?: number
           next_outbound_at?: string | null
@@ -515,6 +517,7 @@ export type Database = {
           daily_limit?: number
           differentials?: string
           enabled_by?: string | null
+          human_pause_hours?: number
           id?: boolean
           min_score?: number
           next_outbound_at?: string | null
@@ -855,6 +858,7 @@ export type Database = {
       }
       conversations: {
         Row: {
+          bot_paused_until: string | null
           company_id: string | null
           created_at: string
           discovery: NonNullable<Json>
@@ -883,6 +887,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bot_paused_until?: string | null
           company_id?: string | null
           created_at?: string
           discovery?: NonNullable<Json>
@@ -910,6 +915,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          bot_paused_until?: string | null
           company_id?: string | null
           created_at?: string
           discovery?: NonNullable<Json>

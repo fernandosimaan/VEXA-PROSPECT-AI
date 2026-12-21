@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
-import { phoneSchema } from "@/lib/bot/rules";
+import { MANUAL_HOLD_REASON, phoneSchema } from "@/lib/bot/rules";
+import { pauseUntil, wakeBot } from "@/lib/bot/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendText, uazConfigured } from "@/lib/bot/uazapi";
 
@@ -17,6 +18,7 @@ const settingsSchema = z.object({
   daily_limit: z.coerce.number().int().min(1, "Mínimo 1.").max(200, "Máximo 200."),
   notify_phones: z.array(phoneSchema).max(5, "No máximo 5 números."),
   price_reveal_after: z.coerce.number().int().min(2, "Entre 2 e 10.").max(10, "Entre 2 e 10."),
+  human_pause_hours: z.coerce.number().int("Use horas inteiras.").min(1, "Entre 1 e 72 horas.").max(72, "Entre 1 e 72 horas."),
   differentials: z.string().trim().min(10, "Descreva ao menos um diferencial.").max(2000, "Máximo de 2000 caracteres."),
 });
 
@@ -29,6 +31,7 @@ export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promis
     min_score: String(fd.get("min_score") ?? ""), daily_limit: String(fd.get("daily_limit") ?? ""),
     differentials: String(fd.get("differentials") ?? ""),
     price_reveal_after: String(fd.get("price_reveal_after") ?? "3"),
+    human_pause_hours: String(fd.get("human_pause_hours") ?? "2"),
     notify_phones: [...new Set(String(fd.get("notify_phones") ?? "").split(/[,;\n]/).map((x) => x.replace(/\D/g, "")).filter(Boolean))],
   };
   const parsed = settingsSchema.safeParse(values);
@@ -74,7 +77,13 @@ export async function setConversationStatusAction(fd: FormData): Promise<void> {
   const supabase = await createClient();
   const { data: cur } = await supabase.from("conversations").select("status").eq("id", id.data).maybeSingle();
   if (!cur || cur.status === "opted_out") return; // quem pediu para sair não volta para o bot
-  await supabase.from("conversations").update({ status, handoff_reason: status === "human" ? "Assumida manualmente no CRM" : null }).eq("id", id.data);
+  if (status === "bot") {
+    // devolver ao bot: ele volta e já responde o cliente que ficou esperando (gravação pelo servidor, após a checagem de sessão)
+    try { await wakeBot(createAdminClient(), id.data); } catch { /* a conversa volta ao bot mesmo se a resposta falhar */ }
+  } else {
+    // "Assumir" = sem prazo (o bot só volta pelo botão); "Encerrar" limpa qualquer pausa
+    await supabase.from("conversations").update({ status, handoff_reason: status === "human" ? MANUAL_HOLD_REASON : null, bot_paused_until: null }).eq("id", id.data);
+  }
   revalidatePath("/bot");
   revalidatePath(`/bot/${id.data}`);
 }
@@ -83,7 +92,7 @@ const manualSchema = z.object({ id: uuidSchema, text: z.string().trim().min(1, "
 
 /**
  * Responder o cliente pelo CRM (sai pelo número do bot, pela UazAPI — sem IA, sem custo extra).
- * Ao responder, a conversa fica "Com você" para o bot não responder junto.
+ * Ao responder, o bot pausa nesta conversa e volta sozinho se a equipe ficar o tempo configurado sem responder.
  */
 export async function sendManualMessageAction(_p: FormState, fd: FormData): Promise<FormState> {
   const user = await getActionUser();
@@ -92,7 +101,7 @@ export async function sendManualMessageAction(_p: FormState, fd: FormData): Prom
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values: { text: String(fd.get("text") ?? "") } };
   const { id, text } = parsed.data;
   const supabase = await createClient();
-  const { data: conv } = await supabase.from("conversations").select("id, phone, status, company:companies(do_not_contact)").eq("id", id).maybeSingle();
+  const { data: conv } = await supabase.from("conversations").select("id, phone, status, handoff_reason, bot_paused_until, company:companies(do_not_contact)").eq("id", id).maybeSingle();
   if (!conv) return { message: "Conversa não encontrada." };
   if (conv.status === "opted_out" || (conv.company as { do_not_contact?: boolean } | null)?.do_not_contact)
     return { message: "Este contato pediu para não receber mensagens.", values: { text } };
@@ -105,9 +114,12 @@ export async function sendManualMessageAction(_p: FormState, fd: FormData): Prom
   // gravação pelo servidor (usuários não inserem mensagens diretamente), depois da checagem de sessão
   const db = createAdminClient();
   await db.from("conversation_messages").insert({ conversation_id: conv.id, direction: "outbound", content: text, external_id: externalId, processed: true, sent_by: "human" });
+  const manualHold = conv.status === "human" && !conv.bot_paused_until && conv.handoff_reason === MANUAL_HOLD_REASON;
+  const { data: cfg } = await db.from("bot_settings").select("human_pause_hours").eq("id", true).maybeSingle();
   await db.from("conversations").update({
-    last_outbound_at: new Date().toISOString(),
-    ...(conv.status !== "human" ? { status: "human", handoff_reason: "Assumida manualmente no CRM" } : {}),
+    last_outbound_at: new Date().toISOString(), followup_count: 0,
+    // o bot pausa e volta sozinho se a equipe ficar o tempo configurado sem responder ("Assumir" segue sem prazo)
+    ...(manualHold ? {} : { status: "human", handoff_reason: "A equipe respondeu pelo CRM", bot_paused_until: pauseUntil(cfg?.human_pause_hours) }),
   }).eq("id", conv.id);
   revalidatePath(`/bot/${conv.id}`);
   revalidatePath("/bot");

@@ -101,6 +101,10 @@ Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSyst
   e o que falta (não repete pergunta). Essa descoberta vai para as notas da reunião (e o evento do Google), para o aviso de
   reunião marcada e para o aviso de transferência; aparece na conversa do CRM e na ficha da empresa (quadro "Conversa no WhatsApp":
   status, interesse, o que o cliente contou, resumo, reunião/retomada e botão para abrir a conversa).
+- **Resposta fria** (D-083): "no momento não temos interesse" logo na 1ª resposta → nada de pergunta de descoberta; o bot desarma
+  (tira a pressão, reconhece que chega muita mensagem de empresa) e propõe direto o diagnóstico gratuito ligado a um fato da empresa,
+  com pergunta fácil ("Seria ruim reservar 30 min, sem compromisso…?"). Retomadas de quem não deu continuidade também convidam
+  para o diagnóstico (sem pergunta de descoberta). A descoberta primeiro vale quando o cliente está aberto à conversa.
 - **Horários só com aceite** (D-080): a lista de horários só sai quando o cliente aceita o diagnóstico ou pede horários
   (`client_accepted_meeting`); pergunta de preço → explica que depende do tamanho da operação + 1 pergunta de descoberta.
   Se a IA tentar mandar horários sem aceite, o código segura (e troca "vou te mandar os horários" por uma pergunta de descoberta).

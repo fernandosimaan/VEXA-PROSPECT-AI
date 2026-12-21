@@ -271,8 +271,8 @@ describe("descoberta do negócio (padrão: entender antes da reunião)", async (
   });
   it("prompt: descoberta primeiro, exceção quando o cliente pede, e o que falta", () => {
     const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, discovery: { atendimento: "recepcionista", dor: "perde à noite" } });
-    expect(p).toContain("DESCOBERTA PRIMEIRO (padrão)");
-    expect(p).toContain("Exceção: se o cliente pedir a reunião ou horários, ofereça na hora.");
+    expect(p).toContain("DESCOBERTA PRIMEIRO (padrão quando o cliente está aberto");
+    expect(p).toContain("se o cliente pedir a reunião ou horários, ofereça na hora");
     expect(p).toContain("- Atendimento hoje (quem atende e por onde os clientes chegam): recepcionista");
     expect(p).toContain("- Volume (contatos ou mensagens por dia/semana): (falta)");
     expect(p).toContain("Descoberta completa: não (faltam: volume, impacto)");
@@ -306,5 +306,20 @@ describe("ficha da empresa: conversa no WhatsApp", async () => {
     expect(c.facts).toEqual([]);
     expect(c.status.label).toBe("Com você");
     expect(c.interest).toBeNull();
+  });
+});
+
+describe("resposta fria: desarmar e propor o diagnóstico (caso OdontoZ)", async () => {
+  const { botSystemPrompt, followupPrompt, followupFallback } = await import("@/lib/bot/rules");
+  const p = botSystemPrompt({ catalog: "-", company: "OdontoZ", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+  it("não faz descoberta, desarma e convida com pergunta fácil", () => {
+    for (const t of ["Resposta fria", "NÃO faça pergunta de descoberta agora", "NÃO comece com \"Entendo\"", "Primeiro DESARME", "Seria ruim reservar 30 min, sem compromisso",
+      "se a resposta for fria/sem interesse, siga \"Resposta fria\""]) expect(p).toContain(t);
+  });
+  it("retomada de quem não deu continuidade convida para o diagnóstico (sem descoberta)", () => {
+    expect(followupPrompt({ attempt: 1, total: 2, engaged: true })).toContain("Não faça pergunta de descoberta aqui");
+    expect(followupPrompt({ attempt: 1, total: 1, engaged: false })).toContain("desarme e convide para o diagnóstico");
+    expect(followupFallback(1, 1, false)).toMatch(/seria ruim reservar 30 min, sem compromisso/);
+    expect(followupFallback(1, 1, false).length).toBeLessThanOrEqual(220);
   });
 });

@@ -26,6 +26,18 @@ describe("prompt", () => {
     expect(p).toContain("- Atendimento manual");
     expect(p).toContain("S2 — Atendimento com IA [recomendado pela auditoria]");
   });
+  it("campos internos longos são cortados, não invalidam a resposta (caso real: next_action com mais de 300 caracteres)", () => {
+    const out = sdrOutputSchema.parse({
+      diagnosis: "d".repeat(900), service: "S1", subject: "", message: "Oi! Como vocês atendem fora do horário?",
+      qualification_questions: ["a", "b", "c", "d", "e", "f"], next_action: "n".repeat(420),
+    });
+    expect(out.next_action).toHaveLength(300);
+    expect(out.diagnosis).toHaveLength(700);
+    expect(out.qualification_questions).toHaveLength(5);
+  });
+  it("mensagem ao cliente continua estrita (não é cortada)", () => {
+    expect(sdrOutputSchema.safeParse({ diagnosis: "d", service: "S1", subject: "", message: "m".repeat(1501), qualification_questions: ["a"], next_action: "n" }).success).toBe(false);
+  });
   it("schema vira ferramenta", () => expect(toToolSchema(sdrOutputSchema)).toMatchObject({ type: "object", required: expect.arrayContaining(["message", "qualification_questions"]) }));
 });
 

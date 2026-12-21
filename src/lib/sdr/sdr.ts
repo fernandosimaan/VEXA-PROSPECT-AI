@@ -17,13 +17,16 @@ export function pickChannel(c: { phone_normalized: string | null; email: string 
   return "phone";
 }
 
+// Campos internos tolerantes: texto longo é cortado em vez de invalidar a resposta inteira (a chamada já foi paga).
+// A mensagem ao cliente continua estrita: não se corta texto que vai para o cliente.
+const txt = (max: number) => z.string().min(1).transform((s) => s.slice(0, max));
 export const sdrOutputSchema = z.object({
-  diagnosis: z.string().min(1).max(700),
-  service: z.string().max(10),
-  subject: z.string().max(120),
+  diagnosis: txt(700),
+  service: z.string().transform((s) => s.slice(0, 10)),
+  subject: z.string().transform((s) => s.slice(0, 120)),
   message: z.string().min(1).max(1500),
-  qualification_questions: z.array(z.string().min(1).max(220)).min(2).max(5),
-  next_action: z.string().min(1).max(300),
+  qualification_questions: z.array(txt(220)).min(1).transform((a) => a.slice(0, 5)),
+  next_action: txt(300),
 });
 export type SdrOutput = z.infer<typeof sdrOutputSchema>;
 

@@ -10,7 +10,7 @@ export async function getBotOverview() {
   const dayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
   const [{ data: settings }, { count: sentToday }, { data: conversations }, status] = await Promise.all([
     supabase.from("bot_settings").select("*").eq("id", true).single(),
-    supabase.from("outreach_messages").select("id", { count: "exact", head: true }).eq("auto_approved", true).eq("status", "sent").gte("sent_at", dayStart),
+    supabase.from("outreach_messages").select("id", { count: "exact", head: true }).eq("status", "sent").in("sent_via", ["bot", "crm"]).gte("sent_at", dayStart),
     supabase.from("conversations").select("id, phone, status, interest, summary, handoff_reason, resume_at, bot_paused_until, last_inbound_at, last_outbound_at, updated_at, company:companies(id, name, lead_score)")
       .order("updated_at", { ascending: false }).limit(40),
     uazConfigured() ? instanceStatus() : Promise.resolve({ connected: false, detail: "UAZAPI_BASE_URL / UAZAPI_INSTANCE_TOKEN não configurados" }),

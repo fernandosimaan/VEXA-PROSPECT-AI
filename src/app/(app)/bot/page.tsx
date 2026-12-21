@@ -48,7 +48,7 @@ async function Content() {
       )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="min-w-0">
-          <CardHeader title="Situação" description={`Hoje: ${o.sentToday} de ${o.limitToday} primeiros contatos automáticos.`} />
+          <CardHeader title="Situação" description={`Hoje: ${o.sentToday} de ${o.limitToday} primeiros contatos pelo número do bot (automáticos + enviados pelo CRM).`} />
           <CardBody>
             <ul className="space-y-2">
               {checks.map((c) => (

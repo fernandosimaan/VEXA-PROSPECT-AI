@@ -37,3 +37,15 @@ export async function getConversation(id: string) {
   ]);
   return conv ? { conv: conv as typeof conv & { company: { id: string; name: string; segment: string | null; city: string | null; lead_score: number | null } | null }, messages: messages ?? [] } : null;
 }
+
+/** Conversas do bot com a empresa (mais recente primeiro), para a ficha da empresa. */
+export async function listCompanyConversations(companyId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("conversations")
+    .select("id, phone, status, interest, summary, discovery, resume_at, resume_note, last_inbound_at, last_outbound_at, updated_at, meeting:meetings!conversations_meeting_id_fkey(starts_at, status)")
+    .eq("company_id", companyId).order("updated_at", { ascending: false }).limit(3);
+  // a ficha da empresa não pode cair por causa deste quadro: registra o erro e segue sem ele
+  if (error) console.error("[bot] falha ao carregar conversas da empresa:", error.message);
+  return (data ?? []) as unknown as import("@/lib/bot/labels").ConversationRow[];
+}
+

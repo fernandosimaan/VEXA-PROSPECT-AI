@@ -272,3 +272,33 @@ describe("descoberta do negócio (padrão: entender antes da reunião)", async (
     expect(p).toContain("Descoberta completa: não (faltam: volume, impacto)");
   });
 });
+
+describe("ficha da empresa: conversa no WhatsApp", async () => {
+  const { conversationCard } = await import("@/lib/bot/labels");
+  const now = new Date("2026-12-21T10:00:00-03:00");
+  const row = (o: Record<string, unknown> = {}) => ({
+    id: "c1", phone: "5561986740276", status: "bot", interest: "medium", summary: "Clínica com uma recepcionista.",
+    discovery: { atendimento: "recepcionista responde", dor: "perde quem chama à noite" },
+    resume_at: null, resume_note: null, last_inbound_at: "2026-12-21T13:01:07Z", last_outbound_at: "2026-12-21T13:01:35Z", meeting: null, ...o,
+  });
+  it("mostra status, interesse, o que o cliente contou, resumo e link da conversa", () => {
+    const c = conversationCard(row(), now);
+    expect(c).toMatchObject({ href: "/bot/c1", phone: "+5561986740276", interest: "médio", summary: "Clínica com uma recepcionista.", lastActivity: "2026-12-21T13:01:35Z" });
+    expect(c.status.label).toBe("Com o bot");
+    expect(c.facts).toEqual(["Atendimento hoje: recepcionista responde", "Dor principal: perde quem chama à noite"]);
+    expect(c.meeting).toBeNull();
+    expect(c.resume).toBeNull();
+  });
+  it("reunião futura e retomada combinada aparecem; reunião passada não", () => {
+    expect(conversationCard(row({ meeting: { starts_at: "2026-12-22T12:00:00Z", status: "scheduled" } }), now).meeting).toBe("Reunião marcada: ter. 22/12 às 09:00");
+    expect(conversationCard(row({ meeting: { starts_at: "2026-12-18T12:00:00Z", status: "scheduled" } }), now).meeting).toBeNull();
+    expect(conversationCard(row({ resume_at: "2027-01-04T12:30:00.000Z", resume_note: "início de janeiro — Quer ver só em janeiro." }), now).resume)
+      .toBe("Pediu para conversar depois · o bot volta em seg. 04/01 às 09:30 (início de janeiro)");
+  });
+  it("conversa sem descoberta e com você: lista vazia e rótulo certo", () => {
+    const c = conversationCard(row({ status: "human", discovery: {}, interest: null }), now);
+    expect(c.facts).toEqual([]);
+    expect(c.status.label).toBe("Com você");
+    expect(c.interest).toBeNull();
+  });
+});

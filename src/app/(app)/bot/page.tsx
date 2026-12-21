@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { formatSlot } from "@/lib/agenda/slots";
+import { CONV_STATUS, INTEREST_LABEL } from "@/lib/bot/labels";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -16,11 +17,7 @@ import { BotSettingsForm, ResumeButton } from "@/components/bot/settings-form";
 
 export const metadata: Metadata = { title: "Bot WhatsApp" };
 
-const CONV_STATUS: Record<string, { label: string; tone: "brand" | "warning" | "neutral" | "danger" }> = {
-  bot: { label: "Com o bot", tone: "brand" }, human: { label: "Com você", tone: "warning" },
-  closed: { label: "Encerrada", tone: "neutral" }, opted_out: { label: "Pediu para sair", tone: "danger" },
-};
-const INTEREST: Record<string, string> = { none: "sem interesse", low: "baixo", medium: "médio", high: "alto" };
+const INTEREST = INTEREST_LABEL;
 const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
 export default function BotPage() {

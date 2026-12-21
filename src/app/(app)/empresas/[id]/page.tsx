@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Archive, ArchiveRestore, ExternalLink, Pencil } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getCompany, getCompanyTimeline, listCompanyContacts } from "@/lib/crm/queries";
+import { CompanyConversationCard } from "@/components/bot/company-conversation";
 import { setCompanyArchivedAction, setContactArchivedAction } from "@/lib/crm/actions";
 import { describeActivity } from "@/lib/crm/timeline";
 import { COMPANY_STATUS_LABEL, COMPANY_STATUS_TONE, uuidSchema } from "@/lib/crm/validation";
@@ -116,6 +117,10 @@ async function CompanyDetail({ params }: { params: PageProps<"/empresas/[id]">["
 
           <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
             <OutreachSection company={company} />
+          </Suspense>
+
+          <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
+            <CompanyConversationCard companyId={id} />
           </Suspense>
 
           <Card>

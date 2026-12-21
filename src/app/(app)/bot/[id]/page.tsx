@@ -9,6 +9,7 @@ import { AutoRefresh, ManualReply } from "@/components/bot/manual-reply";
 import { uuidSchema } from "@/lib/crm/validation";
 import { formatSlot } from "@/lib/agenda/slots";
 import { discoveryLines, mergeDiscovery } from "@/lib/bot/rules";
+import { CONV_STATUS } from "@/lib/bot/labels";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,10 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Conversa" };
 
-const STATUS: Record<string, { label: string; tone: "brand" | "warning" | "neutral" | "danger" }> = {
-  bot: { label: "Com o bot", tone: "brand" }, human: { label: "Com você", tone: "warning" },
-  closed: { label: "Encerrada", tone: "neutral" }, opted_out: { label: "Pediu para sair", tone: "danger" },
-};
+const STATUS = CONV_STATUS;
 const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const btn = "inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-brand-50";
 

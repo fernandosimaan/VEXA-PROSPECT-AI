@@ -5,7 +5,7 @@ import { resumeBotAction, saveBotSettingsAction } from "@/lib/bot/actions";
 import type { FormState } from "@/lib/auth/validation";
 import { CheckboxField, Field, FormAlert, SubmitButton, TextareaField } from "@/components/ui/form";
 
-type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[]; differentials: string; price_reveal_after: number; human_pause_hours: number };
+type S = { replies_enabled: boolean; outreach_enabled: boolean; min_score: number; daily_limit: number; notify_phones: string[]; ignore_phones: string[]; differentials: string; price_reveal_after: number; human_pause_hours: number };
 
 export function BotSettingsForm({ s }: { s: S }) {
   const [state, action] = useActionState<FormState, FormData>(saveBotSettingsAction, {});
@@ -29,6 +29,8 @@ export function BotSettingsForm({ s }: { s: S }) {
         hint="Um por linha. Escreva só o que for verdade: o bot repete isso para os clientes." />
       <Field label="WhatsApps dos sócios para avisos" name="notify_phones" placeholder="5561999998888, 5561988887777" defaultValue={v("notify_phones")} error={state.errors?.notify_phones}
         hint="Separe por vírgula. Esses números recebem os avisos e nunca são abordados nem ligados a empresas." />
+      <Field label="Números que o bot não responde" name="ignore_phones" placeholder="5561988887777, 5561977776666" defaultValue={v("ignore_phones")} error={state.errors?.ignore_phones}
+        hint="O bot ignora mensagens e ligações desses números (os sócios acima já são ignorados). Separe por vírgula." />
       <SubmitButton pendingText="Salvando…">Salvar configuração</SubmitButton>
     </form>
   );

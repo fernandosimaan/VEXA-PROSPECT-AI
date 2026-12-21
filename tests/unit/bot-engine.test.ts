@@ -47,13 +47,15 @@ beforeEach(() => {
 
 // ================================================================ vínculo com empresa
 describe("vínculo conversa ↔ empresa (sem confusão)", () => {
-  it("número do dono nunca é vinculado, mesmo cadastrado numa empresa (caso Primavia)", async () => {
-    const { f, db } = setup({ companies: [{ id: "primavia", name: "Consórcios Primavia", phone_normalized: OWNER }], deals: [{ company_id: "primavia", stage: "qualified" }] });
-    const r = await handleInbound(db, wh("556199990001", "M1")); // WhatsApp sem o 9
-    expect(r.status).toBe("stored");
-    expect(f.rows("conversations")[0]).toMatchObject({ company_id: null, summary: expect.stringContaining("número de sócio") });
+  it("sócios e números da lista 'não responder' são ignorados (mensagem e ligação), com ou sem o 9", async () => {
+    const { f, db } = setup({ bot_settings: [settings({ notify_phones: [OWNER, "5561999990002"], ignore_phones: ["5561988880003"] })], companies: [{ id: "primavia", name: "Consórcios Primavia", phone_normalized: OWNER }], deals: [{ company_id: "primavia", stage: "qualified" }] });
+    const call = (id: string, phone: string) => ({ EventType: "call", token: "TOKEN", type: "Call", fromMe: false, isGroup: false, sender_pn: `${phone}@s.whatsapp.net`, callState: "offered", event: { CallID: id, Data: { Tag: "offer" } } });
+    for (const ph of ["556199990001", "5561999990002", "5561988880003"]) expect((await handleInbound(db, wh(ph, `M${ph}`))).status).toBe("ignored");
+    expect((await handleInbound(db, call("C1", "5561999990002"))).status).toBe("ignored");
+    expect((await handleInbound(db, call("C2", "5561988880003"))).status).toBe("ignored");
+    expect(f.rows("conversations")).toHaveLength(0);
     expect(f.rows("deals")[0].stage).toBe("qualified");
-    expect(f.rows("interactions")).toHaveLength(0);
+    expect(uaz.sendText).not.toHaveBeenCalled();
   });
 
   it("cliente que só mandou mensagem: vincula se o número é único, mas não mexe no pipeline", async () => {
@@ -700,11 +702,11 @@ describe("ligações no número do bot", () => {
     expect(f.rows("conversations")[0].status).toBe("bot");
     expect(f.rows("conversation_messages").find((m) => m.direction === "inbound")).toMatchObject({ content: "ligação recebida", processed: true, external_id: "call:C1" });
   });
-  it("ligação de um sócio (teste pelo próprio celular) também recebe a resposta, sem vincular empresa", async () => {
+  it("ligação de um sócio não recebe resposta do bot", async () => {
     const { f, db } = setup({ companies: [{ id: "x", name: "Primavia", phone_normalized: OWNER }] });
-    expect((await handleInbound(db, call("C9", OWNER))).status).toBe("call");
-    expect(uaz.sendText.mock.calls[0][0]).toBe(OWNER);
-    expect(f.rows("conversations")[0].company_id).toBeNull();
+    expect((await handleInbound(db, call("C9", OWNER))).status).toBe("ignored");
+    expect(uaz.sendText).not.toHaveBeenCalled();
+    expect(f.rows("conversations")).toHaveLength(0);
   });
   it("payload real da UazAPI: offer conta; reject (sender_pn = número do bot) e terminate da mesma chamada não", async () => {
     const { db } = setup();

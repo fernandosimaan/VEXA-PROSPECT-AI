@@ -232,3 +232,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 **D-086 · 2026-12-21 · implementada** — Usuário: site custa ~R$ 700–1.000; a tabela sugerida (R$ 3.500–9.000) estava fora do mercado dele. Atualizado no catálogo e retirada a média geral do texto de faixas. Na conversa com a FRS Advocacia o bot citou a faixa de "Sistemas de agendamento" (R$ 6–18 mil), também da tabela sugerida — demais faixas aguardam revisão do usuário.
 
 **D-087 · 2026-12-21 · implementada** — Feedback do usuário (FRS Advocacia): o bot respondia perguntas do cliente com outras perguntas (volume) e ignorou 3 pedidos de apresentação. Regra de diálogo no topo das regras de escrita; dado desconhecido vira "cliente não soube informar" (não é perguntado de novo); pedido de apresentação/proposta é respondido na conversa e transferido à equipe para o material escrito.
+
+## D-088 — Números que o bot não responde (21/12/2026)
+- Os WhatsApps dos sócios (`notify_phones`/`owner_phone`) passam a ser ignorados pelo bot: mensagens e ligações deles não geram resposta nem conversa (antes o bot respondia, como "teste pelo próprio celular").
+- Nova lista configurável `bot_settings.ignore_phones` (até 20) na tela Bot WhatsApp → "Números que o bot não responde". Comparação com e sem o 9.
+- Pedido: parar de responder 5561999990002, 5561999990001 (sócios) e 5561988880003 (lista). Conversas abertas com esses números foram encerradas na migration.

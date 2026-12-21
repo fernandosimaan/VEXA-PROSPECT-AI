@@ -71,6 +71,12 @@ export async function resolveCompany(db: Db, phone: string, ownerPhones: string 
   return { companyId: null, contacted: false, reason: "número em mais de uma empresa" };
 }
 
+/** Números que o bot nunca responde: sócios (avisos) + lista "não responder" da configuração. */
+function ignoredPhone(s: { notify_phones?: string[] | null; owner_phone?: string | null; ignore_phones?: string[] | null }, phone: string): boolean {
+  const list = [...partnerPhones(s as never), ...(s.ignore_phones ?? [])].flatMap(phoneVariants);
+  return phoneVariants(phone).some((v) => list.includes(v));
+}
+
 /** Compara o token da instância em tempo constante (não revela quantos caracteres acertou). */
 function tokenOk(received: string | null | undefined): boolean {
   const expected = instanceToken();
@@ -85,8 +91,9 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
   if (!p) return { status: "ignored", reason: "payload sem chat/mensagem" };
   if (!tokenOk(p.instanceToken)) return { status: "unauthorized" };
   if (p.kind === "ignore" || !/^\d{10,15}$/.test(p.phone)) return { status: "ignored", reason: "não é mensagem de contato" };
-  if (p.fromTeam) return recordTeamMessage(db, p);
   const s = await settingsOf(db);
+  if (ignoredPhone(s, p.phone)) return { status: "ignored", reason: "número na lista de não responder" };
+  if (p.fromTeam) return recordTeamMessage(db, p);
 
   let { data: conv } = await db.from("conversations").select("id, company_id, status, last_inbound_at, bot_paused_until").in("phone", phoneVariants(p.phone)).limit(1).maybeSingle();
   if (!conv) {
@@ -804,6 +811,7 @@ async function handleCall(db: Db, c: InboundCall): Promise<InboundResult> {
   if (!tokenOk(c.instanceToken)) return { status: "unauthorized" };
   if (!c.relevant) return { status: "ignored", reason: "evento de ligação sem ação" };
   const s = await settingsOf(db);
+  if (ignoredPhone(s, c.phone)) return { status: "ignored", reason: "número na lista de não responder" };
 
   let { data: conv } = await db.from("conversations").select("id, company_id, status, summary").in("phone", phoneVariants(c.phone)).limit(1).maybeSingle();
   if (!conv) {

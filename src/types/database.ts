@@ -482,6 +482,7 @@ export type Database = {
           enabled_by: string | null
           human_pause_hours: number
           id: boolean
+          ignore_phones: string[]
           min_score: number
           next_outbound_at: string | null
           notify_phones: string[]
@@ -501,6 +502,7 @@ export type Database = {
           enabled_by?: string | null
           human_pause_hours?: number
           id?: boolean
+          ignore_phones?: string[]
           min_score?: number
           next_outbound_at?: string | null
           notify_phones?: string[]
@@ -519,6 +521,7 @@ export type Database = {
           enabled_by?: string | null
           human_pause_hours?: number
           id?: boolean
+          ignore_phones?: string[]
           min_score?: number
           next_outbound_at?: string | null
           notify_phones?: string[]

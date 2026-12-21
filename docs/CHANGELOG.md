@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 21/12/2026 — Bot ignora sócios e lista "não responder" (D-088)
+- Migration `bot_ignore_phones`; engine ignora mensagens/ligações desses números; campo na configuração do bot.
+
 ## 2026-12-18 — Etapa 5 (pipeline, tarefas, propostas)
 - `/pipeline` (Kanban), `/pipeline/[id]`, `/tarefas`, `/tarefas/[id]`, `/propostas`, `/propostas/[id]`; seções na página da empresa.
 - `src/lib/crm/pipeline*.ts`, `src/components/pipeline/*`; `tests/unit/pipeline.test.ts`, `tests/db/pipeline_check.sql`.

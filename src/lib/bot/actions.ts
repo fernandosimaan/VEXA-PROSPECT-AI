@@ -17,6 +17,7 @@ const settingsSchema = z.object({
   min_score: z.coerce.number().int().min(0, "Entre 0 e 100.").max(100, "Entre 0 e 100."),
   daily_limit: z.coerce.number().int().min(1, "Mínimo 1.").max(200, "Máximo 200."),
   notify_phones: z.array(phoneSchema).max(5, "No máximo 5 números."),
+  ignore_phones: z.array(phoneSchema).max(20, "No máximo 20 números."),
   price_reveal_after: z.coerce.number().int().min(2, "Entre 2 e 10.").max(10, "Entre 2 e 10."),
   human_pause_hours: z.coerce.number().int("Use horas inteiras.").min(1, "Entre 1 e 72 horas.").max(72, "Entre 1 e 72 horas."),
   differentials: z.string().trim().min(10, "Descreva ao menos um diferencial.").max(2000, "Máximo de 2000 caracteres."),
@@ -33,13 +34,15 @@ export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promis
     price_reveal_after: String(fd.get("price_reveal_after") ?? "3"),
     human_pause_hours: String(fd.get("human_pause_hours") ?? "2"),
     notify_phones: [...new Set(String(fd.get("notify_phones") ?? "").split(/[,;\n]/).map((x) => x.replace(/\D/g, "")).filter(Boolean))],
+    ignore_phones: [...new Set(String(fd.get("ignore_phones") ?? "").split(/[,;\n]/).map((x) => x.replace(/\D/g, "")).filter(Boolean))],
   };
   const parsed = settingsSchema.safeParse(values);
   if (!parsed.success) {
     const errors = fieldErrors(parsed.error);
     const phoneErr = Object.keys(errors).find((k) => k.startsWith("notify_phones"));
     if (phoneErr) errors.notify_phones = "Use números com DDI e DDD, ex.: 5561999998888, separados por vírgula.";
-    return { errors, values: { ...values, notify_phones: values.notify_phones.join(", "), replies_enabled: String(values.replies_enabled), outreach_enabled: String(values.outreach_enabled) } };
+    if (Object.keys(errors).some((k) => k.startsWith("ignore_phones"))) errors.ignore_phones = "Use números com DDI e DDD, ex.: 5561999998888, separados por vírgula.";
+    return { errors, values: { ...values, notify_phones: values.notify_phones.join(", "), ignore_phones: values.ignore_phones.join(", "), replies_enabled: String(values.replies_enabled), outreach_enabled: String(values.outreach_enabled) } };
   }
   const d = parsed.data;
   if (d.outreach_enabled && d.notify_phones.length === 0) return { errors: { notify_phones: "Informe ao menos um número para receber os avisos antes de ligar os envios." } };

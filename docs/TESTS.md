@@ -132,3 +132,6 @@
 | 2026-12-21 | Preço de site | Faixas sem "média geral"; site R$ 700 a R$ 1 mil no texto que a IA recebe; migration aplicada e conferida | 536/536 OK |
 | 2026-12-21 | Bot — diálogo (caso FRS) | Prompt: responder primeiro, não devolver pergunta, não repetir; apresentação explicada + transferência; "cliente não soube informar" completa o ponto da descoberta | 539/539 OK |
 | 2026-12-21 | Contador do dia | Consulta da tela usa `sent_via in (bot, crm)`; no banco hoje: 6 bot + 3 CRM = 9 de 10; check OK | 539/539 OK |
+
+### 21/12/2026 — D-088 números ignorados
+- Unit: sócios e lista "não responder" ignorados em mensagem e ligação (com/sem 9), sem conversa nem envio; ligação de sócio ignorada. 539/539. `npm run check` OK.

@@ -146,6 +146,43 @@ export function splitReply(text: string): string[] {
 /** Atraso de "digitando" proporcional ao texto (1,5 s a 6 s). */
 export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, text.length * 35));
 
+// ---------- descoberta do negócio (padrão: entender o cliente antes de propor a reunião) ----------
+export const DISCOVERY_FIELDS = [
+  ["atendimento", "Atendimento hoje", "quem atende e por onde os clientes chegam"],
+  ["volume", "Volume", "contatos ou mensagens por dia/semana"],
+  ["dor", "Dor principal", "o que trava ou se perde hoje"],
+  ["impacto", "Impacto", "o que isso custa ou causa"],
+  ["ferramentas", "Ferramentas", "agenda, sistema ou planilha que usa"],
+] as const;
+export type DiscoveryKey = (typeof DISCOVERY_FIELDS)[number][0];
+export type Discovery = Partial<Record<DiscoveryKey, string>>;
+/** O que precisa estar claro antes de convidar para o diagnóstico (ferramentas é opcional). */
+export const DISCOVERY_REQUIRED: DiscoveryKey[] = ["atendimento", "volume", "dor", "impacto"];
+
+const EMPTY_FACT = /^\(?(?:-+|—|\?+|n\/?a|falta|n[aã]o sei|n[aã]o informad[oa]|desconhecid[oa]|indefinid[oa]|ainda n[aã]o|sem informa[cç][aã]o|nenhum[a]? informa[cç][aã]o)?\)?\.?$/i;
+/** Junta o que já se sabia com o que a IA aprendeu agora; nunca apaga um fato com vazio. */
+export function mergeDiscovery(prev: unknown, next?: Discovery | null): Discovery {
+  const old = prev && typeof prev === "object" && !Array.isArray(prev) ? (prev as Record<string, unknown>) : {};
+  const out: Discovery = {};
+  for (const [k] of DISCOVERY_FIELDS) {
+    const n = String(next?.[k] ?? "").replace(/\s+/g, " ").trim();
+    const o = typeof old[k] === "string" ? (old[k] as string).replace(/\s+/g, " ").trim() : "";
+    const v = n && !EMPTY_FACT.test(n) ? n : o && !EMPTY_FACT.test(o) ? o : "";
+    if (v) out[k] = v.slice(0, 160);
+  }
+  return out;
+}
+export const discoveryMissing = (d: Discovery): DiscoveryKey[] => DISCOVERY_REQUIRED.filter((k) => !d[k]);
+/** "- Dor principal: ..." para notas da reunião, avisos e tela. */
+export function discoveryLines(d: Discovery): string[] {
+  return DISCOVERY_FIELDS.flatMap(([k, label]) => (d[k] ? [`- ${label}: ${d[k]}`] : []));
+}
+function discoveryPromptBlock(d: Discovery): string {
+  const missing = discoveryMissing(d);
+  const lines = DISCOVERY_FIELDS.map(([k, label, hint]) => `- ${label} (${hint}): ${d[k] ?? "(falta)"}`);
+  return `## O que já sabemos do negócio (só o que o cliente contou)\n${lines.join("\n")}\nDescoberta completa: ${missing.length ? `não (faltam: ${missing.join(", ")})` : "sim"}`;
+}
+
 // ---------- IA da conversa ----------
 export const BOT_ACTIONS = ["none", "offer_meeting", "book", "later", "handoff", "call_request", "close"] as const;
 export const MAX_OBJECTIONS = 2;
@@ -162,6 +199,14 @@ export const botReplySchema = z.object({
   /** o cliente aceitou o diagnóstico ou pediu horários nesta mensagem: só assim o sistema manda a lista de horários */
   client_accepted_meeting: z.boolean().default(false),
   asked_price: z.boolean().default(false),
+  /** o que já se sabe do negócio (cumulativo); o código junta com o que estava salvo */
+  discovery: z.object({
+    atendimento: z.string().transform((v) => v.slice(0, 160)),
+    volume: z.string().transform((v) => v.slice(0, 160)),
+    dor: z.string().transform((v) => v.slice(0, 160)),
+    impacto: z.string().transform((v) => v.slice(0, 160)),
+    ferramentas: z.string().transform((v) => v.slice(0, 160)),
+  }).partial().default({}),
   handoff_reason: z.string().max(300).default(""),
   interest: z.enum(["none", "low", "medium", "high"]),
   summary: z.string().max(600),
@@ -181,6 +226,8 @@ export function botSystemPrompt(opts: {
   today?: string;
   /** retomada já combinada com o cliente (dia e o que ele pediu) */
   resume?: string | null;
+  /** o que o cliente já contou do negócio */
+  discovery?: Discovery;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
@@ -204,7 +251,9 @@ Regras de escrita:
 - Varie o começo das mensagens (não comece sempre com "Entendo" ou "Ótimo"). Cliente curto e informal → seja curto; cliente formal → seja formal. No máximo 1 emoji, e não em toda mensagem.
 
 Como vender (venda consultiva; use as técnicas com naturalidade, uma de cada vez):
-- Escute mais do que fala: responda primeiro ao que o cliente disse. No começo, no máximo 3 perguntas de descoberta antes de propor o diagnóstico; a conversa não pode virar entrevista (comente cada resposta antes da próxima pergunta).
+- DESCOBERTA PRIMEIRO (padrão): converse para entender o negócio ANTES de convidar para o diagnóstico. Só convide quando a descoberta estiver completa (atendimento, volume, dor e impacto; veja "O que já sabemos do negócio"). Exceção: se o cliente pedir a reunião ou horários, ofereça na hora.
+- Escute mais do que fala e não vire entrevista: 1 pergunta por mensagem, comente a resposta e traga algo útil antes da próxima pergunta. Nunca pergunte o que já está em "O que já sabemos do negócio".
+- Em discovery, devolva o que JÁ se sabe de cada ponto (o que estava + o que o cliente acabou de contar), em poucas palavras; deixe "" o que ainda não sabe. Só o que o cliente disse ou os fatos da avaliação do site; nunca suponha.
 - Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes sem resposta, horas perdidas, agendamentos que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." (ex.: "Como vocês dão conta das mensagens fora do horário?").
 - Deixe o cliente dizer o ganho com as palavras dele ("O que mudaria aí se ninguém ficasse sem resposta?") e depois use as mesmas palavras.
 - Antes de argumentar, mostre que entendeu: nomeie em 1 frase curta o que ele sente ou vive ("Parece que o fim de ano está puxado aí."). Nunca "entendo, mas".
@@ -240,13 +289,13 @@ Cliente recusou a reunião ("não quero reunião", "não precisa", "prefiro por 
 
 Objeções ("não sei", "tá caro", "não tenho tempo", "já tenho", "não preciso"):
 - Se o motivo real não estiver claro, descubra antes de rebater ("O que pesa mais para vocês nessa decisão?").
-- Valide em 1 frase, contorne com 1 argumento ligado à dor dele e convide para o diagnóstico (objection=true).
+- Valide em 1 frase, contorne com 1 argumento ligado à dor dele e siga a conversa; convide para o diagnóstico só com a descoberta completa (objection=true).
 - Tentativas restantes: ${opts.objectionsLeft}. Com 0 restantes e o cliente ainda sem interesse: agradeça e encerre sem insistir (action="close", interest="none").
 
 Objeção de momento ("só ano que vem", "depois das festas", "em janeiro", "depois do carnaval", "fim de ano é corrido", "agora não", "mais pra frente"); conta como objeção (objection=true):
 1. Valide com empatia (ex.: fim de ano é corrido mesmo).
 2. Dê 1 motivo para alinhar já, sem pressão: começar na frente. Quem deixa o plano pronto agora começa o ano já atendendo e vendendo melhor, enquanto os concorrentes ainda vão estar procurando quem faça; no começo do ano muita gente vai atrás de automatizar o negócio (se ajudar, use o dado do Sebrae). Ligue à dor dele quando souber. Use esse argumento no máximo 1 vez por conversa.
-3. Proponha o passo pequeno: deixar o diagnóstico gratuito já reservado para a época que ele disse (ex.: "Seria ruim deixar já reservado para a primeira semana de janeiro? Assim você começa o ano com o plano pronto."). Se ele topar: action="offer_meeting" e time_preference com a época dele (ex.: "janeiro", "depois do carnaval", "dia 12/01").
+3. Se a descoberta ainda não estiver completa, antes faça 1 ou 2 perguntas leves para entender o negócio. Depois proponha o passo pequeno: deixar o diagnóstico gratuito já reservado para a época que ele disse (ex.: "Seria ruim deixar já reservado para a primeira semana de janeiro? Assim você começa o ano com o plano pronto."). Se ele topar: action="offer_meeting" e time_preference com a época dele (ex.: "janeiro", "depois do carnaval", "dia 12/01").
 4. Se ainda preferir só depois, pergunte qual a melhor época para você chamá-lo de volta. Quando ele disser (ou se já pediu "me chama em janeiro"): action="later", time_preference com a época combinada (ex.: "início de janeiro", "15 de janeiro", "mês que vem") e reply = confirmação curta e cordial (pode desejar boas festas). O sistema guarda a data e retoma sozinho.
 
 Ações (campo action):
@@ -265,7 +314,9 @@ ${opts.callAttempts ? `O cliente já tentou LIGAR ${opts.callAttempts} vez(es) n
 ${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
 ${opts.resume ? `Retomada JÁ combinada com o cliente: ${opts.resume}. Não pressione antes disso; se ele quiser adiantar, ofereça o diagnóstico (action="offer_meeting").` : ""}
 
-Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "meeting_refused", "client_accepted_meeting", "asked_price", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "meeting_refused", "client_accepted_meeting", "asked_price", "discovery" ({"atendimento", "volume", "dor", "impacto", "ferramentas"}; "" no que não souber), "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+
+${discoveryPromptBlock(opts.discovery ?? {})}
 
 ## Sobre a empresa contatada (CONFIDENCIAL: use para orientar a conversa, nunca cite nota ou "análise")
 ${opts.company}
@@ -351,7 +402,7 @@ Escreva UMA mensagem de retomada (tentativa ${opts.attempt} de ${opts.total}), e
 - 1 a 2 frases, no máximo ~220 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
 - Não repita a última mensagem; traga um gancho ligado à dor do cliente ou ao serviço conversado.
 - Sem pressão, sem culpa, sem "última chance". Não fale preço. Não escreva datas nem horários.
-- ${last ? "É a última tentativa: traga 1 benefício concreto ligado ao que ele contou e termine com uma pergunta fácil sobre o diagnóstico (ex.: qual dia da semana é melhor). Não diga que vai desistir." : `Termine com uma pergunta aberta sobre a rotina/dor dele ou um convite para uma conversa de 30 min com a nossa equipe.`}
+- ${last ? "É a última tentativa: traga 1 benefício concreto ligado ao que ele contou e termine com uma pergunta fácil sobre o diagnóstico (ex.: qual dia da semana é melhor). Não diga que vai desistir." : `Termine com uma pergunta aberta sobre a rotina/dor dele; convide para uma conversa de 30 min com a nossa equipe só se a conversa já mostrou bem o negócio dele.`}
 - NUNCA ofereça saída ao cliente ("se não fizer sentido", "se não tiver interesse", "pode ignorar").
 - Quando couber, use uma pergunta fácil em que o "não" faz avançar (ex.: "Seria ruim eu te mandar uns horários?").
 ${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e termine com uma pergunta aberta sobre a rotina ou a dor dele."}

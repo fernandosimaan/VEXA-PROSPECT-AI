@@ -83,6 +83,11 @@ Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSyst
   não abrir cardápio, tirar o risco (diagnóstico gratuito, 30 min, sem compromisso, sai com um plano).
 - **Sem pressão falsa**: nada de "últimas vagas"/"só hoje"/desconto inventado; custo de esperar só com números do próprio cliente.
 - **Sem porta de saída** (D-078): nunca "se não fizer sentido, é só me avisar"; filtro em código remove essas frases.
+- **Descoberta primeiro** (D-081, padrão): o bot entende o negócio antes de convidar para o diagnóstico. Guarda o que o cliente
+  contou em `conversations.discovery` (atendimento, volume, dor, impacto, ferramentas; só o que ele disse) e só convida com
+  atendimento + volume + dor + impacto conhecidos — exceto se o próprio cliente pedir a reunião. O prompt mostra o que já se sabe
+  e o que falta (não repete pergunta). Essa descoberta vai para as notas da reunião (e o evento do Google), para o aviso de
+  reunião marcada e para o aviso de transferência; aparece na conversa do CRM.
 - **Horários só com aceite** (D-080): a lista de horários só sai quando o cliente aceita o diagnóstico ou pede horários
   (`client_accepted_meeting`); pergunta de preço → explica que depende do tamanho da operação + 1 pergunta de descoberta.
   Se a IA tentar mandar horários sem aceite, o código segura (e troca "vou te mandar os horários" por uma pergunta de descoberta).

@@ -245,3 +245,30 @@ describe("retomada combinada (cliente pediu para conversar depois)", async () =>
     expect(followupPlan({ ...c, status: "human" }, new Date("2027-01-04T12:37:00Z")).kind).toBe("wait");
   });
 });
+
+describe("descoberta do negócio (padrão: entender antes da reunião)", async () => {
+  const { mergeDiscovery, discoveryMissing, discoveryLines, botSystemPrompt } = await import("@/lib/bot/rules");
+  it("soma o que já se sabia com o novo e nunca apaga com vazio ou '(falta)'", () => {
+    const prev = { atendimento: "recepcionista responde", dor: "perde quem chama à noite" };
+    const d = mergeDiscovery(prev, { atendimento: "", dor: "(falta)", volume: "uns 40 por dia", impacto: "não sei" });
+    expect(d).toEqual({ atendimento: "recepcionista responde", dor: "perde quem chama à noite", volume: "uns 40 por dia" });
+    expect(mergeDiscovery(d, { dor: "pacientes sem resposta no fim de semana" }).dor).toBe("pacientes sem resposta no fim de semana");
+  });
+  it("ignora lixo e corta texto longo", () => {
+    expect(mergeDiscovery(["x"], { volume: "v".repeat(300) }).volume).toHaveLength(160);
+    expect(mergeDiscovery({ outro: "x", volume: 3 }, {})).toEqual({});
+  });
+  it("completa = atendimento, volume, dor e impacto (ferramentas é opcional)", () => {
+    expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c" })).toEqual(["impacto"]);
+    expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c", impacto: "d" })).toEqual([]);
+    expect(discoveryLines({ dor: "c", atendimento: "a" })).toEqual(["- Atendimento hoje: a", "- Dor principal: c"]);
+  });
+  it("prompt: descoberta primeiro, exceção quando o cliente pede, e o que falta", () => {
+    const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, discovery: { atendimento: "recepcionista", dor: "perde à noite" } });
+    expect(p).toContain("DESCOBERTA PRIMEIRO (padrão)");
+    expect(p).toContain("Exceção: se o cliente pedir a reunião ou horários, ofereça na hora.");
+    expect(p).toContain("- Atendimento hoje (quem atende e por onde os clientes chegam): recepcionista");
+    expect(p).toContain("- Volume (contatos ou mensagens por dia/semana): (falta)");
+    expect(p).toContain("Descoberta completa: não (faltam: volume, impacto)");
+  });
+});

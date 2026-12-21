@@ -8,6 +8,7 @@ import { getConversation } from "@/lib/bot/queries";
 import { AutoRefresh, ManualReply } from "@/components/bot/manual-reply";
 import { uuidSchema } from "@/lib/crm/validation";
 import { formatSlot } from "@/lib/agenda/slots";
+import { discoveryLines, mergeDiscovery } from "@/lib/bot/rules";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -58,6 +59,14 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
         <CardBody className="space-y-3">
           {conv.summary && <p className="text-sm text-ink"><span className="font-medium">Resumo do bot:</span> {conv.summary}</p>}
           {conv.handoff_reason && <p className="text-sm text-amber-700">{conv.handoff_reason}</p>}
+          {discoveryLines(mergeDiscovery(conv.discovery)).length > 0 && (
+            <div className="text-sm text-ink">
+              <p className="font-medium">O que o cliente já contou do negócio:</p>
+              <ul className="mt-1 space-y-0.5 text-muted">
+                {discoveryLines(mergeDiscovery(conv.discovery)).map((l) => <li key={l}>{l.slice(2)}</li>)}
+              </ul>
+            </div>
+          )}
           {conv.resume_at && (
             <p className="text-sm text-brand-700">
               <span className="font-medium">Retomada combinada:</span> o bot volta a chamar em {formatSlot(new Date(conv.resume_at))}

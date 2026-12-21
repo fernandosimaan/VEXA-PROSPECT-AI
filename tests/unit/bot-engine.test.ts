@@ -556,6 +556,31 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     for (const t of ["Cliente recusou a reunião", "NÃO é objeção", "siga POR AQUI", "Nunca reenvie horários sem ele aceitar", "Não mande horários por causa da pergunta de preço", "client_accepted_meeting"]) expect(system).toContain(t);
   });
 
+  it("descoberta: soma o que o cliente conta a cada mensagem, mostra à IA o que falta e vai para a reunião (notas, Google e aviso)", async () => {
+    const { f, db } = sales({ bot_settings: [settings({ notify_phones: [OWNER] })] });
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Faz sentido! E quantas mensagens chegam por dia?", discovery: { atendimento: "recepcionista responde o WhatsApp", dor: "perde quem chama à noite" } }));
+    let r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Uns 40 por dia é bastante para uma pessoa só.", discovery: { atendimento: "", dor: "", volume: "uns 40 por dia" } }));
+    r = await inbound(db, "M2");
+    await processConversation(db, r.conversation_id!, "M2");
+    expect(f.rows("conversations")[0].discovery).toEqual({ atendimento: "recepcionista responde o WhatsApp", volume: "uns 40 por dia", dor: "perde quem chama à noite" });
+    const system = String(ai.runAi.mock.calls[1][0].system);
+    expect(system).toContain("Dor principal (o que trava ou se perde hoje): perde quem chama à noite");
+    expect(system).toContain("Descoberta completa: não (faltam: volume, impacto)");
+    // cliente pede horários e marca: o que ele contou vai junto
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!", discovery: { impacto: "pacientes vão para a concorrência" } }));
+    r = await inbound(db, "M3");
+    await processConversation(db, r.conversation_id!, "M3");
+    ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 1, reply: "Perfeito!" }));
+    r = await inbound(db, "M4");
+    expect((await processConversation(db, r.conversation_id!, "M4")).status).toBe("booked");
+    expect(String(f.rows("meetings")[0].notes)).toContain("O que o cliente contou:\n- Atendimento hoje: recepcionista responde o WhatsApp");
+    expect(String(f.rows("meetings")[0].notes)).toContain("- Impacto: pacientes vão para a concorrência");
+    expect(String((gcal.createMeetEvent.mock.calls[0][0] as { description: string }).description)).toContain("- Volume: uns 40 por dia");
+    expect(uaz.sendText.mock.calls.some((c) => c[0] === OWNER && String(c[1]).includes("- Dor principal: perde quem chama à noite"))).toBe(true);
+  });
+
   it("Google Agenda fora do ar ao oferecer horários: avisa o cliente e passa para humano", async () => {
     const { f, db } = sales();
     gcal.googleBusy.mockRejectedValue(new Error("Acesso ao Google Agenda recusado"));

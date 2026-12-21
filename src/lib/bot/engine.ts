@@ -15,7 +15,7 @@ import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
-  resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK,
+  resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -204,6 +204,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
         siteReview, differentials: s.differentials,
         today: todayLabel(new Date()),
+        discovery: mergeDiscovery(conv.discovery),
         resume: conv.resume_at ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,
@@ -245,8 +246,11 @@ export async function processConversation(db: Db, conversationId: string, extern
     for (const part of splitReply(text)) { await saveOutbound(db, conv.id, part, await sendText(conv.phone, part, typingDelayMs(part)), ai.logId); n++; }
     return n;
   };
+  // o que o cliente contou do negócio: soma ao que já estava (vai para as notas da reunião e para os avisos)
+  const known = mergeDiscovery(conv.discovery, r.discovery);
+  const knownText = discoveryLines(known).join("\n");
   const base = {
-    summary: r.summary || conv.summary, interest: r.interest,
+    summary: r.summary || conv.summary, interest: r.interest, discovery: known,
     // marcar, transferir ou encerrar cancela a retomada combinada; conversa normal mantém
     ...(conv.resume_at && r.action !== "none" && r.action !== "later" ? { resume_at: null, resume_note: null } : {}),
   };
@@ -263,7 +267,7 @@ export async function processConversation(db: Db, conversationId: string, extern
     if (r.action === "handoff") {
       const parts = await send(r.reply);
       return toHuman(db, conv, company?.name ?? null, s.enabled_by, r.handoff_reason || "Transferido pelo bot",
-        `🔔 Assumir conversa — ${name}\nMotivo: ${r.handoff_reason || "pedido do cliente"}\nResumo: ${r.summary}\nInteresse: ${r.interest}\nAbrir: https://wa.me/${conv.phone}`,
+        `🔔 Assumir conversa — ${name}\nMotivo: ${r.handoff_reason || "pedido do cliente"}\nResumo: ${r.summary}\nInteresse: ${r.interest}${knownText ? `\nO que já sabemos:\n${knownText}` : ""}\nAbrir: https://wa.me/${conv.phone}`,
         "handoff", parts, { ...base, objection_count: objectionCount });
     }
 
@@ -301,7 +305,7 @@ export async function processConversation(db: Db, conversationId: string, extern
       if (chosen) {
         const booked = await bookMeeting(db, {
           start: new Date(chosen), title: `Diagnóstico gratuito · Vexa Flows × ${company?.name ?? "Contato WhatsApp"}`.slice(0, 200),
-          notes: `Marcada pelo bot. Resumo: ${r.summary}`.slice(0, 2000),
+          notes: `Marcada pelo bot. Resumo: ${r.summary}${knownText ? `\nO que o cliente contou:\n${knownText}` : ""}`.slice(0, 2000),
           companyId: conv.company_id, conversationId: conv.id, phone: conv.phone, source: "bot",
         });
         if (booked.ok) {
@@ -309,7 +313,7 @@ export async function processConversation(db: Db, conversationId: string, extern
           const parts = await send(`Diagnóstico gratuito confirmado: ${when} (${minutes} min) com a ${TEAM}.${booked.meetLink ? `\nLink do Google Meet: ${booked.meetLink}` : ""}\nVou te lembrar 2 horas antes. Até lá!`);
           await db.from("conversations").update({ ...base, interest: "high", objection_count: objectionCount, meeting_id: booked.meetingId, offered_slots: null, offered_at: null }).eq("id", conv.id);
           if (conv.company_id) await advanceDeal(db, conv.company_id, "meeting_scheduled", { create: true, serviceId: null, userId: s.enabled_by });
-          await notifyOwner(db, `📅 Reunião marcada pelo bot — ${name}\n${when} (${minutes} min)\n${booked.meetLink ?? ""}\nResumo: ${r.summary}\nWhatsApp: https://wa.me/${conv.phone}`);
+          await notifyOwner(db, `📅 Reunião marcada pelo bot — ${name}\n${when} (${minutes} min)\n${booked.meetLink ?? ""}\nResumo: ${r.summary}${knownText ? `\nO que o cliente contou:\n${knownText}` : ""}\nWhatsApp: https://wa.me/${conv.phone}`);
           return { status: "booked", parts };
         }
         if (booked.reason === "google") {

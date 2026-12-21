@@ -1399,6 +1399,7 @@ export type Database = {
           qualification_questions: NonNullable<Json>
           rejected_reason: string | null
           sent_at: string | null
+          sent_via: string | null
           service_id: string | null
           status: string
           subject: string | null
@@ -1425,6 +1426,7 @@ export type Database = {
           qualification_questions?: NonNullable<Json>
           rejected_reason?: string | null
           sent_at?: string | null
+          sent_via?: string | null
           service_id?: string | null
           status?: string
           subject?: string | null
@@ -1450,6 +1452,7 @@ export type Database = {
           qualification_questions?: NonNullable<Json>
           rejected_reason?: string | null
           sent_at?: string | null
+          sent_via?: string | null
           service_id?: string | null
           status?: string
           subject?: string | null

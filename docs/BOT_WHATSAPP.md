@@ -70,6 +70,15 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.
 - Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
 
+## Enviar abordagem aprovada pelo CRM (D-085)
+- Em Abordagens, mensagem de WhatsApp **aprovada** tem o botão **"Enviar pelo WhatsApp do bot"**: sai pelo número do bot (UazAPI),
+  registra `sent_via = 'crm'`, abre a conversa com o bot (ele responde quando o cliente escrever), grava no histórico da empresa e
+  leva a oportunidade para "Contato realizado".
+- Proteções: não contatar, quem pediu para sair, número de sócio, telefone inválido, clique duplo; **1 minuto** entre primeiros
+  contatos pelo número do bot. Limite do aquecimento (envios automáticos + CRM somados) e horário comercial viram aviso com
+  **"Enviar mesmo assim"**. Falhou o envio (ex.: número sem WhatsApp) → volta para aprovada com a explicação.
+- "Abrir no meu WhatsApp" e "Já enviei por fora" continuam para quem envia pelo próprio celular (`sent_via = 'manual'`).
+
 ## Como o bot se apresenta (D-084)
 - Pedido do usuário: o bot se apresenta como **parte da equipe da Vexa Flows** ("faço parte da equipe da Vexa Flows") e não diz por
   conta própria que é IA — na 1ª mensagem, nas respostas e nas retomadas.

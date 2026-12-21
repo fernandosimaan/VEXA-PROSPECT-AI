@@ -16,7 +16,7 @@ vi.mock("@/lib/agenda/google", () => {
   return { ...gcal, GoogleError };
 });
 
-import { followupTick, handleInbound, meetingReminderTick, outreachTick, partnerPhones, processConversation, resolveCompany, wakeBot } from "@/lib/bot/engine";
+import { followupTick, handleInbound, meetingReminderTick, outreachTick, partnerPhones, processConversation, resolveCompany, sendApprovedOutreach, wakeBot } from "@/lib/bot/engine";
 import { AiError } from "@/lib/ai/core";
 
 const OWNER = "5561999990001";
@@ -331,7 +331,7 @@ describe("primeiro contato automático", () => {
   });
 
   it("limite do dia (aquecimento da 1ª semana = 10)", async () => {
-    const sent = Array.from({ length: 10 }, (_, i) => ({ company_id: `x${i}`, channel: "whatsapp", status: "sent", auto_approved: true, sent_at: "2026-12-18T12:00:00.000Z", content: "x" }));
+    const sent = Array.from({ length: 10 }, (_, i) => ({ company_id: `x${i}`, channel: "whatsapp", status: "sent", auto_approved: true, sent_via: "bot", sent_at: "2026-12-18T12:00:00.000Z", content: "x" }));
     const { db } = setup({ companies: [lead({ id: "L" })], outreach_messages: sent });
     expect((await outreachTick(db, WEEKDAY)).reason).toMatch(/limite do dia atingido \(10\)/);
   });
@@ -1115,5 +1115,90 @@ describe("equipe responde pelo celular no número do bot", () => {
     await handleInbound(db, wh(PHONE, "C1", "oi"));
     await processConversation(db, "cv", "C1");
     expect(String(ai.runAi.mock.calls[0][0].system)).toContain("Equipe Vexa (humano)\" foram escritas por alguém da nossa equipe");
+  });
+});
+
+// ================================================================ botão "Enviar pelo WhatsApp do bot" (abordagem aprovada)
+describe("enviar abordagem aprovada pelo CRM", () => {
+  const MON = new Date("2026-12-21T14:00:00-03:00"); // segunda, 14h (dentro da janela)
+  const PHONE = "5561998887766";
+  const approved = (o: Record<string, unknown> = {}) => ({ id: "om1", company_id: "c1", channel: "whatsapp", status: "approved", content: "Olá, tudo bem? Aqui é da Vexa Flows.", service_id: null, approved_by: ADMIN, ...o });
+  const base = (extra: Record<string, Record<string, unknown>[]> = {}, company: Record<string, unknown> = {}) => setup({
+    companies: [{ id: "c1", name: "FRS Advocacia", phone_normalized: PHONE, do_not_contact: false, ...company }],
+    outreach_messages: [approved()], deals: [{ id: "d1", company_id: "c1", stage: "outreach_ready", archived_at: null }], ...extra,
+  });
+  const sentAt = (minAgo: number, via = "bot") => ({ company_id: "x", channel: "whatsapp", status: "sent", sent_via: via, sent_at: new Date(MON.getTime() - minAgo * 60_000).toISOString(), content: "oi" });
+
+  it("envia pelo número do bot e registra tudo: abordagem (crm), conversa com o bot, histórico, oportunidade e espaçamento", async () => {
+    const { f, db } = base();
+    expect(await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON })).toEqual({ status: "sent", company: "FRS Advocacia" });
+    expect(uaz.sendText).toHaveBeenCalledWith(PHONE, "Olá, tudo bem? Aqui é da Vexa Flows.", expect.any(Number));
+    expect(f.rows("outreach_messages")[0]).toMatchObject({ status: "sent", sent_via: "crm", sent_at: MON.toISOString() });
+    const conv = f.rows("conversations")[0];
+    expect(conv).toMatchObject({ phone: PHONE, company_id: "c1" });
+    expect(conv.status ?? "bot").toBe("bot"); // padrão do banco: o bot responde quando o cliente escrever
+    expect(f.rows("conversation_messages")[0]).toMatchObject({ direction: "outbound", sent_by: "human", content: "Olá, tudo bem? Aqui é da Vexa Flows." });
+    expect(f.rows("deals")[0].stage).toBe("contacted");
+    expect(f.rows("interactions").at(-1)).toMatchObject({ direction: "outbound", channel: "whatsapp" });
+    expect(f.rows("bot_settings")[0]).toMatchObject({ warmup_started_on: "2026-12-21" });
+    expect(new Date(String(f.rows("bot_settings")[0].next_outbound_at)).getTime()).toBeGreaterThan(MON.getTime());
+  });
+
+  it("clique duplo não manda duas vezes", async () => {
+    const { db } = base();
+    await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON });
+    expect((await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: new Date(MON.getTime() + 120_000) })).status).toBe("error");
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["não aprovada", { outreach_messages: [approved({ status: "draft" })] }, {}, /Aprove/],
+    ["e-mail", { outreach_messages: [approved({ channel: "email" })] }, {}, /Só mensagens de WhatsApp/],
+    ["não contatar", {}, { do_not_contact: true }, /não contatar/],
+    ["pediu para sair", { conversations: [{ id: "cv", phone: PHONE, status: "opted_out" }] }, {}, /pediu para não receber/],
+    ["número de sócio", {}, { phone_normalized: OWNER }, /sócio/],
+    ["sem telefone", {}, { phone_normalized: null }, /telefone válido/],
+  ])("bloqueia: %s", async (_n, extra, company, msg) => {
+    const { db } = base(extra as Record<string, Record<string, unknown>[]>, company);
+    const r = await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON });
+    expect(r.status).toBe("error");
+    expect((r as { reason: string }).reason).toMatch(msg);
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+
+  it("1 minuto entre primeiros contatos pelo número do bot", async () => {
+    const { db } = base({ outreach_messages: [approved(), sentAt(0.5, "crm")] });
+    expect(await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON })).toEqual({ status: "wait", seconds: 30 });
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+
+  it("limite do aquecimento (bot + CRM) e fora do horário pedem confirmação; 'enviar mesmo assim' envia", async () => {
+    const today = Array.from({ length: 10 }, (_, i) => sentAt(5 + i, i % 2 ? "crm" : "bot"));
+    const { db } = base({ outreach_messages: [approved(), ...today], bot_settings: [settings({ warmup_started_on: "2026-12-21" })] });
+    const r = await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON });
+    expect(r).toMatchObject({ status: "confirm" });
+    expect((r as { reason: string }).reason).toMatch(/10 primeiros contatos.*limite do aquecimento é 10/);
+    expect((await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON, force: true })).status).toBe("sent");
+
+    const night = base();
+    const late = new Date("2026-12-21T20:30:00-03:00");
+    expect((await sendApprovedOutreach(night.db, "om1", { userId: ADMIN, now: late })).status).toBe("confirm");
+    expect((await sendApprovedOutreach(night.db, "om1", { userId: ADMIN, now: late, force: true })).status).toBe("sent");
+  });
+
+  it("falha no envio: volta para aprovada e explica (número sem WhatsApp)", async () => {
+    const { f, db } = base();
+    uaz.sendText.mockRejectedValueOnce(new Error("UazAPI 400: number not on WhatsApp"));
+    const r = await sendApprovedOutreach(db, "om1", { userId: ADMIN, now: MON });
+    expect(r.status).toBe("error");
+    expect((r as { reason: string }).reason).toMatch(/Número sem WhatsApp/);
+    expect(f.rows("outreach_messages")[0]).toMatchObject({ status: "approved", sent_at: null, sent_via: null });
+    expect(f.rows("conversations")).toHaveLength(0);
+  });
+
+  it("envio automático conta os envios do CRM no mesmo limite do dia", async () => {
+    const today = Array.from({ length: 10 }, (_, i) => sentAt(5 + i, i < 3 ? "crm" : "bot"));
+    const { db } = setup({ bot_settings: [settings({ warmup_started_on: "2026-12-21" })], companies: [lead({ id: "l1" })], outreach_messages: today });
+    expect(await outreachTick(db, MON)).toMatchObject({ status: "skipped", reason: "limite do dia atingido (10)" });
   });
 });

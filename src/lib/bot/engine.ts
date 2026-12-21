@@ -497,7 +497,7 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   const today = brasiliaClock(now).date;
   const dayStart = new Date(`${today}T00:00:00-03:00`).toISOString();
   const [{ count: sentToday }, { data: recent }, { count: optOuts }] = await Promise.all([
-    db.from("outreach_messages").select("id", { count: "exact", head: true }).eq("auto_approved", true).eq("status", "sent").gte("sent_at", dayStart),
+    db.from("outreach_messages").select("id", { count: "exact", head: true }).eq("status", "sent").in("sent_via", ["bot", "crm"]).gte("sent_at", dayStart),
     db.from("outreach_messages").select("status, rejected_reason").eq("auto_approved", true).in("status", ["sent", "rejected"]).order("updated_at", { ascending: false }).limit(3),
     db.from("conversations").select("id", { count: "exact", head: true }).eq("status", "opted_out").gte("updated_at", dayStart),
   ]);
@@ -564,13 +564,96 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
     return { status: "error", reason: msg, company: lead.name };
   }
 
-  await db.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", draft.id);
+  await db.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString(), sent_via: "bot" }).eq("id", draft.id);
   const { data: conv } = await db.from("conversations").insert({ phone: lead.phone_normalized!, company_id: lead.id }).select("id").single();
   if (conv) await saveOutbound(db, conv.id, content, externalId);
   const dealId = await advanceDeal(db, lead.id, "contacted", { create: true, serviceId: draft.service_id, userId: s.enabled_by });
   await db.from("interactions").insert({ company_id: lead.id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "outbound", content });
   if (!s.warmup_started_on) await db.from("bot_settings").update({ warmup_started_on: today }).eq("id", true);
   return { status: "sent", company: lead.name };
+}
+
+// ---------------------------------------------------------------- envio da abordagem aprovada pelo CRM
+export type ManualSendResult =
+  | { status: "sent"; company: string }
+  | { status: "confirm"; reason: string }
+  | { status: "wait"; seconds: number }
+  | { status: "error"; reason: string };
+
+/** Espaço mínimo entre primeiros contatos pelo número do bot (evita rajada de mensagens = risco de bloqueio). */
+export const MANUAL_GAP_MS = 60_000;
+
+/**
+ * Envia, pelo número do bot, uma abordagem de WhatsApp já aprovada por alguém da equipe (botão no CRM).
+ * Mesmas proteções do envio automático: não contatar, quem pediu para sair, número de sócio, 1 minuto entre envios.
+ * Limite diário do aquecimento e horário comercial viram aviso com "enviar mesmo assim" (`force`).
+ * Depois do envio, a conversa fica com o bot (ele responde o cliente) e a oportunidade vai para "Contato realizado".
+ */
+export async function sendApprovedOutreach(db: Db, outreachId: string, opts: { userId: string; force?: boolean; now?: Date }): Promise<ManualSendResult> {
+  const now = opts.now ?? new Date();
+  const fail = (reason: string): ManualSendResult => ({ status: "error", reason });
+  if (!uazConfigured()) return fail("O WhatsApp do bot não está configurado.");
+  const { data: m } = await db.from("outreach_messages")
+    .select("id, company_id, channel, content, status, service_id").eq("id", outreachId).maybeSingle();
+  if (!m) return fail("Abordagem não encontrada.");
+  if (m.channel !== "whatsapp") return fail("Só mensagens de WhatsApp saem pelo CRM.");
+  if (m.status !== "approved") return fail(m.status === "sent" ? "Essa mensagem já foi enviada." : "Aprove a mensagem antes de enviar.");
+  const { data: company } = await db.from("companies").select("name, phone_normalized, do_not_contact").eq("id", m.company_id).maybeSingle();
+  if (!company) return fail("Empresa não encontrada.");
+  if (company.do_not_contact) return fail("Empresa marcada como “não contatar”.");
+  const phone = company.phone_normalized;
+  if (!phone || !/^\d{10,13}$/.test(phone)) return fail("A empresa não tem um telefone válido.");
+  const s = await settingsOf(db);
+  const variants = phoneVariants(phone);
+  if (partnerPhones(s).flatMap(phoneVariants).some((v) => variants.includes(v))) return fail("Esse é o número de um sócio.");
+  const { data: existing } = await db.from("conversations").select("id, status").in("phone", variants).limit(1).maybeSingle();
+  if (existing?.status === "opted_out") return fail("Esse contato pediu para não receber mensagens.");
+
+  const { data: last } = await db.from("outreach_messages").select("sent_at")
+    .eq("status", "sent").in("sent_via", ["bot", "crm"]).order("sent_at", { ascending: false }).limit(1).maybeSingle();
+  const gap = last?.sent_at ? now.getTime() - new Date(last.sent_at).getTime() : Infinity;
+  if (gap < MANUAL_GAP_MS) return { status: "wait", seconds: Math.ceil((MANUAL_GAP_MS - gap) / 1000) };
+
+  const today = brasiliaClock(now).date;
+  if (!opts.force) {
+    if (!inSendWindow(now)) return { status: "confirm", reason: "Fora do horário comercial (dias úteis, 9h–12h e 13h–18h, sem feriados): a mensagem chega fora de hora para a empresa." };
+    const { count } = await db.from("outreach_messages").select("id", { count: "exact", head: true })
+      .eq("status", "sent").in("sent_via", ["bot", "crm"]).gte("sent_at", new Date(`${today}T00:00:00-03:00`).toISOString());
+    const limit = dailyLimit(s.warmup_started_on, today, s.daily_limit);
+    if ((count ?? 0) >= limit) {
+      return { status: "confirm", reason: `Hoje já saíram ${count} primeiros contatos pelo número do bot. O limite do aquecimento é ${limit} por dia, para o WhatsApp não bloquear o número.` };
+    }
+  }
+
+  // reserva antes de enviar (clique duplo não manda duas vezes)
+  const { data: claimed } = await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString(), sent_via: "crm" })
+    .eq("id", m.id).eq("status", "approved").select("id");
+  if (!claimed?.length) return fail("Essa mensagem já foi enviada.");
+  let externalId: string | null;
+  try {
+    externalId = await sendText(phone, m.content, typingDelayMs(m.content));
+  } catch (e) {
+    await db.from("outreach_messages").update({ status: "approved", sent_at: null, sent_via: null }).eq("id", m.id);
+    return fail(`Não foi possível enviar (${e instanceof Error ? e.message : "erro"}). Se o número não tiver WhatsApp, use “Número sem WhatsApp”.`);
+  }
+
+  // conversa com o bot: ele responde quando o cliente escrever
+  let convId = existing?.id ?? null;
+  if (!convId) {
+    const { data: conv } = await db.from("conversations").insert({ phone, company_id: m.company_id }).select("id").single();
+    convId = conv?.id ?? null;
+  } else if (existing?.status === "closed") {
+    await db.from("conversations").update({ status: "bot" }).eq("id", convId);
+  }
+  if (convId) {
+    await db.from("conversation_messages").insert({ conversation_id: convId, direction: "outbound", content: m.content, external_id: externalId, processed: true, sent_by: "human" });
+    await db.from("conversations").update({ last_outbound_at: now.toISOString() }).eq("id", convId);
+  }
+  const dealId = await advanceDeal(db, m.company_id, "contacted", { create: true, serviceId: m.service_id, userId: opts.userId });
+  await db.from("interactions").insert({ company_id: m.company_id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "outbound", content: m.content });
+  // o envio automático (se ligado) espera o intervalo normal depois deste; o aquecimento começa no 1º envio
+  await db.from("bot_settings").update({ next_outbound_at: nextOutboundAt(now).toISOString(), ...(s.warmup_started_on ? {} : { warmup_started_on: today }) }).eq("id", true);
+  return { status: "sent", company: company.name };
 }
 
 // ---------------------------------------------------------------- retomada de contato

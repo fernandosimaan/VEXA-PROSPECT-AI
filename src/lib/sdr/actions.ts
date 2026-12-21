@@ -8,6 +8,8 @@ import { uuidSchema } from "@/lib/crm/validation";
 import { advanceDeal } from "@/lib/crm/deal-flow";
 import { channelWarning, checkMessage, editOutreachSchema, type Channel } from "@/lib/sdr/sdr";
 import { generateOutreach } from "@/lib/sdr/run";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendApprovedOutreach } from "@/lib/bot/engine";
 
 const SESSION = "Sua sessão expirou. Entre novamente.";
 
@@ -62,7 +64,7 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
 
   if (decision === "sent") {
     if (msg.status !== "approved") return { message: "Aprove a mensagem antes de marcar como enviada." };
-    const { error } = await supabase.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id.data);
+    const { error } = await supabase.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString(), sent_via: "manual" }).eq("id", id.data);
     if (error) return { message: error.code === "23514" ? error.message : "Não foi possível marcar como enviada." };
     const dealId = await advanceDeal(supabase, msg.company_id, "contacted", { create: true, serviceId: msg.service_id, userId: user.id });
     await supabase.from("interactions").insert({
@@ -80,5 +82,29 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
   if (error) return { message: error.code === "23514" ? error.message : "Não foi possível atualizar." };
   if (status === "approved") await advanceDeal(supabase, msg.company_id, "outreach_ready", { create: false, serviceId: msg.service_id, userId: user.id });
   refresh(msg.company_id);
-  return { ok: true, message: status === "approved" ? "Aprovada. Agora envie pelo botão e marque como enviada." : status === "rejected" ? (decision === "no_whatsapp" ? "Marcada como “número sem WhatsApp”. Gere outra abordagem por ligação ou e-mail." : "Descartada.") : "Voltou para rascunho." };
+  return { ok: true, message: status === "approved" ? "Aprovada. Agora é só clicar em “Enviar pelo WhatsApp do bot”." : status === "rejected" ? (decision === "no_whatsapp" ? "Marcada como “número sem WhatsApp”. Gere outra abordagem por ligação ou e-mail." : "Descartada.") : "Voltou para rascunho." };
 }
+
+/**
+ * Envia a abordagem aprovada pelo número do bot, direto do CRM.
+ * Sessão e acesso conferidos com o cliente do usuário (RLS); a gravação usa o servidor (conversa, histórico, oportunidade).
+ */
+export async function sendOutreachAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const user = await getActionUser();
+  if (!user) return { message: SESSION };
+  const id = uuidSchema.safeParse(fd.get("id"));
+  if (!id.success) return { message: "Abordagem inválida." };
+  const { data: visible } = await (await createClient()).from("outreach_messages").select("company_id").eq("id", id.data).maybeSingle();
+  if (!visible) return { message: "Abordagem não encontrada." };
+
+  const r = await sendApprovedOutreach(createAdminClient(), id.data, { userId: user.id, force: fd.get("force") === "1" });
+  if (r.status === "sent") {
+    refresh(visible.company_id);
+    revalidatePath("/bot");
+    return { ok: true, message: `Enviada pelo WhatsApp do bot para ${r.company}. Quando responderem, o bot conversa e tudo aparece em Bot WhatsApp.` };
+  }
+  if (r.status === "confirm") return { message: r.reason, errors: { confirm: "1" } };
+  if (r.status === "wait") return { message: `Aguarde ${r.seconds} s para enviar a próxima: espaçar os primeiros contatos protege o número de bloqueio.` };
+  return { message: r.reason };
+}
+

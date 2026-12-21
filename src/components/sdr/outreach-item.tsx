@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Check, Copy, ExternalLink, Mail, MessageCircle, RotateCcw, Send, X } from "lucide-react";
-import { decideOutreachAction, saveOutreachAction } from "@/lib/sdr/actions";
+import { decideOutreachAction, saveOutreachAction, sendOutreachAction } from "@/lib/sdr/actions";
 import type { FormState } from "@/lib/auth/validation";
 import { CHANNEL_LABEL, OUTREACH_STATUS, OUTREACH_TONE, mailtoLink, whatsappLink, type Channel, type OutreachStatus } from "@/lib/sdr/sdr";
 import type { OutreachRow } from "@/lib/sdr/queries";
@@ -17,11 +17,12 @@ const linkBtn = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-l
 export function OutreachItem({ m, phone, email, showCompany }: { m: OutreachRow; phone: string | null; email: string | null; showCompany?: boolean }) {
   const [saveState, save] = useActionState<FormState, FormData>(saveOutreachAction, {});
   const [decState, decide] = useActionState<FormState, FormData>(decideOutreachAction, {});
+  const [sendState, send] = useActionState<FormState, FormData>(sendOutreachAction, {});
   const [copied, setCopied] = useState(false);
   const status = m.status as OutreachStatus;
   const channel = m.channel as Channel;
   const editable = status === "draft" || status === "approved";
-  const state = decState.message ? decState : saveState;
+  const state = sendState.message ? sendState : decState.message ? decState : saveState;
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(m.subject ? `${m.subject}\n\n${m.content}` : m.content); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* sem permissão */ }
@@ -69,10 +70,23 @@ export function OutreachItem({ m, phone, email, showCompany }: { m: OutreachRow;
         {status === "draft" && <>{decision("approve", <><Check className="size-4" aria-hidden /> Aprovar</>, "primary")}{decision("reject", <><X className="size-4" aria-hidden /> Descartar</>)}</>}
         {status === "approved" && (
           <>
-            {channel === "whatsapp" && phone && <a href={whatsappLink(phone, m.content)} target="_blank" rel="noopener noreferrer" className={linkBtn}><MessageCircle className="size-4" aria-hidden /> Abrir no WhatsApp <ExternalLink className="size-3" aria-hidden /></a>}
+            {channel === "whatsapp" && phone && !m.company?.do_not_contact && (
+              <form action={send}>
+                <input type="hidden" name="id" value={m.id} />
+                <SubmitButton size="sm" variant="primary" pendingText="Enviando…"><Send className="size-4" aria-hidden /> Enviar pelo WhatsApp do bot</SubmitButton>
+              </form>
+            )}
+            {channel === "whatsapp" && sendState.errors?.confirm && (
+              <form action={send}>
+                <input type="hidden" name="id" value={m.id} />
+                <input type="hidden" name="force" value="1" />
+                <SubmitButton size="sm" variant="danger" pendingText="Enviando…">Enviar mesmo assim</SubmitButton>
+              </form>
+            )}
+            {channel === "whatsapp" && phone && <a href={whatsappLink(phone, m.content)} target="_blank" rel="noopener noreferrer" className={linkBtn}><MessageCircle className="size-4" aria-hidden /> Abrir no meu WhatsApp <ExternalLink className="size-3" aria-hidden /></a>}
             {channel === "email" && email && <a href={mailtoLink(email, m.subject ?? "", m.content)} className={linkBtn}><Mail className="size-4" aria-hidden /> Abrir no e-mail</a>}
             <button type="button" onClick={copy} className={linkBtn}><Copy className="size-4" aria-hidden /> {copied ? "Copiado!" : "Copiar"}</button>
-            {decision("sent", <><Send className="size-4" aria-hidden /> Marcar como enviada</>, "primary")}
+            {decision("sent", <><Check className="size-4" aria-hidden /> {channel === "whatsapp" ? "Já enviei por fora" : "Marcar como enviada"}</>, channel === "whatsapp" ? "secondary" : "primary")}
             {channel === "whatsapp" && decision("no_whatsapp", <><X className="size-4" aria-hidden /> Número sem WhatsApp</>)}
             {decision("reopen", <><RotateCcw className="size-4" aria-hidden /> Voltar a rascunho</>)}
           </>

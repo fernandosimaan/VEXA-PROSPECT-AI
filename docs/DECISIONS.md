@@ -236,4 +236,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 ## D-088 — Números que o bot não responde (21/12/2026)
 - Os WhatsApps dos sócios (`notify_phones`/`owner_phone`) passam a ser ignorados pelo bot: mensagens e ligações deles não geram resposta nem conversa (antes o bot respondia, como "teste pelo próprio celular").
 - Nova lista configurável `bot_settings.ignore_phones` (até 20) na tela Bot WhatsApp → "Números que o bot não responde". Comparação com e sem o 9.
-- Pedido: parar de responder 5561999990002, 5561999990001 (sócios) e 5561988880003 (lista). Conversas abertas com esses números foram encerradas na migration.
+- Pedido: parar de responder 3 números (2 sócios + 1 na lista). Os números reais ficam só no banco, não no repositório. Conversas abertas com esses números foram encerradas na migration.
+
+## D-089 — Repositório sem dados pessoais e com autoria do Fernando (21/12/2026)
+- Histórico reescrito (git filter-repo): autor/committer de todos os commits = fernando; telefones reais substituídos por fictícios (5561999990001/2, 5561988880003) em todos os commits.
+- Regra: nunca gravar telefones, e-mails ou dados de clientes reais em código, testes, migrations ou docs. Dados reais só no banco.

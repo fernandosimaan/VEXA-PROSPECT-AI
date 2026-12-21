@@ -22,7 +22,7 @@ export function BotSettingsForm({ s }: { s: S }) {
         <Field label="Limite diário (após aquecimento)" name="daily_limit" inputMode="numeric" defaultValue={v("daily_limit")} error={state.errors?.daily_limit} />
         </div>
       <Field label="Bot cita a faixa de preço a partir do pedido nº" name="price_reveal_after" inputMode="numeric" defaultValue={v("price_reveal_after")} error={state.errors?.price_reveal_after}
-        hint="Antes disso ele não fala valor: explica que depende do tamanho da operação e segue conversando. Faixas por serviço vêm do catálogo; média geral R$ 5 mil a R$ 20 mil." />
+        hint="Antes disso ele não fala valor: explica que depende do tamanho da operação e segue conversando. Faixas por serviço vêm do catálogo (cada serviço tem a sua)." />
       <Field label="Quando vocês respondem, o bot pausa por (horas)" name="human_pause_hours" inputMode="numeric" defaultValue={v("human_pause_hours")} error={state.errors?.human_pause_hours}
         hint="Vale para respostas pelo celular (no número do bot) e pelo CRM. Cada mensagem de vocês recomeça a contagem; passado esse tempo sem vocês responderem, o bot volta sozinho e responde quem estiver esperando. 'Assumir' pausa sem prazo." />
       <TextareaField label="Diferenciais da Vexa (o bot usa nos argumentos)" name="differentials" rows={5} defaultValue={v("differentials")} error={state.errors?.differentials}

@@ -496,5 +496,5 @@ export function priceInfoText(services: { name: string; price_min: number | null
   const brl = (n: number) => n >= 1000 ? `R$ ${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `R$ ${n.toLocaleString("pt-BR")}`;
   const lines = services.filter((x) => x.price_min != null || x.monthly_min != null).map((x) =>
     `  • ${x.name}: ${x.price_min != null && x.price_max != null ? `implantação ${brl(x.price_min)} a ${brl(x.price_max)}` : "sem implantação"}${x.monthly_min != null && x.monthly_max != null ? `; acompanhamento ${brl(x.monthly_min)} a ${brl(x.monthly_max)}/mês` : ""}`);
-  return `  Média geral dos projetos: R$ 5 mil a R$ 20 mil de implantação, conforme o escopo.\n${lines.join("\n")}`;
+  return lines.join("\n");
 }

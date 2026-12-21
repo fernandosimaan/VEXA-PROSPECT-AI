@@ -174,9 +174,9 @@ describe("preço só depois de insistir", async () => {
     }
     expect(leakGuard("vocês têm uns 3 mil seguidores?", []).blocked).toBeNull();
   });
-  it("monta as faixas por serviço e a média geral", () => {
+  it("monta as faixas por serviço (sem média geral, que distorcia serviços baratos como site)", () => {
     const t = priceInfoText([{ name: "Agentes de IA para WhatsApp", price_min: 5000, price_max: 15000, monthly_min: 600, monthly_max: 2000 }, { name: "Acompanhamento", price_min: null, price_max: null, monthly_min: 800, monthly_max: 3000 }]);
-    expect(t).toContain("R$ 5 mil a R$ 20 mil");
+    expect(t).not.toContain("Média geral");
     expect(t).toContain("Agentes de IA para WhatsApp: implantação R$ 5 mil a R$ 15 mil; acompanhamento R$ 600 a R$ 2 mil/mês");
     expect(t).toContain("Acompanhamento: sem implantação; acompanhamento R$ 800 a R$ 3 mil/mês");
   });
@@ -352,5 +352,13 @@ describe("apresentação: parte da equipe, sem esconder quando perguntam", async
     });
     expect(JSON.stringify(sdr)).toContain("Faço parte da equipe da Vexa Flows");
     expect(JSON.stringify(sdr)).toContain("Não diga que é IA nem assistente virtual");
+  });
+});
+
+describe("faixa de site", async () => {
+  const { priceInfoText } = await import("@/lib/bot/rules");
+  it("site de R$ 700 a R$ 1.000 aparece assim para a IA", () => {
+    expect(priceInfoText([{ name: "Sites institucionais e landing pages", price_min: 700, price_max: 1000, monthly_min: 150, monthly_max: 400 }]))
+      .toContain("Sites institucionais e landing pages: implantação R$ 700 a R$ 1 mil");
   });
 });

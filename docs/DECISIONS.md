@@ -228,3 +228,5 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 
 **D-085 · 2026-12-21 · implementada** — Pedido do usuário: botão para enviar pelo CRM a abordagem já aprovada. Envio humano (aprovação + clique), pelo número do bot, com o mesmo registro do envio automático (conversa com o bot, histórico, oportunidade). Migration `outreach_sent_via` (bot/crm/manual, com backfill): envios automáticos e pelo CRM somam no mesmo limite diário do aquecimento, porque saem do mesmo número. Limite e horário comercial são avisos com confirmação (decisão humana); espaçamento de 1 min e demais bloqueios não têm atalho.
 
+
+**D-086 · 2026-12-21 · implementada** — Usuário: site custa ~R$ 700–1.000; a tabela sugerida (R$ 3.500–9.000) estava fora do mercado dele. Atualizado no catálogo e retirada a média geral do texto de faixas. Na conversa com a FRS Advocacia o bot citou a faixa de "Sistemas de agendamento" (R$ 6–18 mil), também da tabela sugerida — demais faixas aguardam revisão do usuário.

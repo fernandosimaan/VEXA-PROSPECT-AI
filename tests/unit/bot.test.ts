@@ -362,3 +362,18 @@ describe("faixa de site", async () => {
       .toContain("Sites institucionais e landing pages: implantação R$ 700 a R$ 1 mil");
   });
 });
+
+describe("diálogo: responde o que o cliente pergunta (caso FRS Advocacia)", async () => {
+  const { botSystemPrompt, mergeDiscovery, discoveryMissing } = await import("@/lib/bot/rules");
+  const p = botSystemPrompt({ catalog: "-", company: "FRS Advocacia", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+  it("responde primeiro, sem devolver pergunta nem repetir", () => {
+    for (const t of ["DIÁLOGO DE VERDADE", "RESPONDA primeiro", "Nunca responda pergunta com pergunta", "nunca repita uma pergunta que ele já respondeu ou disse que não sabe"]) expect(p).toContain(t);
+  });
+  it("apresentação/proposta: explica ali mesmo e a equipe envia o material por escrito", () => {
+    expect(p).toContain("Pedido de apresentação, proposta ou \"como funcionaria\": explique ali mesmo");
+    expect(p).toContain("Cliente pediu apresentação/proposta por escrito");
+  });
+  it("'cliente não soube informar' conta como respondido (o bot não pergunta de novo)", () => {
+    expect(discoveryMissing(mergeDiscovery({}, { atendimento: "WhatsApp", volume: "cliente não soube informar", dor: "triagem manual", impacto: "demora" }))).toEqual([]);
+  });
+});

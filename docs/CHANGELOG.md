@@ -127,3 +127,4 @@
 - Bot: apresenta-se como parte da equipe da Vexa Flows (sem anunciar que é IA); nunca afirma ser humano e, se perguntarem diretamente, responde com sinceridade. D-084.
 - Abordagens: botão "Enviar pelo WhatsApp do bot" para mensagens aprovadas — envia direto do CRM, abre a conversa com o bot, registra histórico e oportunidade; avisa (com "Enviar mesmo assim") fora do horário ou acima do limite do aquecimento; 1 min entre envios. "Marcar como enviada" virou "Já enviei por fora" no WhatsApp. D-085.
 - Preços: site passa a R$ 700–1.000 de implantação (migration `site_price`); removida a "média geral R$ 5–20 mil" que o bot citava junto das faixas. D-086.
+- Bot: diálogo de verdade — responde primeiro o que o cliente perguntou, não devolve pergunta com pergunta, não repete pergunta já respondida ("cliente não soube informar" conta como resposta); pedido de apresentação → explica como funcionaria ali mesmo e a equipe envia o material por escrito (transferência). D-087.

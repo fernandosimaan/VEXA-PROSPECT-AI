@@ -14,7 +14,7 @@ import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
-  nextOutboundAt, parseInbound, phoneVariants, splitReply, transcript, typingDelayMs,
+  nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -130,7 +130,7 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
 
 // ---------------------------------------------------------------- resposta
 export type ProcessResult = { status: "replied" | "handoff" | "offered" | "booked" | "closed" | "skipped" | "error"; reason?: string; parts?: number };
-const CLOSE_AFTER_OBJECTIONS = "Tudo bem, entendo! Obrigado pela atenção. Se em algum momento fizer sentido, é só chamar por aqui. 👋";
+const CLOSE_AFTER_OBJECTIONS = "Tudo bem, obrigado pela atenção! Quando quiser ver como isso ficaria aí, é só me chamar por aqui. 👋";
 
 /**
  * Responde à conversa (chamado ~8 s depois da mensagem). Se chegou mensagem mais nova, deixa para a próxima chamada
@@ -223,6 +223,7 @@ export async function processConversation(db: Db, conversationId: string, extern
   // última barreira contra vazamento: nada de nota, análise interna, instruções, sistemas ou telefones da equipe
   const newPriceAsks = priceAsks + (r.asked_price ? 1 : 0);
   // valor só passa se este turno for de fato um pedido que atingiu o limite
+  r.reply = stripExitPhrases(r.reply);
   const guard = leakGuard(r.reply, partnerPhones(s), { allowPrice: r.asked_price && newPriceAsks >= revealAfter });
   if (newPriceAsks !== priceAsks) await db.from("conversations").update({ price_asks: newPriceAsks }).eq("id", conv.id);
   if (guard.blocked) {
@@ -416,12 +417,14 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   }
   if (!draft) return { status: "error", reason: "rascunho não encontrado", company: lead.name };
 
-  const { error: apErr } = await db.from("outreach_messages").update({ status: "approved", approved_by: s.enabled_by, auto_approved: true }).eq("id", draft.id);
+  // sem frase de "saída" ("se não fizer sentido, é só me avisar"): o texto enviado é o mesmo que fica registrado
+  const content = stripExitPhrases(draft.content);
+  const { error: apErr } = await db.from("outreach_messages").update({ status: "approved", approved_by: s.enabled_by, auto_approved: true, ...(content !== draft.content ? { content } : {}) }).eq("id", draft.id);
   if (apErr) return { status: "error", reason: `aprovação automática: ${apErr.message}`, company: lead.name };
 
   let externalId: string | null = null;
   try {
-    externalId = await sendText(lead.phone_normalized!, draft.content, typingDelayMs(draft.content));
+    externalId = await sendText(lead.phone_normalized!, content, typingDelayMs(content));
   } catch (e) {
     const msg = e instanceof Error ? e.message : "erro";
     await db.from("outreach_messages").update({ status: "rejected", rejected_reason: `Falha de envio: ${msg}`.slice(0, 300) }).eq("id", draft.id);
@@ -430,9 +433,9 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
 
   await db.from("outreach_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", draft.id);
   const { data: conv } = await db.from("conversations").insert({ phone: lead.phone_normalized!, company_id: lead.id }).select("id").single();
-  if (conv) await saveOutbound(db, conv.id, draft.content, externalId);
+  if (conv) await saveOutbound(db, conv.id, content, externalId);
   const dealId = await advanceDeal(db, lead.id, "contacted", { create: true, serviceId: draft.service_id, userId: s.enabled_by });
-  await db.from("interactions").insert({ company_id: lead.id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "outbound", content: draft.content });
+  await db.from("interactions").insert({ company_id: lead.id, deal_id: dealId, channel: "whatsapp", type: "message", direction: "outbound", content });
   if (!s.warmup_started_on) await db.from("bot_settings").update({ warmup_started_on: today }).eq("id", true);
   return { status: "sent", company: lead.name };
 }
@@ -491,7 +494,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
         maxTokens: 300, companyId: c.company_id,
       }, db);
       const g = leakGuard(ai.data.reply, partnerPhones(s));
-      text = g.blocked ? followupFallback(plan.attempt!, plan.total!, plan.engaged!) : ai.data.reply.slice(0, 400);
+      text = g.blocked ? followupFallback(plan.attempt!, plan.total!, plan.engaged!) : stripExitPhrases(ai.data.reply).slice(0, 400);
       logId = ai.logId;
     } catch { /* usa a mensagem padrão */ }
 

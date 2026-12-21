@@ -254,6 +254,18 @@ describe("primeiro contato automático", () => {
     });
   });
 
+  it("tira a frase de saída ('se não fizer sentido, é só me avisar') antes de enviar e registra o texto enviado", async () => {
+    sdr.generateOutreach.mockImplementationOnce(async (db: { from: (t: string) => { insert: (r: unknown) => { select: () => { single: () => Promise<{ data: { id: string } }> } } } }, companyId: string) => {
+      const { data } = await db.from("outreach_messages").insert({ company_id: companyId, channel: "whatsapp", content: "Oi! Sou o assistente virtual da Vexa Flows. Como vocês atendem quem chama fora do horário? Sem compromisso, se não fizer sentido é só me avisar." }).select().single();
+      return { ok: true, outreachId: data.id, message: "ok" };
+    });
+    const { f, db } = setup({ companies: [lead({})] });
+    expect((await outreachTick(db, WEEKDAY)).status).toBe("sent");
+    const sent = String(uaz.sendText.mock.calls[0][1]);
+    expect(sent).toBe("Oi! Sou o assistente virtual da Vexa Flows. Como vocês atendem quem chama fora do horário?");
+    expect(f.rows("outreach_messages")[0].content).toBe(sent);
+  });
+
   it("desligado, sem responsável ou fora da janela → não envia", async () => {
     const off = setup(); off.f.rows("bot_settings")[0].outreach_enabled = false;
     expect((await outreachTick(off.db, WEEKDAY)).status).toBe("skipped");
@@ -487,7 +499,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     const r = await inbound(db, "M3");
     expect((await processConversation(db, r.conversation_id!, "M3")).status).toBe("closed");
     expect(ai.runAi.mock.calls[2][0].system as string).toContain("Tentativas restantes: 0");
-    expect(texts().at(-1)).toMatch(/Obrigado pela atenção/);
+    expect(texts().at(-1)).toMatch(/obrigado pela atenção/i);
     expect(texts()).not.toContain("Mais um argumento insistente…");
     expect(f.rows("conversations")[0].status).toBe("closed");
   });

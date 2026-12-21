@@ -211,3 +211,5 @@ _(nenhuma)_
 
 **D-077 · 2026-12-21 · implementada** — Pedido do usuário: feriados nacionais sem envio e intervalo de 10–20 min entre primeiros contatos. Calendário calculado no código (Páscoa por Meeus/Jones/Butcher), sem tabela no banco. Além dos feriados nacionais, ficam sem envio: Dia do Evangélico (30/11, DF), Carnaval (seg/ter), Corpus Christi e vésperas de Natal e Ano-Novo (pouca resposta). Vale para primeiro contato e retomadas; respostas do bot e lembretes de reunião continuam normais. Com 10–20 min, o máximo prático é ~30 envios/dia, abaixo do limite configurado de 40.
 
+**D-078 · 2026-12-21 · implementada** — Pedido do usuário: não dar margem para o cliente encerrar ("se não fizer sentido, é só me avisar"). SDR (1ª mensagem) passa a terminar com pergunta aberta sobre a rotina/dor; bot e retomadas proibidos de oferecer saída; filtro em código (`stripExitPhrases`) remove essas frases antes de enviar (1ª mensagem, respostas, retomadas) e o texto registrado é o enviado. Opt-out explícito do cliente ("sair", "pare", etc.) continua respeitado. Calendário de feriados movido para `src/lib/calendar/holidays.ts` (usado pelo bot e, a seguir, pela agenda).
+

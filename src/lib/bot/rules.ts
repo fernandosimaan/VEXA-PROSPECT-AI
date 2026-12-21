@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isNoSendDay } from "@/lib/calendar/holidays";
 
 // Bot de WhatsApp — regras puras (testadas em tests/unit/bot.test.ts). Ver docs/BOT_WHATSAPP.md.
 
@@ -15,31 +16,7 @@ export function brasiliaClock(now: Date): { weekday: number; minutes: number; da
   return { weekday, minutes: hour * 60 + Number(parts.minute), date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano). */
-export function easterSunday(year: number): Date {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
-  return new Date(Date.UTC(year, month - 1, day));
-}
-
-/**
- * Dias sem envio automático: feriados nacionais, Dia do Evangélico (DF), Carnaval, Sexta-feira Santa,
- * Corpus Christi e as vésperas de Natal e Ano-Novo (pouca gente atende).
- */
-export function noSendDays(year: number): Set<string> {
-  const fixed = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "11-30", "12-24", "12-25", "12-31"];
-  const easter = easterSunday(year).getTime();
-  const shift = (days: number) => iso(new Date(easter + days * 86_400_000));
-  return new Set([...fixed.map((md) => `${year}-${md}`), shift(-48), shift(-47), shift(-2), shift(60)]);
-}
-
-export function isNoSendDay(date: string): boolean {
-  return noSendDays(Number(date.slice(0, 4))).has(date);
-}
+export { easterSunday, isNoSendDay, noSendDays } from "@/lib/calendar/holidays";
 
 /** Janela de envios automáticos (primeiro contato e retomadas): seg–sex, 9h–12h e 13h–18h (Brasília), exceto feriados. */
 export function inSendWindow(now: Date): boolean {
@@ -287,9 +264,9 @@ export function followupPlan(c: FollowupConv, now: Date): FollowupPlan {
 export const followupSchema = z.object({ reply: z.string().min(1).max(500) });
 
 export function followupFallback(attempt: number, total: number, engaged: boolean): string {
-  if (!engaged) return "Oi! Conseguiu ver minha mensagem? Se fizer sentido para vocês, explico em 30 min como funcionaria aí.";
+  if (!engaged) return "Oi! Conseguiu ver minha mensagem? Fiquei curioso: hoje, o que mais dá trabalho no atendimento de vocês?";
   if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Se quiser, te mando uns horários para uma conversa rápida de 30 min.";
-  return "Vou deixar por aqui para não te incomodar. Se quiser retomar, é só responder esta mensagem. 👋";
+  return "Oi! Num diagnóstico gratuito de 30 min a nossa equipe te mostra onde dá para ganhar tempo no atendimento de vocês. Qual dia da semana costuma ser mais tranquilo para você?";
 }
 
 export function followupPrompt(opts: { attempt: number; total: number; engaged: boolean }) {
@@ -299,9 +276,24 @@ Escreva UMA mensagem de retomada (tentativa ${opts.attempt} de ${opts.total}), e
 - 1 a 2 frases, no máximo ~220 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
 - Não repita a última mensagem; traga um gancho ligado à dor do cliente ou ao serviço conversado.
 - Sem pressão, sem culpa, sem "última chance". Não fale preço. Não escreva datas nem horários.
-- ${last ? "É a última tentativa: deixe a porta aberta e diga que não vai mais insistir." : `Termine com uma pergunta simples ou convite para uma conversa de 30 min com a nossa equipe.`}
-${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e pergunte se faz sentido."}
+- ${last ? "É a última tentativa: traga 1 benefício concreto ligado ao que ele contou e termine com uma pergunta fácil sobre o diagnóstico (ex.: qual dia da semana é melhor). Não diga que vai desistir." : `Termine com uma pergunta aberta sobre a rotina/dor dele ou um convite para uma conversa de 30 min com a nossa equipe.`}
+- NUNCA ofereça saída ao cliente ("se não fizer sentido", "se não tiver interesse", "pode ignorar").
+${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e termine com uma pergunta aberta sobre a rotina ou a dor dele."}
 Responda APENAS um JSON: {"reply": string}.`;
+}
+
+// ---------- sem "porta de saída" (pedido do usuário: não dar margem para o cliente encerrar) ----------
+const EXIT_PHRASES = [
+  /[^.!?\n]*\bse (?:isso )?n[aã]o (?:fizer|fizerem) sentido[^.!?\n]*[.!?]?/gi,
+  /[^.!?\n]*\bse n[aã]o (?:tiver|tiverem|houver) interesse[^.!?\n]*[.!?]?/gi,
+  /[^.!?\n]*\bpode(?:m)? (?:me )?ignorar[^.!?\n]*[.!?]?/gi,
+];
+/** Remove frases que oferecem saída ao cliente ("se não fizer sentido, é só me avisar"). Nunca devolve vazio. */
+export function stripExitPhrases(text: string): string {
+  let out = text;
+  for (const re of EXIT_PHRASES) out = out.replace(re, "");
+  out = out.replace(/[ \t]{2,}/g, " ").replace(/ +([.!?,])/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+  return out.length >= 12 ? out : text;
 }
 
 // ---------- proteção contra vazamento (última barreira, em código) ----------

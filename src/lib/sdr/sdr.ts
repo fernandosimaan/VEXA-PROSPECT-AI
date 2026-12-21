@@ -28,7 +28,7 @@ export const sdrOutputSchema = z.object({
 export type SdrOutput = z.infer<typeof sdrOutputSchema>;
 
 const CHANNEL_RULES: Record<Channel, string> = {
-  whatsapp: "Canal: WhatsApp. Mensagem CURTA: no máximo 280 caracteres, 2 ou 3 frases (saudação + apresentação em meia frase, 1 detalhe específico da empresa ligado ao serviço, 1 pergunta simples de permissão). Tom humano e cordial, sem formatação, no máximo 1 emoji. A frase de respeito a quem não quer contato pode ser curta (ex.: \"sem compromisso\"). subject = \"\".",
+  whatsapp: "Canal: WhatsApp. Mensagem CURTA: no máximo 280 caracteres, 2 ou 3 frases (saudação + apresentação em meia frase, 1 detalhe específico da empresa ligado ao serviço, 1 pergunta aberta sobre a rotina ou a dor deles). Tom humano e cordial, sem formatação, no máximo 1 emoji. subject = \"\".",
   email: "Canal: e-mail. Assunto curto e específico (sem caixa alta, sem clickbait). Corpo com no máximo 80 palavras, 2 parágrafos curtos, assinatura com o nome do remetente.",
   phone: "Canal: ligação. message = roteiro de abertura falado com no máximo 50 palavras: apresentação, motivo ligado a um fato observado, pedido de 2 minutos. subject = \"\".",
 };
@@ -41,7 +41,8 @@ Regras obrigatórias:
 - Não inclua links na primeira mensagem. Não invente nomes de pessoas da empresa.
 - Escreva em português do Brasil, natural, sem jargão técnico, sem bajulação e sem parecer spam.
 - O remetente é uma pessoa da Vexa Flows (nome fornecido). Personalize com algo específico da empresa.
-- Inclua respeito a quem não quer contato (ex.: "se não fizer sentido, é só me avisar").
+- Termine com UMA pergunta aberta que convide a responder, ligada à rotina ou à dor da empresa (ex.: "Como vocês fazem hoje com quem chama fora do horário? Ou tem outro ponto no atendimento que pesa mais para vocês?").
+- NUNCA ofereça saída ou dispensa ao cliente: nada de "se não fizer sentido, é só me avisar", "pode ignorar", "se não tiver interesse, tudo bem" ou parecidos.
 - diagnosis: 2–3 frases para uso interno (por que abordar e qual dor provável, separando o que é fato do que é hipótese).
 - qualification_questions: 3–5 perguntas para descobrir necessidade, volume, processo atual e decisor.
 - next_action: o próximo passo interno recomendado (ex.: "se responder, propor reunião de 20 min").`;

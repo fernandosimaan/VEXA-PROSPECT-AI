@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { botReplySchema, brakeReason, brasiliaClock, dailyLimit, easterSunday, inSendWindow, isNoSendDay, isOptOut, nextOutboundAt, parseInbound, splitReply, transcript, typingDelayMs } from "@/lib/bot/rules";
+import { botReplySchema, brakeReason, brasiliaClock, dailyLimit, easterSunday, inSendWindow, isNoSendDay, stripExitPhrases, isOptOut, nextOutboundAt, parseInbound, splitReply, transcript, typingDelayMs } from "@/lib/bot/rules";
 import { toToolSchema } from "@/lib/ai/core";
 
 describe("janela de envio (Brasília)", () => {
@@ -189,5 +189,21 @@ describe("feriados (sem envios automáticos)", () => {
     expect(inSendWindow(new Date("2026-12-24T13:00:00Z"))).toBe(false); // véspera de Natal
     expect(inSendWindow(new Date("2026-12-25T13:00:00Z"))).toBe(false); // Natal (sexta)
     expect(inSendWindow(new Date("2026-12-28T13:00:00Z"))).toBe(true); // seg 10h
+  });
+});
+
+describe("sem frase de saída para o cliente", () => {
+  it("remove 'se não fizer sentido, é só me avisar' e mantém a pergunta (mensagem real da OdontoMaxx)", () => {
+    const msg = "Oi, tudo bem? Sou o assistente virtual da Vexa Flows. Posso te mandar uma ideia de como um atendimento automático pelo WhatsApp poderia triar urgências e encaminhar agendamentos? Sem compromisso, se não fizer sentido é só me avisar.";
+    const out = stripExitPhrases(msg);
+    expect(out).not.toMatch(/fizer sentido|me avisar|compromisso/);
+    expect(out).toMatch(/encaminhar agendamentos\?$/);
+  });
+  it.each([
+    ["Faz sentido para vocês? Se não tiver interesse, tudo bem!", "Faz sentido para vocês?"],
+    ["Te mando os horários? Pode ignorar se não for o momento.", "Te mando os horários?"],
+  ])("%s → %s", (inp, out) => expect(stripExitPhrases(inp)).toBe(out));
+  it("não mexe em frases normais", () => {
+    for (const t of ["Se precisar remarcar, é só me avisar por aqui.", "Se tiver qualquer dúvida, me chama!", "Faz sentido para vocês?"]) expect(stripExitPhrases(t)).toBe(t);
   });
 });

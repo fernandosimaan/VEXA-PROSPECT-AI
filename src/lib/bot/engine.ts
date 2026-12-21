@@ -7,7 +7,7 @@ import { advanceDeal } from "@/lib/crm/deal-flow";
 import { generateOutreach } from "@/lib/sdr/run";
 import { downloadMedia, instanceToken, sendText, uazConfigured } from "@/lib/bot/uazapi";
 import { availableSlots, bookMeeting } from "@/lib/agenda/service";
-import { filterByPreference, formatSlot, pickOptions } from "@/lib/agenda/slots";
+import { filterByPreference, formatSlot, pickOptions, preferenceStart } from "@/lib/agenda/slots";
 import { readCompanySite } from "@/lib/auditor/site";
 import { keyMatches } from "@/lib/automation/protocol";
 import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
@@ -15,6 +15,7 @@ import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
   followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
+  resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -129,7 +130,7 @@ export async function handleInbound(db: Db, body: unknown): Promise<InboundResul
 }
 
 // ---------------------------------------------------------------- resposta
-export type ProcessResult = { status: "replied" | "handoff" | "offered" | "booked" | "closed" | "skipped" | "error"; reason?: string; parts?: number };
+export type ProcessResult = { status: "replied" | "handoff" | "offered" | "booked" | "later" | "closed" | "skipped" | "error"; reason?: string; parts?: number };
 const CLOSE_AFTER_OBJECTIONS = "Tudo bem, obrigado pela atenção! Quando quiser ver como isso ficaria aí, é só me chamar por aqui. 👋";
 
 /**
@@ -202,6 +203,8 @@ export async function processConversation(db: Db, conversationId: string, extern
         offered: offeredIso.map((x) => formatSlot(new Date(x))),
         meeting: activeMeeting ? formatSlot(new Date(activeMeeting.starts_at)) : null, callAttempts,
         siteReview, differentials: s.differentials,
+        today: todayLabel(new Date()),
+        resume: conv.resume_at ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,
       }),
@@ -235,11 +238,15 @@ export async function processConversation(db: Db, conversationId: string, extern
     for (const part of splitReply(text)) { await saveOutbound(db, conv.id, part, await sendText(conv.phone, part, typingDelayMs(part)), ai.logId); n++; }
     return n;
   };
-  const base = { summary: r.summary || conv.summary, interest: r.interest };
+  const base = {
+    summary: r.summary || conv.summary, interest: r.interest,
+    // marcar, transferir ou encerrar cancela a retomada combinada; conversa normal mantém
+    ...(conv.resume_at && r.action !== "none" && r.action !== "later" ? { resume_at: null, resume_note: null } : {}),
+  };
 
   try {
     // objeções: o limite é garantido pelo código, não só pela IA
-    if (r.objection && objectionsLeft === 0 && r.action !== "offer_meeting" && r.action !== "book") {
+    if (r.objection && objectionsLeft === 0 && r.action !== "offer_meeting" && r.action !== "book" && r.action !== "later") {
       const parts = await send(CLOSE_AFTER_OBJECTIONS);
       await db.from("conversations").update({ ...base, interest: "none", status: "closed", offered_slots: null }).eq("id", conv.id);
       return { status: "closed", parts };
@@ -257,6 +264,23 @@ export async function processConversation(db: Db, conversationId: string, extern
       const parts = await send(r.reply || CALL_BACK_REPLY);
       return toHuman(db, conv, company?.name ?? null, s.enabled_by, "Cliente pediu ligação",
         callNotice(name, conv.phone, r.summary, callAttempts), "handoff", parts, { ...base, objection_count: objectionCount }, `Ligar para ${name}`);
+    }
+
+    if (r.action === "later") {
+      const at = resumeMoment(r.time_preference, new Date());
+      const parts = await send(r.reply);
+      const note = `${r.time_preference || "mais adiante"}${r.summary ? ` — ${r.summary}` : ""}`.slice(0, 300);
+      await db.from("conversations").update({
+        ...base, objection_count: objectionCount, offered_slots: null, offered_at: null,
+        resume_at: at.toISOString(), resume_note: note, followup_count: 0,
+      }).eq("id", conv.id);
+      if (conv.company_id) {
+        await db.from("interactions").insert({
+          company_id: conv.company_id, channel: "whatsapp", type: "note", direction: "internal",
+          content: `Pediu para conversar depois (${r.time_preference || "sem época definida"}). O bot retoma sozinho em ${formatSlot(at)}.`,
+        });
+      }
+      return { status: "later", parts };
     }
 
     if (r.action === "close") {
@@ -312,14 +336,21 @@ async function offer(
   db: Db, convId: string, send: (t: string) => Promise<number>, base: Record<string, unknown>, objectionCount: number,
   minutes: number, preference: string, intro: string | undefined, name: string, assignee: string | null, conv: Conv, companyName: string | null,
 ): Promise<ProcessResult> {
+  const now = new Date();
   let slots: Date[];
-  try { slots = await availableSlots(db); } catch (e) {
+  // "janeiro", "depois do carnaval", "dia 12/01"...: a busca começa na época pedida
+  try { slots = await availableSlots(db, { from: preferenceStart(preference, now) }); } catch (e) {
     const parts = await send("Vou pedir para a nossa equipe te mandar os horários disponíveis por aqui em instantes.");
     return toHuman(db, conv, companyName, assignee, `Agenda indisponível ao oferecer horários (${e instanceof Error ? e.message : "erro"})`,
       `⚠️ Agenda indisponível — ${name} quer marcar reunião. Verifique a conexão do Google Agenda no CRM. https://wa.me/${conv.phone}`, "handoff", parts, base);
   }
-  const now = new Date();
-  const preferred = filterByPreference(slots, preference, now);
+  let preferred = filterByPreference(slots, preference, now);
+  if (preference && !preferred.length && slots.length) {
+    // nada no período (ex.: as próximas quintas são feriado/véspera): procura a mesma preferência mais adiante
+    const later = await availableSlots(db, { from: new Date(slots[slots.length - 1].getTime() + 86_400_000) }).catch(() => [] as Date[]);
+    const again = filterByPreference(later, preference, now);
+    if (again.length) { slots = later; preferred = again; }
+  }
   const options = pickOptions(preferred.length ? preferred : slots);
   if (!options.length) {
     const parts = await send("No momento não tenho horários livres na agenda. Nossa equipe vai combinar um horário com você por aqui.");
@@ -454,14 +485,58 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
   if (!uazConfigured()) return { status: "error", reason: "UazAPI não configurada" };
   if (!inSendWindow(now)) return { status: "skipped", reason: "fora da janela (dias úteis 9h–12h e 13h–18h, sem feriados)" };
 
+  // 1) retomadas combinadas que venceram ("me chama em janeiro"): têm prioridade e não ocupam a fila das outras
+  const { data: due } = await db.from("conversations")
+    .select("id, phone, company_id, resume_at, resume_note, offered_slots")
+    .eq("status", "bot").not("resume_at", "is", null).lte("resume_at", now.toISOString()).order("resume_at").limit(20);
+  for (const c of due ?? []) {
+    let company: { name: string; do_not_contact: boolean } | null = null;
+    if (c.company_id) {
+      const { data } = await db.from("companies").select("name, do_not_contact").eq("id", c.company_id).maybeSingle();
+      company = data;
+      if (data?.do_not_contact) { await db.from("conversations").update({ resume_at: null }).eq("id", c.id); continue; }
+    }
+    const { data: claimed } = await db.from("conversations").update({ resume_at: null, followup_count: 0, last_followup_at: now.toISOString() })
+      .eq("id", c.id).eq("resume_at", c.resume_at!).eq("status", "bot").select("id");
+    if (!claimed?.length) continue;
+
+    const { data: history } = await db.from("conversation_messages").select("direction, kind, content, sent_by")
+      .eq("conversation_id", c.id).order("created_at", { ascending: false }).limit(12);
+    let text = RESUME_FALLBACK;
+    let logId: string | null = null;
+    try {
+      const ai = await runAi({
+        task: "bot_reply",
+        system: resumePrompt({ note: c.resume_note ?? "retomar a conversa", today: todayLabel(now) }),
+        prompt: `Empresa: ${company?.name ?? "não identificada"}\nConversa até agora (mais antiga primeiro):\n${transcript([...(history ?? [])].reverse())}`,
+        schema: followupSchema, toolName: "retomar_combinado", toolDescription: "Mensagem curta retomando a conversa na data combinada.",
+        maxTokens: 300, companyId: c.company_id,
+      }, db);
+      const g = leakGuard(ai.data.reply, partnerPhones(s));
+      text = g.blocked ? RESUME_FALLBACK : stripExitPhrases(ai.data.reply).slice(0, 400);
+      logId = ai.logId;
+    } catch { /* usa a mensagem padrão */ }
+
+    const offered = Array.isArray(c.offered_slots) ? (c.offered_slots as string[]) : [];
+    if (offered.length) await db.from("conversations").update({ offered_slots: null, offered_at: null }).eq("id", c.id);
+    try {
+      await saveOutbound(db, c.id, text, await sendText(c.phone, text, typingDelayMs(text)), logId);
+    } catch (e) {
+      await db.from("conversations").update({ resume_at: c.resume_at }).eq("id", c.id); // tenta de novo na próxima rodada
+      return { status: "error", reason: e instanceof Error ? e.message : "falha no envio", company: company?.name, closed: 0 };
+    }
+    return { status: "sent", company: company?.name ?? c.phone, closed: 0 };
+  }
+
+  // 2) cliente parou de responder (conversas sem retomada combinada pendente)
   const { data: convs } = await db.from("conversations")
-    .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at")
-    .eq("status", "bot").not("last_outbound_at", "is", null).order("last_outbound_at").limit(100);
+    .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at, resume_at")
+    .eq("status", "bot").is("resume_at", null).not("last_outbound_at", "is", null).order("last_outbound_at").limit(100);
 
   let closed = 0;
   for (const c of convs ?? []) {
     const plan = followupPlan(c, now);
-    if (plan.kind === "wait") continue;
+    if (plan.kind === "wait" || plan.kind === "resume") continue;
     if (plan.kind === "close") {
       await db.from("conversations").update({ status: "closed", offered_slots: null, summary: "Encerrada: cliente não respondeu às retomadas." }).eq("id", c.id).eq("status", "bot");
       closed++;

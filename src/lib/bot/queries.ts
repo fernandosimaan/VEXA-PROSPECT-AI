@@ -11,7 +11,7 @@ export async function getBotOverview() {
   const [{ data: settings }, { count: sentToday }, { data: conversations }, status] = await Promise.all([
     supabase.from("bot_settings").select("*").eq("id", true).single(),
     supabase.from("outreach_messages").select("id", { count: "exact", head: true }).eq("auto_approved", true).eq("status", "sent").gte("sent_at", dayStart),
-    supabase.from("conversations").select("id, phone, status, interest, summary, handoff_reason, last_inbound_at, last_outbound_at, updated_at, company:companies(id, name, lead_score)")
+    supabase.from("conversations").select("id, phone, status, interest, summary, handoff_reason, resume_at, last_inbound_at, last_outbound_at, updated_at, company:companies(id, name, lead_score)")
       .order("updated_at", { ascending: false }).limit(40),
     uazConfigured() ? instanceStatus() : Promise.resolve({ connected: false, detail: "UAZAPI_BASE_URL / UAZAPI_INSTANCE_TOKEN não configurados" }),
   ]);
@@ -20,7 +20,7 @@ export async function getBotOverview() {
     sentToday: sentToday ?? 0,
     limitToday: settings ? dailyLimit(settings.warmup_started_on, today, settings.daily_limit) : 0,
     conversations: (conversations ?? []) as unknown as {
-      id: string; phone: string; status: string; interest: string | null; summary: string | null; handoff_reason: string | null;
+      id: string; phone: string; status: string; interest: string | null; summary: string | null; handoff_reason: string | null; resume_at: string | null;
       last_inbound_at: string | null; last_outbound_at: string | null; updated_at: string; company: { id: string; name: string; lead_score: number | null } | null;
     }[],
     whatsapp: status,

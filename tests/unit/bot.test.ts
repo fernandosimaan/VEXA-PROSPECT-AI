@@ -207,3 +207,41 @@ describe("sem frase de saída para o cliente", () => {
     for (const t of ["Se precisar remarcar, é só me avisar por aqui.", "Se tiver qualquer dúvida, me chama!", "Faz sentido para vocês?"]) expect(stripExitPhrases(t)).toBe(t);
   });
 });
+
+describe("playbook de vendas no prompt", async () => {
+  const { botSystemPrompt, MARKET_FACT, BOT_ACTIONS } = await import("@/lib/bot/rules");
+  const prompt = botSystemPrompt({ catalog: "- Agentes de IA", company: "OdontoMaxx", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, today: "segunda-feira, 21/12/2026", resume: "seg. 04/01 (início de janeiro)" });
+  it("ensina as técnicas e a objeção de momento", () => {
+    for (const t of ["Como vender (venda consultiva", "Escute mais do que fala", "Como...", "nomeie em 1 frase curta", "Recomende com segurança", "Tire o risco",
+      "Objeção de momento", "começar na frente", "Seria ruim deixar já reservado", "action=\"later\"", "NUNCA ofereça saída", "Sem pressão falsa"]) expect(prompt).toContain(t);
+  });
+  it("tem a data de hoje, a retomada combinada e o único dado de mercado verificado", () => {
+    expect(prompt).toContain("Hoje é segunda-feira, 21/12/2026");
+    expect(prompt).toContain("Retomada JÁ combinada com o cliente: seg. 04/01 (início de janeiro)");
+    expect(prompt).toContain(MARKET_FACT);
+    expect(MARKET_FACT).toMatch(/Sebrae de 2026.*52%.*60%/);
+  });
+  it("ação 'later' existe e o schema aceita", () => {
+    expect(BOT_ACTIONS).toContain("later");
+    expect(botReplySchema.parse({ reply: "Combinado!", action: "later", time_preference: "janeiro", interest: "low", summary: "x" }).action).toBe("later");
+  });
+});
+
+describe("retomada combinada (cliente pediu para conversar depois)", async () => {
+  const { resumeMoment, todayLabel, followupPlan } = await import("@/lib/bot/rules");
+  const { formatSlot } = await import("@/lib/agenda/slots");
+  const now = new Date("2026-12-21T10:00:00-03:00"); // segunda
+  const at = (t: string) => formatSlot(resumeMoment(t, now));
+  it.each([
+    ["início de janeiro", "seg. 04/01 às 09:30"], ["só ano que vem", "seg. 04/01 às 09:30"], ["15 de janeiro", "sex. 15/01 às 09:30"],
+    ["depois do carnaval", "qui. 11/02 às 09:30"], ["amanhã", "ter. 22/12 às 09:30"], ["quinta", "seg. 28/12 às 09:30"],
+    ["mais pra frente", "qua. 20/01 às 09:30"], ["", "qua. 20/01 às 09:30"],
+  ])("'%s' → %s (dia útil, sem feriado)", (t, d) => expect(at(t)).toBe(d));
+  it("hoje por extenso para a IA", () => expect(todayLabel(now)).toBe("segunda-feira, 21/12/2026"));
+  it("plano: espera até a data, retoma na data e só com o bot", () => {
+    const c = { status: "bot", last_inbound_at: null, last_outbound_at: "2026-12-21T13:00:00Z", followup_count: 0, resume_at: "2027-01-04T12:30:00.000Z" };
+    expect(followupPlan(c, new Date("2026-12-28T13:00:00Z")).kind).toBe("wait"); // sem as retomadas de 24 h/72 h
+    expect(followupPlan(c, new Date("2027-01-04T12:37:00Z")).kind).toBe("resume");
+    expect(followupPlan({ ...c, status: "human" }, new Date("2027-01-04T12:37:00Z")).kind).toBe("wait");
+  });
+});

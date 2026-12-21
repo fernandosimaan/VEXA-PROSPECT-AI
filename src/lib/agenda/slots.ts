@@ -1,4 +1,5 @@
 // Cálculo de horários livres — código convencional, sem IA. Fuso fixo de Brasília (UTC-3, sem horário de verão).
+import { easterSunday, isNoSendDay } from "@/lib/calendar/holidays";
 
 export type AgendaRules = { meeting_minutes: number; buffer_minutes: number; min_notice_hours: number; horizon_days: number };
 export type WeeklyRule = { weekday: number; start_time: string; end_time: string };
@@ -33,8 +34,9 @@ const overlaps = (a0: number, a1: number, b: Interval) => a0 < b.end.getTime() &
 /**
  * Horários de início livres, em ordem. Um horário é livre quando:
  * cabe inteiro numa faixa semanal; respeita a antecedência mínima e o limite de dias;
- * não toca nenhum bloqueio; e fica a pelo menos `buffer_minutes` de qualquer compromisso ocupado
- * (reuniões marcadas e eventos do Google Agenda).
+ * não toca nenhum bloqueio; fica a pelo menos `buffer_minutes` de qualquer compromisso ocupado
+ * (reuniões marcadas e eventos do Google Agenda); e não cai em feriado — a não ser que a data
+ * tenha horários próprios cadastrados na Agenda (aí vale o que foi cadastrado).
  */
 export function freeSlots(input: { now: Date; rules: AgendaRules; weekly: WeeklyRule[]; dateRules?: DateRule[]; blocks: Interval[]; busy: Interval[]; limit?: number }): Date[] {
   const { now, rules, weekly, blocks, busy } = input;
@@ -47,6 +49,7 @@ export function freeSlots(input: { now: Date; rules: AgendaRules; weekly: Weekly
     const { y, m, d, weekday } = brasiliaDate(new Date(now.getTime() + day * DAY));
     const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     const forDay = special.filter((r) => r.day === key);
+    if (!forDay.length && isNoSendDay(key)) continue; // feriado/véspera sem horário aberto de propósito
     const ranges = (forDay.length ? forDay : weekly.filter((r) => r.weekday === weekday)).sort((a, b) => hm(a.start_time) - hm(b.start_time));
     for (const r of ranges) {
       const end = atBrasilia(y, m, d, hm(r.end_time)).getTime();
@@ -151,3 +154,87 @@ export function filterByPreference(slots: Date[], pref: string | null | undefine
   if (!tests.length) return slots;
   return slots.filter((s) => { const d = local(s); return tests.every((t) => t(d)); });
 }
+
+// ---------------------------------------------------------------- "a partir de quando" o cliente quer
+const MONTH_WORDS: [RegExp, number][] = [
+  [/\bjan(?:eiro)?\b/, 0], [/\bfev(?:ereiro)?\b/, 1], [/\bmarco\b/, 2], [/\babril\b/, 3], [/\bmaio\b/, 4], [/\bjunho\b/, 5],
+  [/\bjulho\b/, 6], [/\bagosto\b/, 7], [/\bsetembro\b/, 8], [/\boutubro\b/, 9], [/\bnovembro\b/, 10], [/\bdezembro\b/, 11],
+];
+const NUM_WORDS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, quinze: 15, trinta: 30 };
+const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const monthIn = (t: string) => MONTH_WORDS.find(([re]) => re.test(t))?.[1];
+
+/**
+ * Dia a partir do qual o cliente quer conversar, lido do texto livre: "ano que vem", "janeiro", "meados de fevereiro",
+ * "15 de janeiro", "12/01", "depois das festas", "depois do carnaval", "semana que vem", "mês que vem",
+ * "daqui a 2 semanas", "dia 23". Devolve 00:00 (Brasília) desse dia, ou null se não reconhecer ou se for hoje/passado.
+ * Dia da semana, "amanhã", turnos e horas ficam com `filterByPreference`.
+ */
+export function preferenceStart(pref: string | null | undefined, now: Date): Date | null {
+  const p = fold(pref ?? "");
+  if (!p) return null;
+  const t = brasiliaDate(now);
+  const today = Date.UTC(t.y, t.m, t.d);
+  const ahead = (y: number, m: number, d: number) => { // mesma data no ano seguinte se já passou
+    const v = Date.UTC(y, m, d);
+    return v < today ? Date.UTC(y + 1, m, d) : v;
+  };
+  let target: number | null = null;
+
+  const numeric = p.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
+  const written = p.match(/\b(\d{1,2})\s+de\s+([a-z]+)(?:\s+de\s+(\d{4}))?/);
+  const writtenMonth = written ? monthIn(written[2]) : undefined;
+  const year = (raw?: string) => (raw ? (raw.length === 2 ? 2000 + Number(raw) : Number(raw)) : null);
+  if (numeric && Number(numeric[2]) >= 1 && Number(numeric[2]) <= 12) {
+    const [d, m, y] = [Number(numeric[1]), Number(numeric[2]) - 1, year(numeric[3])];
+    target = y ? Date.UTC(y, m, d) : ahead(t.y, m, d);
+  } else if (written && writtenMonth !== undefined) {
+    const y = year(written[3]);
+    target = y ? Date.UTC(y, writtenMonth, Number(written[1])) : ahead(t.y, writtenMonth, Number(written[1]));
+  } else if (/\b(ano que vem|proximo ano|ano seguinte)\b/.test(p)) {
+    target = Date.UTC(t.y + 1, 0, 1);
+  } else if (/\b(depois|apos|passar|passando|pos)\b.*\bnatal\b/.test(p) && !/ano novo|festas|reveillon|virada/.test(p)) {
+    target = ahead(t.y, 11, 26);
+  } else if (/\b(depois|apos|passar|passando|pos)\b.*\b(festas|fim de ano|final de ano|ano novo|reveillon|virada)\b|\b(inicio|comeco) do ano\b/.test(p)) {
+    target = t.m === 0 ? null : Date.UTC(t.y + 1, 0, 1);
+  } else if (/\bcarnaval\b/.test(p) && /\b(depois|apos|passar|passando|pos)\b/.test(p)) {
+    const after = (y: number) => easterSunday(y).getTime() - 45 * DAY; // quinta depois da Quarta de Cinzas
+    target = after(t.y) > today ? after(t.y) : after(t.y + 1);
+  } else if (/\b(semana que vem|proxima semana)\b/.test(p)) {
+    target = today + (((8 - t.weekday) % 7) || 7) * DAY; // próxima segunda
+  } else if (/\b(mes que vem|proximo mes)\b/.test(p)) {
+    target = Date.UTC(t.y, t.m + 1, 1);
+  } else if (/\bdaqui a\b/.test(p)) {
+    const m = p.match(/\bdaqui a (\d{1,2}|[a-z]+) (dias?|semanas?|mes|meses)\b/);
+    const n = m ? (/^\d+$/.test(m[1]) ? Number(m[1]) : NUM_WORDS[m[1]]) : undefined;
+    if (m && n) target = m[2].startsWith("dia") ? today + n * DAY : m[2].startsWith("semana") ? today + n * 7 * DAY : Date.UTC(t.y, t.m + n, t.d);
+  } else if (monthIn(p) !== undefined) {
+    const m = monthIn(p)!;
+    const day = /\b(meados|meio|metade)\b/.test(p) ? 15 : /\b(fim|final|ultima semana|ultimos dias)\b/.test(p) ? 22 : 1;
+    if (m === t.m && day <= t.d) target = null;
+    else target = m > t.m || (m === t.m && day > t.d) ? Date.UTC(t.y, m, day) : Date.UTC(t.y + 1, m, day);
+  } else {
+    const dia = p.match(/\bdia (\d{1,2})\b/);
+    if (dia && Number(dia[1]) >= 1 && Number(dia[1]) <= 31) {
+      const d = Number(dia[1]);
+      target = d > t.d ? Date.UTC(t.y, t.m, d) : Date.UTC(t.y, t.m + 1, d);
+    }
+  }
+
+  if (target === null || target <= today || target > today + 400 * DAY) return null;
+  const v = new Date(target);
+  return atBrasilia(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate(), 0);
+}
+
+/** Primeiro dia útil (seg–sex, sem feriado/véspera) a partir de `from`, no horário `minutes` (Brasília), nunca antes de `from`. */
+export function nextBusinessMoment(from: Date, minutes = 9 * 60 + 30): Date {
+  for (let i = 0; i < 60; i++) {
+    const { y, m, d, weekday } = brasiliaDate(new Date(from.getTime() + i * DAY));
+    const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    if (weekday < 1 || weekday > 5 || isNoSendDay(key)) continue;
+    const at = atBrasilia(y, m, d, minutes);
+    if (at.getTime() >= from.getTime()) return at;
+  }
+  return from;
+}
+

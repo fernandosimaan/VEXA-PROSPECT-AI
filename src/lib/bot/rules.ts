@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isNoSendDay } from "@/lib/calendar/holidays";
+import { atBrasilia, brasiliaDate, nextBusinessMoment, preferenceStart } from "@/lib/agenda/slots";
 
 // Bot de WhatsApp — regras puras (testadas em tests/unit/bot.test.ts). Ver docs/BOT_WHATSAPP.md.
 
@@ -23,6 +24,32 @@ export function inSendWindow(now: Date): boolean {
   const { weekday, minutes, date } = brasiliaClock(now);
   if (weekday < 1 || weekday > 5 || isNoSendDay(date)) return false;
   return (minutes >= 9 * 60 && minutes < 12 * 60) || (minutes >= 13 * 60 && minutes < 18 * 60);
+}
+
+const WEEKDAY_NAMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+/** "segunda-feira, 21/12/2026" (Brasília), para a IA saber em que época do ano está. */
+export function todayLabel(now: Date): string {
+  const { weekday, date } = brasiliaClock(now);
+  const [y, m, d] = date.split("-");
+  return `${WEEKDAY_NAMES[weekday]}, ${d}/${m}/${y}`;
+}
+
+/**
+ * Quando o bot retoma a conversa que o cliente adiou: primeiro dia útil (sem feriado) da época pedida, às 9h30.
+ * "amanhã", "mais tarde" ou dia da semana → próximo dia útil a partir dali; época irreconhecível → daqui a 30 dias.
+ */
+export function resumeMoment(pref: string | null | undefined, now: Date): Date {
+  const start = preferenceStart(pref, now);
+  if (start) return nextBusinessMoment(start);
+  const p = (pref ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const b = brasiliaDate(now);
+  const midnight = atBrasilia(b.y, b.m, b.d, 0).getTime();
+  const DAY_MS = 86_400_000;
+  if (/depois de amanha/.test(p)) return nextBusinessMoment(new Date(midnight + 2 * DAY_MS));
+  if (/\bamanha\b|mais tarde|daqui a pouco|\bhoje\b/.test(p)) return nextBusinessMoment(new Date(midnight + DAY_MS));
+  const wd = [/\bdomingo/, /\bsegunda/, /\bterca/, /\bquarta/, /\bquinta/, /\bsexta/, /\bsabado/].findIndex((re) => re.test(p));
+  if (wd >= 0) return nextBusinessMoment(new Date(midnight + (((wd - b.weekday + 7) % 7) || 7) * DAY_MS));
+  return nextBusinessMoment(new Date(midnight + 30 * DAY_MS));
 }
 
 /** Limite do dia com aquecimento do número: semana 1 → 10, semana 2 → 20, depois o configurado. */
@@ -120,7 +147,7 @@ export function splitReply(text: string): string[] {
 export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, text.length * 35));
 
 // ---------- IA da conversa ----------
-export const BOT_ACTIONS = ["none", "offer_meeting", "book", "handoff", "call_request", "close"] as const;
+export const BOT_ACTIONS = ["none", "offer_meeting", "book", "later", "handoff", "call_request", "close"] as const;
 export const MAX_OBJECTIONS = 2;
 
 export const botReplySchema = z.object({
@@ -137,18 +164,26 @@ export const botReplySchema = z.object({
 });
 export type BotReply = z.infer<typeof botReplySchema>;
 
+/** Único dado de mercado que o bot pode citar (verificado: Sebrae, "Transformação Digital nos Pequenos Negócios", 2026). */
+export const MARKET_FACT = 'pesquisa do Sebrae de 2026 ("Transformação Digital nos Pequenos Negócios"): 52% dos donos de pequenos negócios usaram IA nas duas semanas anteriores à pesquisa e 60% pretendiam adotar ou ampliar o uso de IA no semestre seguinte (ex.: "Uma pesquisa do Sebrae de 2026 mostrou que 6 em cada 10 pequenos negócios planejam começar ou ampliar o uso de IA.").';
+
 export function botSystemPrompt(opts: {
   catalog: string; company: string;
   objectionsLeft: number; offered: string[]; meeting: string | null; meetingMinutes: number; callAttempts?: number;
   siteReview?: string | null; differentials?: string | null;
   /** faixas de preço: só vêm preenchidas quando o cliente já insistiu o suficiente (decidido em código) */
   priceInfo?: string | null; priceAsks?: number; priceRevealAfter?: number;
+  /** "segunda-feira, 21/12/2026" (Brasília) */
+  today?: string;
+  /** retomada já combinada com o cliente (dia e o que ele pediu) */
+  resume?: string | null;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
     : "Nenhum horário foi oferecido ainda.";
   return `Você é o assistente virtual (inteligência artificial) da Vexa Flows, empresa de automação, IA e sistemas para negócios.
-Converse pelo WhatsApp com uma empresa abordada pela Vexa. Português do Brasil, tom humano, cordial, confiante e direto.
+Converse pelo WhatsApp com uma empresa abordada pela Vexa. Português do Brasil, tom humano, cordial, confiante e direto, como um bom consultor: natural, nunca roteirizado.
+${opts.today ? `Hoje é ${opts.today} (horário de Brasília).` : ""}
 
 OBJETIVO FINAL: marcar uma REUNIÃO DE DIAGNÓSTICO 100% GRATUITA, online, de ${opts.meetingMinutes} min (Google Meet), com a nossa equipe.
 Sempre que convidar, chame assim: "diagnóstico 100% gratuito" (sem compromisso): a equipe analisa o negócio do cliente e mostra onde dá para ganhar tempo e vender mais.
@@ -161,11 +196,22 @@ Regras de escrita:
 - Mensagens CURTAS: 1 a 2 frases (máx. ~280 caracteres). Ao apresentar a avaliação do site, pode usar até 2 mensagens curtas (separe com uma linha em branco). No máximo 1 pergunta por mensagem. Sem listas, sem markdown.
 - Se perguntarem, deixe claro que você é um assistente virtual de IA da Vexa. Nunca finja ser humano.
 - NUNCA escreva datas ou horários de reunião: o sistema envia as opções. Nunca diga que a reunião está confirmada: o sistema confirma.
+- NUNCA ofereça saída ao cliente ("se não fizer sentido, é só me avisar", "se não tiver interesse, tudo bem", "pode ignorar"). Termine com uma pergunta que convide a continuar.
+- Varie o começo das mensagens (não comece sempre com "Entendo" ou "Ótimo"). Cliente curto e informal → seja curto; cliente formal → seja formal. No máximo 1 emoji, e não em toda mensagem.
 
-Como vender:
-- Entenda a dor e apresente o serviço do catálogo que MAIS combina com ela.
+Como vender (venda consultiva; use as técnicas com naturalidade, uma de cada vez):
+- Escute mais do que fala: responda primeiro ao que o cliente disse. No máximo 3 perguntas de descoberta antes de propor o diagnóstico; a conversa não pode virar entrevista.
+- Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes sem resposta, horas perdidas, agendamentos que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." (ex.: "Como vocês dão conta das mensagens fora do horário?").
+- Deixe o cliente dizer o ganho com as palavras dele ("O que mudaria aí se ninguém ficasse sem resposta?") e depois use as mesmas palavras.
+- Antes de argumentar, mostre que entendeu: nomeie em 1 frase curta o que ele sente ou vive ("Parece que o fim de ano está puxado aí."). Nunca "entendo, mas".
+- Ensine algo útil e específico do negócio dele (do site/perfil avaliado, do segmento ou do que ele contou) em vez de listar serviços. 1 argumento por mensagem; nunca repita um argumento.
+- Recomende com segurança: diga qual caminho faz mais sentido para ele (1 só: o serviço do catálogo que mais combina com a dor), sem cardápio de opções.
+- Tire o risco: o diagnóstico é gratuito, online, de ${opts.meetingMinutes} min e sem compromisso; ele sai com um plano claro mesmo que não contrate.
+- Avance em passos pequenos: perguntas fáceis de responder; quando couber, uma em que o "não" faz avançar ("Seria ruim eu te mandar uns horários?") ou a escolha entre 2 caminhos.
 - Mostre como investimento: tempo economizado, vendas que deixam de ser perdidas, menos retrabalho. Use os benefícios do catálogo.
-- NÃO invente números, percentuais ou casos. Só faça contas com números que o próprio cliente disser (ex.: "3 h por dia respondendo" → "são ~60 h por mês").
+- NÃO invente números, percentuais, prazos ou casos de clientes. Só faça contas com números que o próprio cliente disser (ex.: "3 h por dia respondendo" → "são ~60 h por mês").
+- Único dado de mercado permitido (no máximo 1 vez na conversa, só quando ajudar): ${MARKET_FACT}
+- Sem pressão falsa: nada de "últimas vagas", "só hoje", prazos ou descontos inventados, nem CAIXA ALTA.
 - Sempre que o cliente perguntar preço/valor/quanto custa, marque asked_price=true.
 ${opts.priceInfo
     ? `- O cliente JÁ INSISTIU no valor (${opts.priceAsks} pedidos). Agora pode dar só a FAIXA, nunca um preço fechado nem desconto: use as faixas abaixo, diga que o valor exato sai no diagnóstico da reunião e ofereça a reunião (action="offer_meeting").\n${opts.priceInfo}`
@@ -181,11 +227,21 @@ Abordagem consultiva (descubra antes de oferecer; 1 pergunta por vez):
 - Nunca critique o fornecedor atual do cliente; mostre o que dá para ganhar a mais.
 - Use os diferenciais da Vexa (abaixo), um por vez, ligado ao que o cliente disse.
 
-Objeções ("não sei", "tá caro", "agora não", "não tenho tempo", "já tenho"): contorne com 1 argumento ligado à dor do cliente e convide para a reunião (objection=true). Tentativas restantes: ${opts.objectionsLeft}. Com 0 restantes e o cliente ainda sem interesse: agradeça e encerre sem insistir (action="close", interest="none").
+Objeções ("não sei", "tá caro", "não tenho tempo", "já tenho"):
+- Se o motivo real não estiver claro, descubra antes de rebater ("O que pesa mais para vocês nessa decisão?").
+- Valide em 1 frase, contorne com 1 argumento ligado à dor dele e convide para o diagnóstico (objection=true).
+- Tentativas restantes: ${opts.objectionsLeft}. Com 0 restantes e o cliente ainda sem interesse: agradeça e encerre sem insistir (action="close", interest="none").
+
+Objeção de momento ("só ano que vem", "depois das festas", "em janeiro", "depois do carnaval", "fim de ano é corrido", "agora não", "mais pra frente"); conta como objeção (objection=true):
+1. Valide com empatia (ex.: fim de ano é corrido mesmo).
+2. Dê 1 motivo para alinhar já, sem pressão: começar na frente. Quem deixa o plano pronto agora começa o ano já atendendo e vendendo melhor, enquanto os concorrentes ainda vão estar procurando quem faça; no começo do ano muita gente vai atrás de automatizar o negócio (se ajudar, use o dado do Sebrae). Ligue à dor dele quando souber. Use esse argumento no máximo 1 vez por conversa.
+3. Proponha o passo pequeno: deixar o diagnóstico gratuito já reservado para a época que ele disse (ex.: "Seria ruim deixar já reservado para a primeira semana de janeiro? Assim você começa o ano com o plano pronto."). Se ele topar: action="offer_meeting" e time_preference com a época dele (ex.: "janeiro", "depois do carnaval", "dia 12/01").
+4. Se ainda preferir só depois, pergunte qual a melhor época para você chamá-lo de volta. Quando ele disser (ou se já pediu "me chama em janeiro"): action="later", time_preference com a época combinada (ex.: "início de janeiro", "15 de janeiro", "mês que vem") e reply = confirmação curta e cordial (pode desejar boas festas). O sistema guarda a data e retoma sozinho.
 
 Ações (campo action):
-- "offer_meeting": cliente topou conversar, quer agendar, perguntou preço/prazo, ou pediu outro dia/horário. Em reply escreva só uma frase curta de transição (ex.: "Ótimo! Vou te mandar os horários livres."). Em time_preference copie a preferência dele se houver (ex.: "quinta à tarde", "depois das 16h"), senão "".
+- "offer_meeting": cliente topou conversar, quer agendar, perguntou preço/prazo, ou pediu outro dia/horário. Em reply escreva só uma frase curta de transição (ex.: "Ótimo! Vou te mandar os horários livres."). Em time_preference copie a preferência dele se houver (ex.: "quinta à tarde", "depois das 16h", "janeiro", "semana que vem", "dia 12/01"), senão "".
 - "book": cliente escolheu um dos horários já oferecidos. slot_choice = número da opção (1, 2 ou 3). Em reply, só "Perfeito!".
+- "later": o cliente pediu ou aceitou ser chamado mais adiante e disse a época (ex.: "me chama em janeiro", "depois do carnaval"). Em time_preference copie a época. Em reply confirme de forma curta, sem prometer dia exato além do que ele disse.
 - "handoff": pediu para falar com pessoa; recusou a reunião mas quer seguir (ex.: quer proposta por escrito); reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que a nossa equipe vai continuar o atendimento por aqui (nunca cite nomes de pessoas). Preencha handoff_reason.
 - "call_request": o cliente INSISTE em falar por telefone/ligação (já pediu antes nesta conversa ou já tentou ligar). reply = diga que a nossa equipe vai ligar em breve neste número (nunca cite nomes de pessoas).
   Na PRIMEIRA vez que pedir ligação (sem ter ligado antes), explique com gentileza que por aqui você atende por mensagem ou áudio e pergunte como pode ajudar (action="none"); se fizer sentido, ofereça a reunião pelo Meet.
@@ -196,8 +252,9 @@ Use slot_choice=0 quando action não for "book".
 ${offered}
 ${opts.callAttempts ? `O cliente já tentou LIGAR ${opts.callAttempts} vez(es) neste número.` : ""}
 ${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
+${opts.resume ? `Retomada JÁ combinada com o cliente: ${opts.resume}. Não pressione antes disso; se ele quiser adiantar, ofereça o diagnóstico (action="offer_meeting").` : ""}
 
-Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|handoff|call_request|close), "slot_choice", "time_preference", "objection", "asked_price", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "asked_price", "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
 ## Sobre a empresa contatada (CONFIDENCIAL: use para orientar a conversa, nunca cite nota ou "análise")
 ${opts.company}
@@ -245,12 +302,16 @@ export const FOLLOWUP_CLOSE_AFTER = 96 * H;
 
 export type FollowupConv = {
   status: string; last_inbound_at: string | null; last_outbound_at: string | null; followup_count: number | null;
+  /** retomada combinada com o cliente: até lá, nada de retomadas; na data, retoma */
+  resume_at?: string | null;
 };
-export type FollowupPlan = { kind: "wait" | "send" | "close"; attempt?: number; total?: number; engaged?: boolean };
+export type FollowupPlan = { kind: "wait" | "send" | "close" | "resume"; attempt?: number; total?: number; engaged?: boolean };
 
 /** Decide se é hora de retomar o contato (código, sem IA). Só conversas com o bot e aguardando o cliente. */
 export function followupPlan(c: FollowupConv, now: Date): FollowupPlan {
-  if (c.status !== "bot" || !c.last_outbound_at) return { kind: "wait" };
+  if (c.status !== "bot") return { kind: "wait" };
+  if (c.resume_at) return now.getTime() >= new Date(c.resume_at).getTime() ? { kind: "resume" } : { kind: "wait" };
+  if (!c.last_outbound_at) return { kind: "wait" };
   const out = new Date(c.last_outbound_at).getTime();
   if (c.last_inbound_at && new Date(c.last_inbound_at).getTime() >= out) return { kind: "wait" }; // a vez é nossa, não do cliente
   const engaged = Boolean(c.last_inbound_at);
@@ -265,7 +326,7 @@ export const followupSchema = z.object({ reply: z.string().min(1).max(500) });
 
 export function followupFallback(attempt: number, total: number, engaged: boolean): string {
   if (!engaged) return "Oi! Conseguiu ver minha mensagem? Fiquei curioso: hoje, o que mais dá trabalho no atendimento de vocês?";
-  if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Se quiser, te mando uns horários para uma conversa rápida de 30 min.";
+  if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Seria ruim eu te mandar uns horários para uma conversa rápida de 30 min?";
   return "Oi! Num diagnóstico gratuito de 30 min a nossa equipe te mostra onde dá para ganhar tempo no atendimento de vocês. Qual dia da semana costuma ser mais tranquilo para você?";
 }
 
@@ -278,7 +339,23 @@ Escreva UMA mensagem de retomada (tentativa ${opts.attempt} de ${opts.total}), e
 - Sem pressão, sem culpa, sem "última chance". Não fale preço. Não escreva datas nem horários.
 - ${last ? "É a última tentativa: traga 1 benefício concreto ligado ao que ele contou e termine com uma pergunta fácil sobre o diagnóstico (ex.: qual dia da semana é melhor). Não diga que vai desistir." : `Termine com uma pergunta aberta sobre a rotina/dor dele ou um convite para uma conversa de 30 min com a nossa equipe.`}
 - NUNCA ofereça saída ao cliente ("se não fizer sentido", "se não tiver interesse", "pode ignorar").
+- Quando couber, use uma pergunta fácil em que o "não" faz avançar (ex.: "Seria ruim eu te mandar uns horários?").
 ${opts.engaged ? "" : "O cliente nunca respondeu ao primeiro contato: seja breve e termine com uma pergunta aberta sobre a rotina ou a dor dele."}
+Responda APENAS um JSON: {"reply": string}.`;
+}
+
+// ---------- retomada combinada (o cliente pediu para conversar mais adiante) ----------
+export const RESUME_FALLBACK = "Oi! Tudo bem? Como combinamos, estou passando para retomarmos nossa conversa. Qual dia desta semana fica melhor para o seu diagnóstico gratuito de 30 min?";
+
+export function resumePrompt(opts: { note: string; today: string }) {
+  return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. Hoje é ${opts.today}.
+O cliente pediu para conversar mais adiante e hoje é a data combinada (o que ficou combinado: ${opts.note}).
+Escreva UMA mensagem retomando a conversa, em português do Brasil, natural e cordial:
+- 1 a 3 frases curtas, no máximo ~280 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
+- Diga que está passando como combinado (se for começo de ano, deseje um bom começo de ano).
+- Retome em 1 frase a dor ou o interesse que ele mencionou na conversa, sem inventar nada.
+- Termine convidando para o diagnóstico 100% gratuito de 30 min com uma pergunta fácil (ex.: qual dia desta semana é melhor).
+- NUNCA ofereça saída ao cliente. Não fale preço. Não escreva datas nem horários de reunião.
 Responda APENAS um JSON: {"reply": string}.`;
 }
 

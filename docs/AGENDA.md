@@ -4,7 +4,11 @@ Reuniões de 30 min com Google Meet no Google Agenda de vexaflows@gmail.com, mar
 
 ## Como um horário é considerado livre (`src/lib/agenda/slots.ts`, código convencional)
 - Cabe inteiro numa faixa do dia, na grade de 30 min a partir do início da faixa. Faixas do dia = **horário especial da data** (`agenda_date_hours`) se houver; senão as faixas semanais (`agenda_availability`; padrão seg–sex 9h–12h e 14h–18h). Cada dia aceita vários intervalos, digitados livremente ("8-12, 15-19").
-- Respeita antecedência mínima (3 h) e limite de dias à frente (14).
+- Respeita antecedência mínima (3 h) e limite de dias à frente (14). Quando o cliente pede uma época ("janeiro", "depois do carnaval",
+  "dia 12/01"), a busca começa nessa época (`preferenceStart`) e vai pelos mesmos 14 dias; a marcação revalida o horário mesmo
+  além do limite. Se o dia da semana pedido não tiver horário no período, procura o mesmo pedido nos 14 dias seguintes.
+- Não oferece feriados nacionais, Dia do Evangélico (DF), Carnaval, Sexta-feira Santa, Corpus Christi nem vésperas de Natal e
+  Ano-Novo (`src/lib/calendar/holidays.ts`). Para atender num desses dias, cadastre um **horário especial da data**: ele vale mais.
 - Não toca nenhum bloqueio (`agenda_blocks`: dia inteiro, vários dias ou só algumas horas).
 - Fica a ≥ 15 min de qualquer compromisso ocupado: reuniões `scheduled` do CRM **e** eventos do Google Agenda (freeBusy, inclui compromissos pessoais).
 - Fuso fixo UTC-3 (Brasília não tem horário de verão desde 2019).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atBrasilia, formatSlot, freeSlots, isStillFree, pickOptions, type WeeklyRule } from "@/lib/agenda/slots";
+import { atBrasilia, formatSlot, freeSlots, isStillFree, nextBusinessMoment, pickOptions, preferenceStart, type WeeklyRule } from "@/lib/agenda/slots";
 
 const rules = { meeting_minutes: 30, buffer_minutes: 15, min_notice_hours: 3, horizon_days: 14 };
 const weekly: WeeklyRule[] = [1, 2, 3, 4, 5].flatMap((d) => [
@@ -99,9 +99,13 @@ describe("preferência do cliente", () => {
   const all = () => freeSlots({ ...base, now });
   it("dia da semana e turno", async () => {
     const { filterByPreference } = await import("@/lib/agenda/slots");
-    const r = filterByPreference(all(), "quinta à tarde", now).map(iso);
-    expect(r[0]).toBe("qui. 24/12 às 14:00");
-    expect(r.every((x) => x.startsWith("qui.") && Number(x.slice(-5, -3)) >= 14)).toBe(true);
+    const r = filterByPreference(all(), "terça à tarde", now).map(iso);
+    expect(r[0]).toBe("ter. 22/12 às 14:00");
+    expect(r.every((x) => x.startsWith("ter.") && Number(x.slice(-5, -3)) >= 14)).toBe(true);
+  });
+  it("quintas desta quinzena são vésperas (24 e 31/12): nenhuma quinta no período", async () => {
+    const { filterByPreference } = await import("@/lib/agenda/slots");
+    expect(filterByPreference(all(), "quinta à tarde", now)).toEqual([]);
   });
   it("amanhã cedo, depois das 16h, às 10h, dia 23", async () => {
     const { filterByPreference } = await import("@/lib/agenda/slots");
@@ -115,5 +119,46 @@ describe("preferência do cliente", () => {
     expect(filterByPreference(all(), "só à noite", now)).toEqual([]);
     expect(filterByPreference(all(), "", now)).toHaveLength(all().length);
     expect(filterByPreference(all(), "qualquer um", now)).toHaveLength(all().length);
+  });
+});
+
+describe("feriados na agenda", () => {
+  it("não oferece véspera de Natal, Natal, véspera de Ano-Novo nem 1º/1", () => {
+    const days = new Set(freeSlots({ ...base, now: bsb("2026-12-21T08:00:00") }).map((d) => iso(d).slice(5, 10)));
+    for (const d of ["24/12", "25/12", "31/12", "01/01"]) expect(days.has(d)).toBe(false);
+    for (const d of ["22/12", "23/12", "28/12", "29/12", "30/12", "04/01"]) expect(days.has(d)).toBe(true);
+  });
+  it("data aberta de propósito na Agenda vale mesmo sendo véspera", () => {
+    const s = freeSlots({ ...base, now: bsb("2026-12-23T19:00:00"), dateRules: [{ day: "2026-12-24", start_time: "09:00", end_time: "10:00" }], limit: 2 });
+    expect(s.map(iso)).toEqual(["qui. 24/12 às 09:00", "qui. 24/12 às 09:30"]);
+  });
+});
+
+describe("a partir de quando o cliente quer (texto livre)", () => {
+  const now = bsb("2026-12-21T10:00:00"); // segunda
+  const day = (t: string) => { const d = preferenceStart(t, now); return d ? iso(d).slice(5, 10) : null; };
+  it.each([
+    ["só ano que vem", "01/01"], ["janeiro", "01/01"], ["início de janeiro", "01/01"], ["meados de janeiro", "15/01"],
+    ["fim de janeiro", "22/01"], ["15 de janeiro", "15/01"], ["dia 12/01", "12/01"], ["12/1/2027", "12/01"],
+    ["depois das festas", "01/01"], ["depois do Natal", "26/12"], ["depois do carnaval", "11/02"], ["semana que vem", "28/12"],
+    ["mês que vem", "01/01"], ["daqui a 2 semanas", "04/01"], ["daqui a duas semanas", "04/01"], ["dia 23", "23/12"],
+    ["dia 5", "05/01"], ["março", "01/03"], ["fim de dezembro", "22/12"],
+  ])("%s → %s", (t, d) => expect(day(t)).toBe(d));
+  it.each(["", "quinta à tarde", "amanhã cedo", "depois das 16h", "dezembro", "às 10h", "qualquer dia"])("'%s' → sem data (fica com o filtro)", (t) =>
+    expect(preferenceStart(t, now)).toBeNull());
+  it("ano certo: janeiro pedido em dezembro é do ano seguinte", () => {
+    expect(preferenceStart("janeiro", now)!.toISOString()).toBe("2027-01-01T03:00:00.000Z");
+  });
+});
+
+describe("próximo dia útil", () => {
+  it("pula feriado e fim de semana: 1º/1/2027 (sexta) → segunda 04/01 às 09:30", () => {
+    expect(iso(nextBusinessMoment(bsb("2027-01-01T00:00:00")))).toBe("seg. 04/01 às 09:30");
+  });
+  it("pula vésperas e Natal: 24/12 → segunda 28/12", () => {
+    expect(iso(nextBusinessMoment(bsb("2026-12-24T00:00:00")))).toBe("seg. 28/12 às 09:30");
+  });
+  it("nunca antes do momento pedido: segunda 10h → terça 09:30", () => {
+    expect(iso(nextBusinessMoment(bsb("2026-12-21T10:00:00")))).toBe("ter. 22/12 às 09:30");
   });
 });

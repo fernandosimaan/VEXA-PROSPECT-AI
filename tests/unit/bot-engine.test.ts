@@ -434,14 +434,25 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect(f.rows("tasks")).toHaveLength(0); // preço não chama humano
   });
 
-  it("preferência do cliente ('quinta à tarde') filtra os horários oferecidos", async () => {
+  it("preferência do cliente ('terça à tarde') filtra os horários oferecidos", async () => {
+    const { db } = sales();
+    ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Claro!", time_preference: "terça à tarde" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const list = texts().find((t) => t.includes("1)"))!;
+    expect(list).toContain("1) ter. 22/12 às 14:00");
+    expect(list).not.toContain("seg.");
+  });
+
+  it("'quinta à tarde' com as próximas quintas em véspera (24 e 31/12): procura mais adiante e oferece 07/01", async () => {
     const { db } = sales();
     ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Claro!", time_preference: "quinta à tarde" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     const list = texts().find((t) => t.includes("1)"))!;
-    expect(list).toContain("1) qui. 24/12 às 14:00");
-    expect(list).not.toContain("seg.");
+    expect(list).toMatch(/^Tenho estes horários para/);
+    expect(list).toContain("1) qui. 07/01 às 14:00");
+    expect(list).not.toMatch(/24\/12|31\/12/);
   });
 
   it("escolha do horário: marca no Google com Meet, confirma ao cliente, avança o pipeline e avisa os sócios", async () => {
@@ -850,5 +861,108 @@ describe("faixa de preço só após insistência", () => {
     expect(ai.runAi.mock.calls[2][0].system as string).toContain("JÁ INSISTIU");
     expect(ai.runAi.mock.calls[2][0].system as string).toContain("implantação R$ 5 mil a R$ 15 mil");
     expect(String(uaz.sendText.mock.calls.at(-1)![1])).toContain("R$ 5 mil a R$ 20 mil");
+  });
+});
+
+// ================================================================ "só ano que vem"
+describe("objeção de momento e retomada combinada", () => {
+  const weekly = [1, 2, 3, 4, 5].flatMap((d) => [{ weekday: d, start_time: "09:00:00", end_time: "12:00:00" }, { weekday: d, start_time: "14:00:00", end_time: "18:00:00" }]);
+  const agenda = { agenda_settings: [{ id: true, meeting_minutes: 30, buffer_minutes: 15, min_notice_hours: 3, horizon_days: 14 }], agenda_availability: weekly, agenda_date_hours: [], agenda_blocks: [], meetings: [] };
+  const sales = (extra: Record<string, Record<string, unknown>[]> = {}) => setup({
+    companies: [{ id: "b", name: "OdontoMaxx", phone_normalized: "5561988887777" }],
+    outreach_messages: [{ company_id: "b", channel: "whatsapp", status: "sent", content: "oi" }],
+    deals: [{ id: "d1", company_id: "b", stage: "contacted", archived_at: null }],
+    ...agenda, ...extra,
+  });
+  const texts = () => uaz.sendText.mock.calls.map((c) => String(c[1]));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T10:00:00-03:00")); // segunda, 10h
+    gcal.googleBusy.mockResolvedValue([]);
+    gcal.createMeetEvent.mockResolvedValue({ eventId: "EV1", meetLink: "https://meet.google.com/abc-defg-hij" });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("topou deixar reservado para janeiro: oferece só horários de janeiro (sem 1º/1) e marca além do limite de 14 dias", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Boa! Vou te mandar uns horários de janeiro.", time_preference: "primeira semana de janeiro", objection: true }));
+    let r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("offered");
+    const list = texts().find((t) => t.includes("1)"))!;
+    expect(list).toContain("1) seg. 04/01 às 09:00");
+    expect(list).not.toMatch(/\/12 |01\/01/);
+    ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 3, reply: "Perfeito!" }));
+    r = await inbound(db, "M2");
+    expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("booked");
+    const start = (gcal.createMeetEvent.mock.calls[0][0] as { start: Date }).start;
+    expect(start.toISOString() > "2027-01-04T15:00:00.000Z").toBe(true); // além do limite de 14 dias (até 04/01)
+    expect(f.rows("meetings")).toHaveLength(1);
+  });
+
+  it("'me chama em janeiro': guarda a data, registra no histórico, não manda retomadas antes e retoma sozinho na data", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValueOnce(reply({ action: "later", reply: "Combinado! Te chamo no começo de janeiro. Boas festas! 🎄", time_preference: "início de janeiro", objection: true, interest: "low", summary: "Quer ver só em janeiro." }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("later");
+    expect(texts().at(-1)).toBe("Combinado! Te chamo no começo de janeiro. Boas festas! 🎄");
+    const conv = f.rows("conversations")[0];
+    expect(conv).toMatchObject({ status: "bot", resume_at: "2027-01-04T12:30:00.000Z", followup_count: 0 });
+    expect(String(conv.resume_note)).toContain("início de janeiro");
+    expect(f.rows("interactions").at(-1)).toMatchObject({ type: "note", direction: "internal", content: expect.stringContaining("seg. 04/01 às 09:30") });
+
+    // 24 h, 72 h e 96 h depois: nada de retomada nem encerramento
+    for (const when of ["2026-12-22T10:00:00-03:00", "2026-12-28T10:00:00-03:00", "2026-12-30T10:00:00-03:00"]) {
+      expect((await followupTick(db, new Date(when))).status).toBe("skipped");
+    }
+    expect(f.rows("conversations")[0].status).toBe("bot");
+    const before = uaz.sendText.mock.calls.length;
+
+    // na data combinada (dia útil, depois de 1º/1): retoma com a IA, sem frase de saída
+    ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Feliz ano novo! Como combinamos, passando para falarmos do atendimento fora do horário. Qual dia desta semana fica melhor para o diagnóstico?" }, logId: "L9" });
+    expect(await followupTick(db, new Date("2027-01-04T09:37:00-03:00"))).toMatchObject({ status: "sent" });
+    expect(uaz.sendText.mock.calls.length).toBe(before + 1);
+    expect(texts().at(-1)).toMatch(/^Oi! Feliz ano novo! Como combinamos/);
+    expect(String(ai.runAi.mock.calls.at(-1)![0].system)).toContain("início de janeiro");
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, followup_count: 0 });
+    expect((await followupTick(db, new Date("2027-01-04T09:52:00-03:00"))).status).toBe("skipped"); // não repete
+  });
+
+  it("feriado na data combinada: não retoma em 1º/1, espera o dia útil", async () => {
+    const { db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", last_outbound_at: "2026-12-21T13:00:00Z", resume_at: "2027-01-04T12:30:00.000Z", resume_note: "janeiro" }] });
+    expect((await followupTick(db, new Date("2027-01-01T10:00:00-03:00"))).reason).toMatch(/janela/);
+    expect(uaz.sendText).not.toHaveBeenCalled();
+  });
+
+  it("sem tentativas de objeção restantes, 'pode me chamar em janeiro' ainda vira retomada (não encerra)", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", objection_count: 2 }] });
+    ai.runAi.mockResolvedValueOnce(reply({ action: "later", reply: "Fechado! Te chamo em janeiro.", time_preference: "janeiro", objection: true }));
+    const r = await inbound(db, "M1");
+    expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("later");
+    expect(f.rows("conversations")[0].status).toBe("bot");
+    expect(texts().at(-1)).toBe("Fechado! Te chamo em janeiro.");
+  });
+
+  it("cliente volta a falar antes da data: conversa normal mantém a retomada (e a IA sabe dela); pedir horários cancela", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", resume_at: "2027-01-04T12:30:00.000Z", resume_note: "início de janeiro" }] });
+    ai.runAi.mockResolvedValueOnce(reply({ action: "none", reply: "Boas festas para vocês também!" }));
+    let r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const system = String(ai.runAi.mock.calls[0][0].system);
+    expect(system).toContain("Hoje é segunda-feira, 21/12/2026");
+    expect(system).toContain("Retomada JÁ combinada com o cliente: seg. 04/01 (início de janeiro)");
+    expect(f.rows("conversations")[0].resume_at).toBe("2027-01-04T12:30:00.000Z");
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", reply: "Claro! Vou te mandar os horários." }));
+    r = await inbound(db, "M2");
+    expect((await processConversation(db, r.conversation_id!, "M2")).status).toBe("offered");
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, resume_note: null });
+  });
+
+  it("conversas adiadas não travam as retomadas normais das outras", async () => {
+    const snoozed = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, phone: `556190000001${i}`, status: "bot", company_id: null, last_inbound_at: "2026-12-01T10:00:00Z", last_outbound_at: "2026-12-02T10:00:00Z", followup_count: 0, resume_at: "2027-01-04T12:30:00.000Z" }));
+    const normal = { id: "n", phone: "5561988880000", status: "bot", company_id: null, last_inbound_at: "2026-12-18T10:00:00Z", last_outbound_at: "2026-12-19T10:00:00Z", followup_count: 0 };
+    const { db } = sales({ conversations: [...snoozed, normal] });
+    ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Ficou alguma dúvida?" }, logId: "L1" });
+    expect(await followupTick(db, new Date("2026-12-21T10:07:00-03:00"))).toMatchObject({ status: "sent" });
+    expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561988880000"]);
   });
 });

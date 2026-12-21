@@ -37,6 +37,7 @@
 - Etapa 5 aprovada; ajuste "Nova oportunidade" pelo Pipeline (`7a3c610`); histórico com etapas/status em português.
 - Etapa 8: migration `ai_layer` aplicada; `src/lib/ai` (contrato, roteador, Claude, custos, orçamento); seção "Inteligência artificial" em Configurações.
 - Nenhuma alteração no n8n.
+- 2026-12-21: feriados sem envio e intervalo 10–20 min (D-077); sem frase de saída (D-078); playbook de vendas + "só ano que vem" + retomada combinada + agenda sem feriados (D-079). 496 testes.
 - 2026-12-20: revisão de segurança (D-076): leitura de sites à prova de DNS rebinding, CSP em produção, GRANT por coluna em conversas/reuniões, token UazAPI em tempo constante. 419/419 testes.
 
 ## Bloqueios / decisões pendentes do usuário

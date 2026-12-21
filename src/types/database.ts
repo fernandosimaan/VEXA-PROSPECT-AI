@@ -871,6 +871,8 @@ export type Database = {
           offered_slots: Json | null
           phone: string
           price_asks: number
+          resume_at: string | null
+          resume_note: string | null
           reviewed_at: string | null
           reviewed_url: string | null
           site_review: string | null
@@ -896,6 +898,8 @@ export type Database = {
           offered_slots?: Json | null
           phone: string
           price_asks?: number
+          resume_at?: string | null
+          resume_note?: string | null
           reviewed_at?: string | null
           reviewed_url?: string | null
           site_review?: string | null
@@ -920,6 +924,8 @@ export type Database = {
           offered_slots?: Json | null
           phone?: string
           price_asks?: number
+          resume_at?: string | null
+          resume_note?: string | null
           reviewed_at?: string | null
           reviewed_url?: string | null
           site_review?: string | null

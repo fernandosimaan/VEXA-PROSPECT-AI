@@ -7,6 +7,7 @@ import { setConversationStatusAction } from "@/lib/bot/actions";
 import { getConversation } from "@/lib/bot/queries";
 import { AutoRefresh, ManualReply } from "@/components/bot/manual-reply";
 import { uuidSchema } from "@/lib/crm/validation";
+import { formatSlot } from "@/lib/agenda/slots";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -57,6 +58,12 @@ async function Content({ params }: { params: PageProps<"/bot/[id]">["params"] })
         <CardBody className="space-y-3">
           {conv.summary && <p className="text-sm text-ink"><span className="font-medium">Resumo do bot:</span> {conv.summary}</p>}
           {conv.handoff_reason && <p className="text-sm text-amber-700">{conv.handoff_reason}</p>}
+          {conv.resume_at && (
+            <p className="text-sm text-brand-700">
+              <span className="font-medium">Retomada combinada:</span> o bot volta a chamar em {formatSlot(new Date(conv.resume_at))}
+              {conv.resume_note ? ` (${conv.resume_note})` : ""}.{conv.status !== "bot" ? " Só vale com a conversa devolvida ao bot." : ""}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {conv.status === "bot" && action("human", "Assumir (pausar o bot)")}
             {(conv.status === "human" || conv.status === "closed") && action("bot", "Devolver ao bot")}

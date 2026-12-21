@@ -9,7 +9,11 @@ type Db = SupabaseClient<Database>;
 const DAY = 86_400_000;
 
 /** Regras + compromissos ocupados (reuniões marcadas e Google Agenda) para o período da agenda. */
-export async function agendaContext(db: Db, now = new Date()) {
+/**
+ * Regras, faixas, bloqueios e compromissos ocupados para calcular horários.
+ * `coverUntil` amplia o período analisado (ex.: conferir um horário de janeiro marcado em dezembro, além do limite de dias).
+ */
+export async function agendaContext(db: Db, now = new Date(), coverUntil?: Date) {
   const today = new Date(now.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
   const [{ data: rules }, { data: weekly }, { data: dateRules }, { data: blocks }, { data: meetings }] = await Promise.all([
     db.from("agenda_settings").select("meeting_minutes, buffer_minutes, min_notice_hours, horizon_days").eq("id", true).single(),
@@ -19,7 +23,9 @@ export async function agendaContext(db: Db, now = new Date()) {
     db.from("meetings").select("starts_at, ends_at, google_event_id").eq("status", "scheduled").gte("ends_at", now.toISOString()),
   ]);
   if (!rules) throw new Error("Configuração da agenda ausente.");
-  const until = new Date(now.getTime() + (rules.horizon_days + 1) * DAY);
+  const extra = coverUntil ? Math.ceil((coverUntil.getTime() - now.getTime()) / DAY) : 0;
+  const horizon = Math.min(400, Math.max(rules.horizon_days, extra));
+  const until = new Date(now.getTime() + (horizon + 1) * DAY);
   // eventos que já são reuniões nossas aparecem também no Google; duplicar não muda o resultado
   const google = await googleBusy(now, until);
   const busy: Interval[] = [
@@ -27,13 +33,22 @@ export async function agendaContext(db: Db, now = new Date()) {
     ...google,
   ];
   return {
-    now, rules: rules as AgendaRules, weekly: (weekly ?? []) as WeeklyRule[], dateRules: (dateRules ?? []) as DateRule[],
+    now, rules: { ...(rules as AgendaRules), horizon_days: horizon }, weekly: (weekly ?? []) as WeeklyRule[], dateRules: (dateRules ?? []) as DateRule[],
     blocks: (blocks ?? []).map((b) => ({ start: new Date(b.starts_at), end: new Date(b.ends_at) })), busy,
   };
 }
 
-export async function availableSlots(db: Db, opts: { now?: Date; limit?: number } = {}): Promise<Date[]> {
-  const ctx = await agendaContext(db, opts.now);
+/**
+ * Horários livres. Com `from` (ex.: cliente pediu "janeiro"), a busca começa nesse dia e vai pelo mesmo número de dias
+ * do limite da agenda; a antecedência mínima continua contando a partir de agora.
+ */
+export async function availableSlots(db: Db, opts: { now?: Date; limit?: number; from?: Date | null } = {}): Promise<Date[]> {
+  const now = opts.now ?? new Date();
+  if (!opts.from || opts.from.getTime() <= now.getTime()) {
+    const ctx = await agendaContext(db, now);
+    return freeSlots({ ...ctx, limit: opts.limit });
+  }
+  const ctx = await agendaContext(db, opts.from);
   return freeSlots({ ...ctx, limit: opts.limit });
 }
 
@@ -52,7 +67,8 @@ export type BookResult =
  */
 export async function bookMeeting(db: Db, i: BookInput): Promise<BookResult> {
   let ctx;
-  try { ctx = await agendaContext(db); } catch (e) {
+  // o período analisado sempre cobre o horário escolhido (pode estar além do limite de dias da agenda)
+  try { ctx = await agendaContext(db, new Date(), new Date(i.start.getTime() + 86_400_000)); } catch (e) {
     return { ok: false, reason: "google", message: e instanceof GoogleError ? e.message : "Não foi possível consultar a agenda." };
   }
   if (!isStillFree(i.start, ctx)) return { ok: false, reason: "taken", message: "Esse horário não está mais disponível." };

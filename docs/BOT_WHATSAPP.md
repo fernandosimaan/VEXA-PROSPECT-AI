@@ -57,7 +57,7 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   para mostrar as respostas do cliente. Bloqueado para quem pediu para sair/"não contatar". Só texto por enquanto.
 - **Retomada (cliente parou de responder):** só com a conversa no bot, aguardando o cliente, sem reunião futura e sem "não contatar";
   dias úteis 9h–12h/13h–18h; uma mensagem por chamada (WF07, a cada 15 min). Cliente que já conversou: 1ª retomada após **24 h**,
-  2ª após mais **72 h** (deixa a porta aberta); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta
+  2ª após mais **72 h** (benefício concreto + pergunta sobre o dia do diagnóstico; sem "vou parar de insistir", D-078); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta
   **96 h** depois da última → conversa encerrada. Texto curto gerado pelo Gemini com base na conversa (mensagem padrão se a IA
   falhar). Horários oferecidos vencidos são descartados. Se o cliente responder, a contagem zera.
 - **Ligações** (evento `call` da UazAPI — marcar "Chamadas" no webhook do Orkesio): a IA não atende voz. 1ª ligação → o bot pede
@@ -69,6 +69,30 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 - Idempotência pelo id da mensagem da UazAPI; webhook validado pelo token da instância.
 - Vínculo com empresa (D-058): sócios nunca; empresa abordada pelo bot; ou única empresa com o número.
 - Webhook no Orkesio: **formato antigo (v1)**, só "mensagem recebida", ignorar o que saiu pela API, só conversas individuais.
+
+## Playbook de vendas do bot (D-079)
+Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSystemPrompt` em `src/lib/bot/rules.ts`).
+- **Escutar mais do que falar** (Gong: vendedores que fecham perguntam menos — 15–16 perguntas contra ~20 nos negócios perdidos):
+  no máximo 3 perguntas de descoberta antes de propor o diagnóstico; 1 pergunta por mensagem.
+- **Descoberta SPIN / Gap Selling** (Rackham, 35 mil ligações; Keenan): como funciona hoje → o que trava → quanto custa →
+  como seria resolvido. O cliente diz o ganho com as palavras dele; o bot devolve essas palavras.
+- **Empatia tática** (Chris Voss): nomear o que o cliente sente em 1 frase ("Parece que o fim de ano está puxado aí"),
+  perguntas abertas "Como…/O que…", pergunta em que o "não" faz avançar ("Seria ruim eu te mandar uns horários?").
+- **Ensinar algo novo** (Challenger/CEB): 1 percepção específica do negócio (site avaliado, segmento, o que ele contou), não lista de serviços.
+- **Indecisão** (JOLT, Dixon e McKenna, 2,5 mi de ligações; 40–60% dos negócios morrem em "não decisão"): recomendar 1 caminho,
+  não abrir cardápio, tirar o risco (diagnóstico gratuito, 30 min, sem compromisso, sai com um plano).
+- **Sem pressão falsa**: nada de "últimas vagas"/"só hoje"/desconto inventado; custo de esperar só com números do próprio cliente.
+- **Sem porta de saída** (D-078): nunca "se não fizer sentido, é só me avisar"; filtro em código remove essas frases.
+- **Único dado de mercado** que o bot pode citar: Sebrae, "Transformação Digital nos Pequenos Negócios" (2026) — 52% dos donos
+  de pequenos negócios usaram IA nas duas semanas anteriores à pesquisa; 60% pretendiam adotar ou ampliar no semestre seguinte.
+- **Objeção de momento** ("só ano que vem", "depois das festas", "depois do carnaval"): validar → 1 motivo para começar na frente
+  (quem deixa o plano pronto agora começa o ano já atendendo melhor, enquanto os concorrentes ainda procuram quem faça) →
+  propor deixar o diagnóstico reservado para a época dele (o sistema oferece horários daquela época, mesmo além dos 14 dias) →
+  se ainda preferir depois, perguntar a melhor época para voltar a chamar (`action: later`).
+- **Retomada combinada** (`conversations.resume_at`/`resume_note`): o código converte a época ("início de janeiro", "15 de janeiro",
+  "depois do carnaval", "mês que vem", "amanhã", "quinta"; sem época → 30 dias) no primeiro dia útil sem feriado, às 9h30.
+  Até lá não há retomadas de 24 h/72 h nem encerramento; na data, a rotina (WF07) manda a mensagem combinada e a contagem normal
+  recomeça. Conversa normal mantém a data; marcar, transferir ou encerrar cancela. A data aparece na conversa do CRM.
 
 ## Configuração (servidor)
 `UAZAPI_BASE_URL`, `UAZAPI_INSTANCE_TOKEN` (inbox nova), `GEMINI_API_KEY`, `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`), `GEMINI_TIER=free`.

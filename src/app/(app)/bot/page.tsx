@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatSlot } from "@/lib/agenda/slots";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -87,6 +88,7 @@ async function Content() {
                         {c.interest && <span className="text-xs text-muted">interesse {INTEREST[c.interest] ?? c.interest}</span>}
                       </div>
                       {(c.handoff_reason && c.status === "human") && <p className="mt-0.5 text-xs text-amber-700">{c.handoff_reason}</p>}
+                      {(c.resume_at && c.status === "bot") && <p className="mt-0.5 text-xs text-brand-700">Pediu para conversar depois · o bot volta em {formatSlot(new Date(c.resume_at)).split(" às ")[0]}</p>}
                       {c.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{c.summary}</p>}
                     </div>
                     <span className="text-xs text-muted">{dt.format(new Date(c.updated_at))}</span>

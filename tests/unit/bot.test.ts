@@ -337,6 +337,11 @@ describe("apresentação: parte da equipe, sem esconder quando perguntam", async
   it("pergunta direta (é robô? é IA?) → resposta sincera", () => {
     expect(p).toContain("Se o cliente perguntar de forma direta se é robô, IA ou se está falando com uma pessoa, seja sincero");
   });
+  it("revela que é IA só quando oportuno, como demonstração do produto (1 vez)", () => {
+    expect(p).toContain("Revele que é IA só quando for oportuno, como DEMONSTRAÇÃO do produto");
+    expect(p).toContain("eu sou um agente de inteligência artificial autônomo, construído pela equipe da Vexa Flows");
+    expect(p).toContain("no máximo 1 vez na conversa");
+  });
   it("retomadas e primeira mensagem seguem a mesma regra", () => {
     expect(followupPrompt({ attempt: 1, total: 2, engaged: true })).toContain("Fale como alguém da equipe da Vexa Flows");
     expect(resumePrompt({ note: "janeiro", today: "segunda-feira, 04/01/2027" })).toContain("não afirme ser humano");

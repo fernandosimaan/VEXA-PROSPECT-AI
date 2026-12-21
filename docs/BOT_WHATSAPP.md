@@ -73,8 +73,11 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
 ## Como o bot se apresenta (D-084)
 - Pedido do usuário: o bot se apresenta como **parte da equipe da Vexa Flows** ("faço parte da equipe da Vexa Flows") e não diz por
   conta própria que é IA — na 1ª mensagem, nas respostas e nas retomadas.
+- **Revela que é IA só quando é oportuno, como demonstração do produto** (cliente interessado em atendimento automático, perguntando
+  como funcionaria ou avaliando a solução), no máximo 1 vez: "Aliás, eu sou um agente de inteligência artificial autônomo,
+  construído pela equipe da Vexa Flows. É esse tipo de atendimento que a gente monta para empresas como a sua."
 - Limites mantidos: nunca inventa nome de pessoa nem afirma ser humano; se o cliente **perguntar diretamente** se é robô/IA/pessoa,
-  responde com sinceridade (assistente virtual da Vexa, a equipe acompanha e pode assumir) e usa isso como demonstração do produto.
+  responde com sinceridade, usando o mesmo gancho de demonstração (a equipe acompanha e pode assumir).
 
 ## Equipe respondendo no número do bot (D-082)
 - Mensagem mandada pelo **celular** no número do bot chega pelo webhook com `fromMe: true` e `wasSentByApi: false` (formato real

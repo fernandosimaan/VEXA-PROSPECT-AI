@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Número sem WhatsApp não pausa os envios (D-096)
+- `rules.ts` (`isNotOnWhatsApp`, `isNoWhatsAppRejection`), `engine.ts` (seleção do lead, freio, tratamento do erro), `sdr/actions.ts` (rótulo compartilhado).
+
 ## 22/12/2026 — Abertura "dar antes de pedir" e resposta automática (D-095)
 - `sdr.ts` (estrutura da 1ª mensagem), `rules.ts` (`isAutoReply`, regras do bot, contorno da indicação), `engine.ts` (resposta automática 1 vez).
 

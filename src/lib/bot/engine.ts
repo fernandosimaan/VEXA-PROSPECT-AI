@@ -17,7 +17,7 @@ import {
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
-  analysisExtras, isAutoReply,
+  analysisExtras, isAutoReply, isNotOnWhatsApp, isNoWhatsAppRejection, NO_WHATSAPP_REASON,
   NO_INTEREST_FAREWELL, NO_INTEREST_FALLBACK, NO_INTEREST_NOTE, isNoInterestNote, noInterestResumeAt, FOLLOWUP_DELAYS,
 } from "@/lib/bot/rules";
 
@@ -540,7 +540,8 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
     db.from("outreach_messages").select("status, rejected_reason").eq("auto_approved", true).in("status", ["sent", "rejected"]).order("updated_at", { ascending: false }).limit(3),
     db.from("conversations").select("id", { count: "exact", head: true }).eq("status", "opted_out").gte("updated_at", dayStart),
   ]);
-  const errors = (recent ?? []).filter((m) => m.status === "rejected" && m.rejected_reason?.startsWith("Falha de envio")).length;
+  // número sem WhatsApp é problema do número, não da conexão: não conta para o freio (D-096)
+  const errors = (recent ?? []).filter((m) => m.status === "rejected" && m.rejected_reason?.startsWith("Falha de envio") && !isNotOnWhatsApp(m.rejected_reason)).length;
   const brake = brakeReason((recent ?? []).length === 3 ? errors : 0, optOuts ?? 0);
   if (brake) {
     await db.from("bot_settings").update({ paused_reason: brake, paused_at: now.toISOString() }).eq("id", true);
@@ -562,13 +563,16 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   const mobiles = (candidates ?? []).filter((c) => isMobileWhatsApp(c.phone_normalized));
   const ids = mobiles.map((c) => c.id);
   const phones = [...new Set(mobiles.flatMap((c) => phoneVariants(c.phone_normalized!)))];
-  const [{ data: sent }, { data: convs }] = ids.length
+  const [{ data: sent }, { data: convs }, { data: rejected }] = ids.length
     ? await Promise.all([
       db.from("outreach_messages").select("company_id").in("company_id", ids).eq("status", "sent"),
       db.from("conversations").select("company_id, phone").in("phone", phones),
+      db.from("outreach_messages").select("company_id, rejected_reason").in("company_id", ids).eq("channel", "whatsapp").eq("status", "rejected"),
     ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
   const used = new Set((sent ?? []).map((x) => x.company_id));
+  // número sem WhatsApp (marcado no CRM ou detectado num envio): nunca tentar de novo (D-096)
+  for (const x of rejected ?? []) if (isNoWhatsAppRejection(x.rejected_reason)) used.add(x.company_id);
   const busyPhones = new Set((convs ?? []).map((x) => x.phone));
   const sentPhones = new Set(mobiles.filter((c) => used.has(c.id)).flatMap((c) => phoneVariants(c.phone_normalized!)));
   // nunca o número do dono; nunca um telefone que já tem conversa ou já recebeu abordagem (mesmo em outra empresa)
@@ -599,6 +603,14 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
     externalId = await sendText(lead.phone_normalized!, content, typingDelayMs(content));
   } catch (e) {
     const msg = e instanceof Error ? e.message : "erro";
+    if (isNotOnWhatsApp(msg)) {
+      // problema do número: marca, registra na empresa e libera o próximo lead já na próxima rodada (sem acionar o freio)
+      await db.from("outreach_messages").update({ status: "rejected", rejected_reason: `${NO_WHATSAPP_REASON} (verificado no envio)` }).eq("id", draft.id);
+      await db.from("bot_settings").update({ next_outbound_at: now.toISOString() }).eq("id", true);
+      await db.from("interactions").insert({ company_id: lead.id, channel: "whatsapp", type: "note", direction: "internal",
+        content: "O número cadastrado não tem WhatsApp. O bot não vai tentar de novo; aborde por ligação ou e-mail." });
+      return { status: "skipped", reason: `número sem WhatsApp (${lead.name}); segue para o próximo lead`, company: lead.name };
+    }
     await db.from("outreach_messages").update({ status: "rejected", rejected_reason: `Falha de envio: ${msg}`.slice(0, 300) }).eq("id", draft.id);
     return { status: "error", reason: msg, company: lead.name };
   }

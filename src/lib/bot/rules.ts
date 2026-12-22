@@ -81,6 +81,15 @@ export function nextOutboundAt(now: Date, rand = Math.random()): Date {
   return new Date(now.getTime() + minutes * 60_000);
 }
 
+/** Rótulo gravado quando o número não tem WhatsApp (o mesmo do botão "Número sem WhatsApp" no CRM). */
+export const NO_WHATSAPP_REASON = "Número sem WhatsApp";
+/** Erro da UazAPI dizendo que o número não tem WhatsApp: problema do número, não da conexão (D-096). */
+export const isNotOnWhatsApp = (msg: string | null | undefined) =>
+  /not on whatsapp|n[aã]o (est[aá]|tem) (no |o )?whatsapp|sem whatsapp/i.test(msg ?? "");
+/** Abordagem rejeitada porque o número não tem WhatsApp (marcada no CRM ou detectada no envio). */
+export const isNoWhatsAppRejection = (reason: string | null | undefined) =>
+  (reason ?? "").startsWith(NO_WHATSAPP_REASON) || isNotOnWhatsApp(reason);
+
 /** Freio: 3 erros de envio seguidos ou 3+ pedidos de saída no dia. */
 export function brakeReason(consecutiveErrors: number, optOutsToday: number): string | null {
   if (consecutiveErrors >= 3) return "3 falhas de envio seguidas — verifique a conexão do número no Orkesio.";

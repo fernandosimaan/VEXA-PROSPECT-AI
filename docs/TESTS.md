@@ -153,3 +153,6 @@
 
 ### 22/12/2026 — D-095 abertura
 - Unit: `isAutoReply` (4 automáticas, 5 humanas); regras do SDR e do bot; engine: 1ª automática responde com bloco próprio, 2ª é ignorada, mensagem humana depois volta ao normal. 556/556. `npm run check` OK.
+
+### 22/12/2026 — D-096 número sem WhatsApp
+- Unit: erro "not on WhatsApp" → rejeitada com rótulo, nota, próximo lead na rodada seguinte, sem pausa; falhas antigas e botão "Número sem WhatsApp" não acionam o freio nem repetem o lead; freio por falha de conexão segue igual. 558/558. `npm run check` OK.

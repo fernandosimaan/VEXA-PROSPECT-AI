@@ -1,4 +1,5 @@
 "use server";
+import { NO_WHATSAPP_REASON } from "@/lib/bot/rules";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -76,7 +77,7 @@ export async function decideOutreachAction(_p: FormState, fd: FormData): Promise
   }
 
   const status = decision === "approve" ? "approved" : decision === "reject" || decision === "no_whatsapp" ? "rejected" : "draft";
-  const reason = decision === "no_whatsapp" ? "Número sem WhatsApp" : String(fd.get("reason") ?? "").trim().slice(0, 300) || null;
+  const reason = decision === "no_whatsapp" ? NO_WHATSAPP_REASON : String(fd.get("reason") ?? "").trim().slice(0, 300) || null;
   const { error } = await supabase.from("outreach_messages")
     .update({ status, rejected_reason: status === "rejected" ? reason : null }).eq("id", id.data);
   if (error) return { message: error.code === "23514" ? error.message : "Não foi possível atualizar." };

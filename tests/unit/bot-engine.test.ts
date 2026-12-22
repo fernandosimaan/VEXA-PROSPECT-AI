@@ -368,6 +368,32 @@ describe("primeiro contato automático", () => {
     expect((await outreachTick(db, new Date(t + 60 * 60_000))).status).toBe("paused");
   });
 
+  it("número sem WhatsApp: não pausa, marca, não tenta de novo e já passa para o próximo lead (D-096)", async () => {
+    const { f, db } = setup({ companies: [lead({ id: "lirio", name: "Lírio", lead_score: 90, phone_normalized: "5561900000040" }), lead({ id: "ok", name: "Lead OK", lead_score: 80, phone_normalized: "5561900000041" })] });
+    uaz.sendText.mockImplementation(async (to: string) => {
+      if (to === "5561900000040") throw new Error("UazAPI HTTP 500: the number 5561900000040@s.whatsapp.net is not on WhatsApp");
+      return "OUT-OK";
+    });
+    const r1 = await outreachTick(db, WEEKDAY);
+    expect(r1).toMatchObject({ status: "skipped", company: "Lírio" });
+    expect(f.rows("outreach_messages")[0]).toMatchObject({ status: "rejected", rejected_reason: "Número sem WhatsApp (verificado no envio)" });
+    expect(f.rows("interactions")[0]).toMatchObject({ company_id: "lirio", direction: "internal" });
+    expect(Date.parse(String(f.rows("bot_settings")[0].next_outbound_at))).toBe(WEEKDAY.getTime());
+    const r2 = await outreachTick(db, new Date(WEEKDAY.getTime() + 5 * 60_000));
+    expect(r2).toMatchObject({ status: "sent", company: "Lead OK" });
+    expect(uaz.sendText.mock.calls.filter(([to]) => to === "5561900000040")).toHaveLength(1);
+    expect(f.rows("bot_settings")[0].paused_reason ?? null).toBeNull();
+  });
+
+  it("falhas antigas 'not on WhatsApp' e o botão 'Número sem WhatsApp' não acionam o freio nem repetem o lead", async () => {
+    const old = [1, 2, 3].map((i) => ({ company_id: "lirio", channel: "whatsapp", status: "rejected", auto_approved: true, content: "x", updated_at: `2026-12-18T12:0${i}:00Z`, rejected_reason: "Falha de envio: UazAPI HTTP 500: the number 5561900000040@s.whatsapp.net is not on WhatsApp" }));
+    const { db } = setup({
+      companies: [lead({ id: "lirio", lead_score: 90, phone_normalized: "5561900000040" }), lead({ id: "marcado", lead_score: 85, phone_normalized: "5561900000042" }), lead({ id: "ok", name: "Lead OK", lead_score: 80, phone_normalized: "5561900000041" })],
+      outreach_messages: [...old, { company_id: "marcado", channel: "whatsapp", status: "rejected", content: "x", rejected_reason: "Número sem WhatsApp" }],
+    });
+    expect(await outreachTick(db, WEEKDAY)).toMatchObject({ status: "sent", company: "Lead OK" });
+  });
+
   it("3 pedidos de saída no dia pausam os envios", async () => {
     const opted = ["5561900000031", "5561900000032", "5561900000033"].map((phone) => ({ phone, status: "opted_out", updated_at: "2026-12-18T12:30:00.000Z" }));
     const { db } = setup({ companies: [lead({ id: "L" })], conversations: opted });

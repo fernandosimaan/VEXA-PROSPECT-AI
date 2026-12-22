@@ -241,3 +241,6 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 ## D-089 — Repositório sem dados pessoais e com autoria do Fernando (21/12/2026)
 - Histórico reescrito (git filter-repo): autor/committer de todos os commits = fernando; telefones reais substituídos por fictícios (5561999990001/2, 5561988880003) em todos os commits.
 - Regra: nunca gravar telefones, e-mails ou dados de clientes reais em código, testes, migrations ou docs. Dados reais só no banco.
+
+## D-090 — Demo de site na reunião (22/12/2026)
+- Quando o produto que faz sentido é site (cliente sem site, site fraco ou interesse em site), o bot usa como atrativo do convite: "na reunião a gente já te mostra uma demo de como o site de vocês ficaria". No máximo 1 vez por conversa; não promete demo para outros produtos.

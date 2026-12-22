@@ -135,3 +135,6 @@
 
 ### 21/12/2026 — D-088 números ignorados
 - Unit: sócios e lista "não responder" ignorados em mensagem e ligação (com/sem 9), sem conversa nem envio; ligação de sócio ignorada. 539/539. `npm run check` OK.
+
+### 22/12/2026 — D-090 demo de site
+- Unit: prompt contém a promessa de demo do site restrita a quando o assunto é site. 540/540. `npm run check` OK.

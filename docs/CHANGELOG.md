@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Bot oferece demo do site na reunião (D-090)
+- Regra no prompt do bot quando o produto é site.
+
 ## 21/12/2026 — Bot ignora sócios e lista "não responder" (D-088)
 - Migration `bot_ignore_phones`; engine ignora mensagens/ligações desses números; campo na configuração do bot.
 

@@ -377,3 +377,11 @@ describe("diálogo: responde o que o cliente pergunta (caso FRS Advocacia)", asy
     expect(discoveryMissing(mergeDiscovery({}, { atendimento: "WhatsApp", volume: "cliente não soube informar", dor: "triagem manual", impacto: "demora" }))).toEqual([]);
   });
 });
+
+describe("demo de site na reunião (D-090)", () => {
+  it("prompt promete demo do site só quando o produto é site, no máximo 1 vez", () => {
+    const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+    expect(p).toContain("DEMO de como o site da empresa dele ficaria");
+    expect(p).toMatch(/no máximo 1 vez por conversa e só quando o assunto for site/);
+  });
+});

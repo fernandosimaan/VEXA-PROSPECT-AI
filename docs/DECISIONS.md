@@ -261,3 +261,9 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Abaixo de 60 = "deixando a desejar". Gravada em `audits.site_score` e `audits.site_issues` a cada análise e mostrada no card da análise.
 - Abordagem (SDR) e bot: se deixando a desejar → elogio real à empresa + 2–3 pontos da lista + convite para reunião com demo de como o site ficaria; se 60 ou mais → não criticar o site.
 - A análise da IA recebe a nota e inclui o serviço de Site nas oportunidades quando o site está fraco.
+
+## D-094 — Negativa definitiva: despedida "à disposição" e 1 contato leve em 3 semanas (22/12/2026)
+- Quando a negativa não dá mais para contornar (2ª recusa após o desarme, recusa firme/institucional, limite de objeções), o bot responde: agradece, diz que não é para empurrar nada e que fica à disposição; sem pergunta e sem dizer que vai voltar a chamar.
+- A conversa não é encerrada de vez: fica com o bot, sem as retomadas normais (24 h/72 h), com 1 contato leve agendado para 21 dias depois (próximo dia útil, 09:30), por `resume_at` + `resume_note` iniciando com "Sem interesse no momento".
+- O contato leve tem prompt próprio: sem "como combinamos", sem cobrar a recusa, 1 ideia útil + "sigo à disposição". Sem resposta, encerra após 96 h. Se o cliente voltar a falar antes, o contato agendado cai.
+- Não vale para pedido de parar (opt-out), `do_not_contact` nem despedida após reunião marcada (essas encerram).

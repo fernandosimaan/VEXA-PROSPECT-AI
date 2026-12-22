@@ -221,12 +221,29 @@ describe("resposta do bot", () => {
     expect(f.rows("tasks")).toHaveLength(1);
     expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual([OWNER]);
   });
-  it("sem interesse: encerra a conversa", async () => {
+  it("negativa definitiva: despede, fica à disposição e agenda 1 contato leve em 3 semanas (D-094)", async () => {
     const { f, db } = setup();
-    ai.runAi.mockResolvedValue(reply({ action: "close", interest: "none", reply: "Obrigado pelo retorno!" }));
+    ai.runAi.mockResolvedValue(reply({ action: "close", interest: "none", reply: "Imagina! Não é para empurrar nada. Fico à disposição por aqui." }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    const c = f.rows("conversations")[0];
+    expect(c.status).toBe("bot");
+    expect(c.interest).toBe("none");
+    expect(String(c.resume_note)).toMatch(/^Sem interesse no momento/);
+    const days = (new Date(c.resume_at as string).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(20);
+    expect(days).toBeLessThan(26);
+    const prompt = ai.runAi.mock.calls[0][0].system as string;
+    expect(prompt).toContain("Negativa definitiva");
+    expect(prompt).toContain("fico à disposição por aqui");
+  });
+  it("despedida com reunião marcada continua encerrando", async () => {
+    const { f, db } = setup({ meetings: [{ id: "m1", status: "scheduled", starts_at: "2099-01-01T12:00:00Z" }], conversations: [{ id: "cv1", phone: "5561988887777", status: "bot", meeting_id: "m1" }] });
+    ai.runAi.mockResolvedValue(reply({ action: "close", interest: "high", reply: "Até lá!" }));
     const r = await inbound(db, "M1");
     await processConversation(db, r.conversation_id!, "M1");
     expect(f.rows("conversations")[0].status).toBe("closed");
+    expect(f.rows("conversations")[0].resume_at ?? null).toBeNull();
   });
   it("áudio é baixado e enviado à IA", async () => {
     const { db } = setup();
@@ -521,9 +538,10 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     const r = await inbound(db, "M3");
     expect((await processConversation(db, r.conversation_id!, "M3")).status).toBe("closed");
     expect(ai.runAi.mock.calls[2][0].system as string).toContain("Tentativas restantes: 0");
-    expect(texts().at(-1)).toMatch(/obrigado pela atenção/i);
+    expect(texts().at(-1)).toBe("Tranquilo, não é para empurrar nada! Obrigado pela atenção, fico à disposição por aqui. 👋");
     expect(texts()).not.toContain("Mais um argumento insistente…");
-    expect(f.rows("conversations")[0].status).toBe("closed");
+    expect(f.rows("conversations")[0]).toMatchObject({ status: "bot", interest: "none" });
+    expect(f.rows("conversations")[0].resume_at).toBeTruthy();
   });
 
   it("recusou a reunião mas quer seguir: chama humano com tarefa urgente", async () => {
@@ -1022,6 +1040,34 @@ describe("objeção de momento e retomada combinada", () => {
     ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Ficou alguma dúvida?" }, logId: "L1" });
     expect(await followupTick(db, new Date("2026-12-21T10:07:00-03:00"))).toMatchObject({ status: "sent" });
     expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561988880000"]);
+  });
+
+  // negativa definitiva: 1 contato leve em 3 semanas (D-094)
+  it("na data manda a reaproximação (sem 'como combinamos'); sem resposta, não há retomadas normais e encerra", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", interest: "none", last_inbound_at: "2026-12-22T12:04:00Z", last_outbound_at: "2026-12-22T12:05:00Z", resume_at: "2027-01-12T12:30:00.000Z", resume_note: "Sem interesse no momento — disse que não tem interesse" }] });
+    // dias normais de retomada (24 h / 72 h): nada
+    for (const when of ["2026-12-23T10:00:00-03:00", "2026-12-28T10:00:00-03:00"]) expect((await followupTick(db, new Date(when))).status).toBe("skipped");
+    expect(uaz.sendText).not.toHaveBeenCalled();
+    ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Tudo bem? Vi que muitos escritórios estão organizando a triagem no início do ano. Sigo à disposição por aqui." }, logId: "L1" });
+    expect(await followupTick(db, new Date("2027-01-12T09:37:00-03:00"))).toMatchObject({ status: "sent" });
+    const system = String(ai.runAi.mock.calls.at(-1)![0].system);
+    expect(system).toContain("Há cerca de 3 semanas o cliente disse que não tinha interesse");
+    expect(system).toContain('NÃO diga "como combinamos"');
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, followup_count: 2 });
+    f.rows("conversations")[0].last_outbound_at = "2027-01-12T12:37:00Z"; // relógio do teste é fixo; no real o envio grava agora
+    // sem resposta: nada de novas retomadas; depois de 96 h encerra
+    expect((await followupTick(db, new Date("2027-01-13T10:07:00-03:00"))).status).toBe("skipped");
+    expect(uaz.sendText.mock.calls.length).toBe(1);
+    expect(await followupTick(db, new Date("2027-01-18T10:07:00-03:00"))).toMatchObject({ closed: 1 });
+    expect(f.rows("conversations")[0].status).toBe("closed");
+  });
+  it("se o cliente volta a falar antes, o contato agendado cai e a conversa segue normal", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", resume_at: "2027-01-12T12:30:00.000Z", resume_note: "Sem interesse no momento" }] });
+    ai.runAi.mockResolvedValueOnce(reply({ action: "none", reply: "Que bom te ver por aqui! Como posso ajudar?" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    expect(String(ai.runAi.mock.calls[0][0].system)).not.toContain("Retomada JÁ combinada");
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, resume_note: null });
   });
 });
 

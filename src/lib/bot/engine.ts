@@ -18,6 +18,7 @@ import {
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
   analysisExtras,
+  NO_INTEREST_FAREWELL, NO_INTEREST_FALLBACK, NO_INTEREST_NOTE, isNoInterestNote, noInterestResumeAt, FOLLOWUP_DELAYS,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -70,6 +71,21 @@ export async function resolveCompany(db: Db, phone: string, ownerPhones: string 
   if (contactedIds.length === 1) return { companyId: contactedIds[0], contacted: true, reason: "empresa abordada" };
   if (ids.length === 1 && contactedIds.length === 0) return { companyId: ids[0], contacted: false, reason: "única empresa com o número" };
   return { companyId: null, contacted: false, reason: "número em mais de uma empresa" };
+}
+
+/** Negativa definitiva (D-094): fica com o bot, sem retomadas normais, e com 1 contato leve agendado para daqui a 3 semanas. */
+async function parkNoInterest(db: Db, conv: { id: string; company_id: string | null }, base: Record<string, unknown>, summary: string) {
+  const at = noInterestResumeAt(new Date());
+  await db.from("conversations").update({
+    ...base, interest: "none", offered_slots: null, offered_at: null, followup_count: 0,
+    resume_at: at.toISOString(), resume_note: `${NO_INTEREST_NOTE}${summary ? ` — ${summary}` : ""}`.slice(0, 300),
+  }).eq("id", conv.id);
+  if (conv.company_id) {
+    await db.from("interactions").insert({
+      company_id: conv.company_id, channel: "whatsapp", type: "note", direction: "internal",
+      content: `Cliente disse que não tem interesse. O bot se despediu ("fico à disposição") e fará 1 contato leve em ${formatSlot(at)}; sem resposta, a conversa encerra.`,
+    });
+  }
 }
 
 /** Números que o bot nunca responde: sócios (avisos) + lista "não responder" da configuração. */
@@ -230,7 +246,7 @@ export async function wakeBot(db: Db, conversationId: string): Promise<ProcessRe
 
 // ---------------------------------------------------------------- resposta
 export type ProcessResult = { status: "replied" | "handoff" | "offered" | "booked" | "later" | "closed" | "skipped" | "error"; reason?: string; parts?: number };
-const CLOSE_AFTER_OBJECTIONS = "Tudo bem, obrigado pela atenção! Quando quiser ver como isso ficaria aí, é só me chamar por aqui. 👋";
+const CLOSE_AFTER_OBJECTIONS = NO_INTEREST_FAREWELL;
 
 /**
  * Responde à conversa (chamado ~8 s depois da mensagem). Se chegou mensagem mais nova, deixa para a próxima chamada
@@ -304,7 +320,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         siteReview, differentials: s.differentials,
         today: todayLabel(new Date()),
         discovery: mergeDiscovery(conv.discovery),
-        resume: conv.resume_at ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
+        resume: conv.resume_at && !isNoInterestNote(conv.resume_note) ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,
       }),
@@ -351,14 +367,15 @@ export async function processConversation(db: Db, conversationId: string, extern
   const base = {
     summary: r.summary || conv.summary, interest: r.interest, discovery: known,
     // marcar, transferir ou encerrar cancela a retomada combinada; conversa normal mantém
-    ...(conv.resume_at && r.action !== "none" && r.action !== "later" ? { resume_at: null, resume_note: null } : {}),
+    // o contato leve pós-"não" (D-094) cai assim que o cliente volta a conversar
+    ...(conv.resume_at && (isNoInterestNote(conv.resume_note) || (r.action !== "none" && r.action !== "later")) ? { resume_at: null, resume_note: null } : {}),
   };
 
   try {
     // objeções: o limite é garantido pelo código, não só pela IA
     if (r.objection && objectionsLeft === 0 && r.action !== "offer_meeting" && r.action !== "book" && r.action !== "later") {
       const parts = await send(CLOSE_AFTER_OBJECTIONS);
-      await db.from("conversations").update({ ...base, interest: "none", status: "closed", offered_slots: null }).eq("id", conv.id);
+      await parkNoInterest(db, conv, { ...base, interest: "none", objection_count: (conv.objection_count ?? 0) + 1 }, r.summary);
       return { status: "closed", parts };
     }
     const objectionCount = (conv.objection_count ?? 0) + (r.objection ? 1 : 0);
@@ -395,6 +412,11 @@ export async function processConversation(db: Db, conversationId: string, extern
 
     if (r.action === "close") {
       const parts = await send(r.reply);
+      // "não" sem reunião marcada: não encerra de vez — 1 contato leve daqui a 3 semanas (D-094)
+      if (!activeMeeting && !conv.meeting_id && r.interest === "none") {
+        await parkNoInterest(db, conv, { ...base, objection_count: objectionCount }, r.summary);
+        return { status: "closed", parts };
+      }
       await db.from("conversations").update({ ...base, objection_count: objectionCount, status: "closed", offered_slots: null }).eq("id", conv.id);
       return { status: "closed", parts };
     }
@@ -696,13 +718,15 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
       company = data;
       if (data?.do_not_contact) { await db.from("conversations").update({ resume_at: null }).eq("id", c.id); continue; }
     }
-    const { data: claimed } = await db.from("conversations").update({ resume_at: null, followup_count: 0, last_followup_at: now.toISOString() })
+    // depois do contato leve pós-"não", nenhuma retomada normal: sem resposta, encerra (followupPlan → close)
+    const noInterest = isNoInterestNote(c.resume_note);
+    const { data: claimed } = await db.from("conversations").update({ resume_at: null, followup_count: noInterest ? FOLLOWUP_DELAYS.engaged.length : 0, last_followup_at: now.toISOString() })
       .eq("id", c.id).eq("resume_at", c.resume_at!).eq("status", "bot").select("id");
     if (!claimed?.length) continue;
 
     const { data: history } = await db.from("conversation_messages").select("direction, kind, content, sent_by")
       .eq("conversation_id", c.id).order("created_at", { ascending: false }).limit(12);
-    let text = RESUME_FALLBACK;
+    let text = noInterest ? NO_INTEREST_FALLBACK : RESUME_FALLBACK;
     let logId: string | null = null;
     try {
       const ai = await runAi({
@@ -713,7 +737,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
         maxTokens: 300, companyId: c.company_id,
       }, db);
       const g = leakGuard(ai.data.reply, partnerPhones(s));
-      text = g.blocked ? RESUME_FALLBACK : stripExitPhrases(ai.data.reply).slice(0, 400);
+      text = g.blocked ? (noInterest ? NO_INTEREST_FALLBACK : RESUME_FALLBACK) : stripExitPhrases(ai.data.reply).slice(0, 400);
       logId = ai.logId;
     } catch { /* usa a mensagem padrão */ }
 

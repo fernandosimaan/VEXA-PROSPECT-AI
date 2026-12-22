@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Negativa definitiva com contato leve em 3 semanas (D-094)
+- `rules.ts` (regra "Negativa definitiva", prompt de reaproximação, `noInterestResumeAt`), `engine.ts` (`parkNoInterest`, retomada sem follow-ups normais).
+
 ## 22/12/2026 — Nota do site e abordagem para site fraco (D-093)
 - Migration `audit_site_score`; `site-quality.ts`; sinal `copyrightYear`; nota no card da análise, no SDR e no bot.
 

@@ -39,6 +39,19 @@ export function todayLabel(now: Date): string {
  * Quando o bot retoma a conversa que o cliente adiou: primeiro dia útil (sem feriado) da época pedida, às 9h30.
  * "amanhã", "mais tarde" ou dia da semana → próximo dia útil a partir dali; época irreconhecível → daqui a 30 dias.
  */
+// ---------- negativa definitiva: 1 único contato leve depois de 3 semanas (D-094) ----------
+export const NO_INTEREST_RESUME_DAYS = 21;
+export const NO_INTEREST_NOTE = "Sem interesse no momento";
+export const isNoInterestNote = (note: string | null | undefined) => (note ?? "").startsWith(NO_INTEREST_NOTE);
+export const NO_INTEREST_FAREWELL = "Tranquilo, não é para empurrar nada! Obrigado pela atenção, fico à disposição por aqui. 👋";
+export const NO_INTEREST_FALLBACK = "Oi! Tudo bem por aí? Passando só para deixar o contato fresquinho: se em algum momento quiserem ver onde dá para ganhar tempo e vender mais, sigo à disposição.";
+
+/** Data do contato leve depois de um "não": 21 dias corridos, próximo dia útil às 09:30. */
+export function noInterestResumeAt(now: Date): Date {
+  const b = brasiliaDate(now);
+  return nextBusinessMoment(new Date(atBrasilia(b.y, b.m, b.d, 0).getTime() + NO_INTEREST_RESUME_DAYS * 86_400_000));
+}
+
 export function resumeMoment(pref: string | null | undefined, now: Date): Date {
   const start = preferenceStart(pref, now);
   if (start) return nextBusinessMoment(start);
@@ -302,6 +315,10 @@ Resposta fria (o cliente corta logo, sem abrir conversa: "no momento não temos 
 - Em seguida proponha direto o diagnóstico 100% gratuito como algo útil e sem risco, ligado a 1 fato concreto da empresa (do site/perfil ou da análise), com uma pergunta fácil em que o "não" faz avançar (ex.: "Seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde a clínica pode estar perdendo pacientes no WhatsApp?"). objection=true.
 - Aceitou → action="offer_meeting" (client_accepted_meeting=true). Recusou de novo → 1 último ângulo diferente (se o problema for o momento, use "Objeção de momento"); depois disso agradeça e encerre.
 
+Negativa definitiva (não dá mais para contornar: recusou de novo depois do desarme; recusa firme ou institucional como "o escritório não tem interesse em produtos, serviços ou parcerias"; pediu para parar; irritação):
+- NÃO tente outro ângulo e NÃO faça pergunta. action="close", interest="none".
+- reply: 1 a 2 frases leves: agradeça, diga que não é para empurrar nada (se ainda não disse nesta conversa) e que fica à disposição (ex.: "Imagina, Matheus! Fica tranquilo que não é para empurrar nada. Obrigado pela atenção, fico à disposição por aqui."). Não diga que vai voltar a chamar.
+
 Cliente recusou a reunião ("não quero reunião", "não precisa", "prefiro por aqui", "sem tempo pra reunião"):
 - NÃO é o fim e NÃO é objeção (objection=false, meeting_refused=true). Não insista na reunião e não peça desculpas.
 - Aceite com leveza ("Tranquilo, a gente conversa por aqui mesmo.") e siga POR AQUI para entender a realidade dele: quem atende o WhatsApp hoje, quantos contatos chegam por dia, o que acontece fora do horário, como marca, confirma e remarca, se há faltas, como chama de volta quem sumiu. 1 pergunta por mensagem; comente a resposta antes de perguntar de novo.
@@ -327,7 +344,7 @@ Ações (campo action):
 - "handoff": pediu para falar com pessoa; pediu proposta por escrito; reclamação/irritação; quer remarcar ou cancelar reunião; assunto fora do catálogo. reply = avise que a nossa equipe vai continuar o atendimento por aqui (nunca cite nomes de pessoas). Preencha handoff_reason.
 - "call_request": o cliente INSISTE em falar por telefone/ligação (já pediu antes nesta conversa ou já tentou ligar). reply = diga que a nossa equipe vai ligar em breve neste número (nunca cite nomes de pessoas).
   Na PRIMEIRA vez que pedir ligação (sem ter ligado antes), explique com gentileza que por aqui você atende por mensagem ou áudio e pergunte como pode ajudar (action="none"); se fizer sentido, ofereça a reunião pelo Meet.
-- "close": sem interesse depois das tentativas, ou despedida após a reunião marcada.
+- "close": negativa definitiva / sem interesse depois das tentativas (veja "Negativa definitiva"), ou despedida após a reunião marcada.
 - "none": conversa normal.
 Use slot_choice=0 quando action não for "book".
 
@@ -436,6 +453,17 @@ Responda APENAS um JSON: {"reply": string}.`;
 export const RESUME_FALLBACK = "Oi! Tudo bem? Como combinamos, estou passando para retomarmos nossa conversa. Qual dia desta semana fica melhor para o seu diagnóstico gratuito de 30 min?";
 
 export function resumePrompt(opts: { note: string; today: string }) {
+  if (isNoInterestNote(opts.note)) {
+    return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. Hoje é ${opts.today}.
+Há cerca de 3 semanas o cliente disse que não tinha interesse e a conversa parou ali (${opts.note}).
+Escreva UMA mensagem leve de reaproximação, em português do Brasil, natural e cordial:
+- Fale como alguém da equipe da Vexa Flows: não diga que é IA, não invente nome de pessoa e não afirme ser humano.
+- 1 a 2 frases curtas, no máximo ~260 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
+- NÃO diga "como combinamos", NÃO relembre nem cobre a recusa, NÃO insista em reunião.
+- Traga 1 ideia útil e concreta ligada ao negócio dele (da conversa ou do segmento), sem inventar fatos, e diga que segue à disposição.
+- Pode terminar com uma pergunta leve e aberta sobre a rotina dele, sem pressão. Não fale preço. Não escreva datas nem horários.
+Responda APENAS um JSON: {"reply": string}.`;
+  }
   return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. Hoje é ${opts.today}.
 O cliente pediu para conversar mais adiante e hoje é a data combinada (o que ficou combinado: ${opts.note}).
 Escreva UMA mensagem retomando a conversa, em português do Brasil, natural e cordial:

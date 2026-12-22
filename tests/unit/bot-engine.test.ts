@@ -1042,6 +1042,28 @@ describe("objeção de momento e retomada combinada", () => {
     expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561988880000"]);
   });
 
+  // resposta automática da empresa (D-095)
+  it("resposta automática: responde 1 vez com o motivo do contato; a 2ª automática não gera nova resposta", async () => {
+    const { f, db } = sales();
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Obrigado! Vou direto ao ponto para quem for ler: tentei abrir o site e ele não carregou. Pode encaminhar para quem cuida do site?" }));
+    let r = await handleInbound(db, wh("5561988887777", "A1", "Sobrinho Advogados agradece seu contato. Como podemos ajudar?"));
+    expect((await processConversation(db, r.conversation_id!, "A1")).status).toBe("replied");
+    const system = String(ai.runAi.mock.calls[0][0].system);
+    expect(system).toContain("parece RESPOSTA AUTOMÁTICA");
+    expect(system).toContain("NÃO repita nem reformule a pergunta");
+    const sent = uaz.sendText.mock.calls.length;
+    r = await handleInbound(db, wh("5561988887777", "A2", "Sobrinho Advogados agradece seu contato. Como podemos ajudar?"));
+    expect(await processConversation(db, r.conversation_id!, "A2")).toMatchObject({ status: "skipped", reason: expect.stringMatching(/automática repetida/) });
+    expect(uaz.sendText.mock.calls.length).toBe(sent);
+    expect(ai.runAi).toHaveBeenCalledTimes(1);
+    // pessoa de verdade escrevendo depois: volta ao normal
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Faz sentido! E quem recebe a indicação costuma pesquisar o nome antes de ligar." }));
+    r = await handleInbound(db, wh("5561988887777", "A3", "Aqui é quase tudo por indicação"));
+    expect((await processConversation(db, r.conversation_id!, "A3")).status).toBe("replied");
+    expect(String(ai.runAi.mock.calls[1][0].system)).not.toContain("parece RESPOSTA AUTOMÁTICA");
+    expect(f.rows("conversation_messages").filter((m) => m.direction === "inbound")).toHaveLength(3);
+  });
+
   // negativa definitiva: 1 contato leve em 3 semanas (D-094)
   it("na data manda a reaproximação (sem 'como combinamos'); sem resposta, não há retomadas normais e encerra", async () => {
     const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", interest: "none", last_inbound_at: "2026-12-22T12:04:00Z", last_outbound_at: "2026-12-22T12:05:00Z", resume_at: "2027-01-12T12:30:00.000Z", resume_note: "Sem interesse no momento — disse que não tem interesse" }] });

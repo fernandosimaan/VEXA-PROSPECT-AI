@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Abertura "dar antes de pedir" e resposta automática (D-095)
+- `sdr.ts` (estrutura da 1ª mensagem), `rules.ts` (`isAutoReply`, regras do bot, contorno da indicação), `engine.ts` (resposta automática 1 vez).
+
 ## 22/12/2026 — Negativa definitiva com contato leve em 3 semanas (D-094)
 - `rules.ts` (regra "Negativa definitiva", prompt de reaproximação, `noInterestResumeAt`), `engine.ts` (`parkNoInterest`, retomada sem follow-ups normais).
 

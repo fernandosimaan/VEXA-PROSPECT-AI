@@ -17,7 +17,7 @@ import {
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
-  analysisExtras,
+  analysisExtras, isAutoReply,
   NO_INTEREST_FAREWELL, NO_INTEREST_FALLBACK, NO_INTEREST_NOTE, isNoInterestNote, noInterestResumeAt, FOLLOWUP_DELAYS,
 } from "@/lib/bot/rules";
 
@@ -299,6 +299,14 @@ export async function processConversation(db: Db, conversationId: string, extern
   const priceAsks = conv.price_asks ?? 0;
   const revealAfter = s.price_reveal_after ?? 3;
   const priceAllowed = priceAsks + 1 >= revealAfter; // contando o pedido desta mensagem, se for um
+  // resposta automática da empresa (D-095): responde 1 vez só, com mensagem que se explica sozinha
+  const autoReply = pending.every((m) => m.kind === "text" && isAutoReply(m.content));
+  if (autoReply) {
+    const autoInbound = (history ?? []).filter((m) => m.direction === "inbound" && isAutoReply(m.content)).length;
+    if (autoInbound > pending.length) {
+      return { status: "skipped", reason: "resposta automática repetida (já respondida uma vez)" };
+    }
+  }
   const siteReview = await reviewSharedLink(db, conv, pending.map((m) => m.content ?? "").join("\n"));
   const objectionsLeft = Math.max(0, MAX_OBJECTIONS - (conv.objection_count ?? 0));
   const callAttempts = await countCalls(db, conv.id);
@@ -320,6 +328,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         siteReview, differentials: s.differentials,
         today: todayLabel(new Date()),
         discovery: mergeDiscovery(conv.discovery),
+        autoReply,
         resume: conv.resume_at && !isNoInterestNote(conv.resume_note) ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,

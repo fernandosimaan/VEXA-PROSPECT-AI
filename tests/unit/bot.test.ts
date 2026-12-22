@@ -415,3 +415,29 @@ describe("abordagem pelo produto certo (D-091)", () => {
     expect(SDR_SYSTEM).not.toContain("Como vocês fazem hoje com quem chama fora do horário? Ou tem outro ponto");
   });
 });
+
+describe("abertura dando antes de pedir (D-095)", () => {
+  it("detecta resposta automática sem confundir com resposta de gente", async () => {
+    const { isAutoReply } = await import("@/lib/bot/rules");
+    for (const t of ["Sobrinho Advogados agradece seu contato. Como podemos ajudar?", "Olá! Seja bem-vindo à Clínica Sorriso. Digite 1 para agendar, 2 para falar com a recepção.",
+      "Nosso horário de atendimento é de segunda a sexta, das 9h às 18h. Em breve retornaremos.", "Obrigado por entrar em contato! Esta é uma mensagem automática."]) expect(isAutoReply(t)).toBe(true);
+    for (const t of ["No momento não temos interesse", "Quanto custa?", "Aqui é quase tudo por indicação", "Pode mandar", ""]) expect(isAutoReply(t)).toBe(false);
+  });
+  it("SDR: achado → consequência → pedido de interesse, sem descoberta nem 'isso ou aquilo' na 1ª mensagem", async () => {
+    const { SDR_SYSTEM, siteBlock } = await import("@/lib/sdr/sdr");
+    expect(SDR_SYSTEM).toContain("DAR ANTES DE PEDIR");
+    expect(SDR_SYSTEM).toContain("SEM descrever o que a Vexa faz");
+    expect(SDR_SYSTEM).toContain('"Quer que eu te mande o que encontrei?"');
+    expect(SDR_SYSTEM).toContain('NUNCA pergunta de "isso ou aquilo"');
+    expect(siteBlock({ site_score: 30, site_issues: ["x"] }).join()).toContain("pedido de interesse oferecendo mostrar");
+  });
+  it("bot: dar antes de pedir, entregar o achado quando o cliente aceita, contorno do 'é por indicação'", async () => {
+    const { botSystemPrompt } = await import("@/lib/bot/rules");
+    const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+    expect(p).toContain("DAR ANTES DE PEDIR");
+    expect(p).toContain("entregue NA HORA 2 ou 3 pontos concretos");
+    expect(p).toContain("quem recebe a indicação quase sempre pesquisa o nome antes de chamar");
+    expect(p).not.toContain("parece RESPOSTA AUTOMÁTICA");
+    expect(botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, autoReply: true })).toContain("parece RESPOSTA AUTOMÁTICA");
+  });
+});

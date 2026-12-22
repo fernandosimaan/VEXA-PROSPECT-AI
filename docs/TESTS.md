@@ -150,3 +150,6 @@
 
 ### 22/12/2026 — D-094 negativa definitiva
 - Unit: close sem interesse agenda contato em ~21 dias e mantém com o bot; limite de objeções usa a despedida nova; despedida com reunião segue encerrando; tick: nada em 24 h/72 h, reaproximação com prompt próprio na data, depois encerra em 96 h; cliente que volta a falar cancela o contato. 552/552. `npm run check` OK.
+
+### 22/12/2026 — D-095 abertura
+- Unit: `isAutoReply` (4 automáticas, 5 humanas); regras do SDR e do bot; engine: 1ª automática responde com bloco próprio, 2ª é ignorada, mensagem humana depois volta ao normal. 556/556. `npm run check` OK.

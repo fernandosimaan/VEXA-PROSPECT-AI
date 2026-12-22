@@ -46,7 +46,7 @@ export function siteBlock(audit: Pick<SdrAudit, "site_score" | "site_issues">): 
   return [
     `Site da empresa: nota ${audit.site_score}/100 — DEIXANDO A DESEJAR. Pontos a melhorar (fatos verificados):`,
     ...(audit.site_issues ?? []).slice(0, 5).map((i) => `- ${i}`),
-    "Mensagem sobre o site, nesta ordem: (1) 1 elogio sincero e específico à empresa, tirado dos fatos observados (serviços, tempo de mercado, avaliações, segmento; nunca inventado); (2) diga com delicadeza que o site está deixando a desejar e cite 2 ou 3 pontos desta lista, em linguagem simples; (3) convide para uma reunião rápida para mostrar uma demo de como o site deles ficaria com a Vexa. Recomende o serviço de Site. Tom de quem quer ajudar, nunca de crítica dura.",
+    "Mensagem sobre o site, nesta ordem: (1) 1 elogio sincero e específico à empresa, tirado dos fatos observados (serviços, tempo de mercado, avaliações, segmento; nunca inventado); (2) diga com delicadeza que o site está deixando a desejar e cite 2 ou 3 pontos desta lista, em linguagem simples, com a consequência; (3) termine com um pedido de interesse oferecendo mostrar, numa reunião rápida, uma demo de como o site deles ficaria com a Vexa (ex.: \"Posso te mostrar numa conversa rápida uma demo de como ficaria o site de vocês?\"). Recomende o serviço de Site. Tom de quem quer ajudar, nunca de crítica dura.",
   ];
 }
 
@@ -58,8 +58,12 @@ Regras obrigatórias:
 - Não inclua links na primeira mensagem. Não invente nomes de pessoas da empresa.
 - Escreva em português do Brasil, natural, sem jargão técnico, sem bajulação e sem parecer spam.
 - O remetente é uma pessoa da Vexa Flows (nome fornecido). Personalize com algo específico da empresa.
-- A mensagem é sobre o serviço recomendado para ESTA empresa (não é sempre atendimento/IA): ligue 1 fato observado (site, avaliações, redes, segmento) ao ganho concreto desse serviço, sem citar o nome técnico do serviço nem listar outros.
-- Termine com UMA pergunta aberta sobre a rotina ou a dor ligada a esse serviço. Exemplos por serviço: site → "Hoje, quando alguém procura vocês no Google, o que encontra?"; agendamento → "Como vocês marcam e confirmam os horários hoje?"; agente de IA/atendimento → "Como vocês dão conta de quem chama fora do horário?"; CRM → "Como vocês acompanham os orçamentos que ficam sem resposta?"; tráfego → "De onde vêm a maioria dos clientes novos hoje?"; e-commerce → "Vocês vendem online hoje ou só no balcão?".
+- A mensagem é sobre o serviço recomendado para ESTA empresa (não é sempre atendimento/IA). DAR ANTES DE PEDIR — estrutura, nesta ordem, em até 4 frases curtas:
+  (1) saudação + quem é em poucas palavras (ex.: "Faço parte da equipe da Vexa Flows."), SEM descrever o que a Vexa faz nem listar serviços;
+  (2) o ACHADO: 1 fato observado específico da empresa ligado ao serviço recomendado (ex.: o site não abriu, não tem botão de WhatsApp, só aparece no Instagram);
+  (3) a consequência para o negócio em 1 frase, sem exagero (ex.: "quem pesquisa vocês no Google encontra uma página fora do ar");
+  (4) termine com UM pedido de interesse fácil de aceitar, que ofereça algo (ex.: "Quer que eu te mande o que encontrei?", "Faz sentido eu te mostrar como ficaria?").
+- Na primeira mensagem NÃO faça pergunta de descoberta e NUNCA pergunta de "isso ou aquilo" (ex.: "mais pelo Google ou por indicação?"): leva a um beco sem saída. Exemplos de achado por serviço: site → site fora do ar, lento ou sem versão para celular; agendamento → marca só por telefone; agente de IA/atendimento → sem resposta fora do horário; CRM → orçamento sem retorno; tráfego → não aparece nos anúncios da região.
 - NUNCA ofereça saída ou dispensa ao cliente: nada de "se não fizer sentido, é só me avisar", "pode ignorar", "se não tiver interesse, tudo bem" ou parecidos.
 - diagnosis: 2–3 frases para uso interno (por que abordar e qual dor provável, separando o que é fato do que é hipótese).
 - qualification_questions: 3–5 perguntas para descobrir necessidade, volume, processo atual e decisor.

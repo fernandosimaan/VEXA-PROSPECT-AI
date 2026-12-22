@@ -267,3 +267,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - A conversa não é encerrada de vez: fica com o bot, sem as retomadas normais (24 h/72 h), com 1 contato leve agendado para 21 dias depois (próximo dia útil, 09:30), por `resume_at` + `resume_note` iniciando com "Sem interesse no momento".
 - O contato leve tem prompt próprio: sem "como combinamos", sem cobrar a recusa, 1 ideia útil + "sigo à disposição". Sem resposta, encerra após 96 h. Se o cliente voltar a falar antes, o contato agendado cai.
 - Não vale para pedido de parar (opt-out), `do_not_contact` nem despedida após reunião marcada (essas encerram).
+
+## D-095 — Abertura "dar antes de pedir" e resposta automática (22/12/2026)
+- Primeira mensagem (SDR): saudação curta sem descrever a Vexa → achado específico da empresa → consequência em 1 frase → pedido de interesse que oferece algo ("Quer que eu te mande o que encontrei?"). Sem pergunta de descoberta e sem "isso ou aquilo" (ex.: "Google ou indicação?") na abertura. Site fraco: elogio + 2–3 pontos + oferta de mostrar a demo.
+- Bot: regra DAR ANTES DE PEDIR (algo útil antes de cada pergunta; nada de pergunta que encerra o assunto); quando o cliente aceita "pode mandar", entrega na hora 2–3 pontos da análise e convida; contorno do "é tudo por indicação" (quem recebe indicação pesquisa o nome antes de chamar).
+- Resposta automática da empresa (saudação, menu, aviso de horário) detectada em código (`isAutoReply`): o bot responde 1 vez com mensagem que se explica sozinha (motivo + achado + pedido para encaminhar + convite leve) e não repete a pergunta anterior; automáticas seguintes não geram resposta.

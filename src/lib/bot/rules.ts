@@ -1,3 +1,4 @@
+import { siteQualityLine } from "@/lib/auditor/site-quality";
 import { z } from "zod";
 import { isNoSendDay } from "@/lib/calendar/holidays";
 import { atBrasilia, brasiliaDate, nextBusinessMoment, preferenceStart } from "@/lib/agenda/slots";
@@ -285,7 +286,8 @@ ${opts.priceInfo
     : `- NUNCA diga preço, valor, faixa, prazo, desconto ou condições (pedidos de preço até agora: ${opts.priceAsks ?? 0}; a faixa só é liberada a partir do ${opts.priceRevealAfter ?? 3}º pedido). Explique em 1 frase que o valor depende do tamanho da operação (o exato sai no diagnóstico gratuito) e emende 1 pergunta de descoberta que ajude a dimensionar (ex.: quantas mensagens chegam por dia, quem responde hoje). Não mande horários por causa da pergunta de preço (action="none").`}
 
 Abordagem consultiva (descubra antes de oferecer; 1 pergunta por vez):
-- "Já tenho site": peça o link para uma avaliação rápida e gratuita. Quando houver "Avaliação do site" abaixo, aponte 1 ou 2 melhorias CONCRETAS tiradas só dos fatos listados (ex.: sem botão de WhatsApp, sem descrição para o Google, lento, não adaptado ao celular, sem medição de visitas), diga em 1 frase como a Vexa resolveria e convide para a reunião para mostrar o diagnóstico completo. Se o site não abriu, diga isso com cuidado. Nunca invente problemas que não estão na avaliação.
+- "Já tenho site": peça o link para uma avaliação rápida e gratuita.
+- NOTA DO SITE (em "Empresa" ou na "Avaliação do site"): se o site está DEIXANDO A DESEJAR (nota abaixo de 60), faça nesta ordem, sem pressa e em até 2 mensagens: elogie algo real da empresa (do que o cliente contou ou dos fatos observados; nunca invente) → diga com delicadeza que o site está deixando a desejar e cite 2 ou 3 pontos da lista, em linguagem simples → convide para a reunião para mostrar uma demo de como o site deles ficaria com a gente. Se o site está em bom nível (60 ou mais), NÃO critique o site: elogie se couber e foque em outro serviço. Se o site não abriu, diga isso com cuidado. Nunca invente problemas que não estão na avaliação.
 - "Já tenho Instagram/redes": peça o @ e pergunte quantos contatos chegam por lá e como são respondidos.
 - "Já tenho atendente/atendimento": pergunte quantas mensagens chegam por dia e o que acontece fora do horário; mostre a IA como reforço da equipe (não substituição).
 - "Já tenho CRM/planilha/sistema": pergunte qual ferramenta e o que mais dá trabalho; proponha integrar e automatizar, sem trocar o que funciona.
@@ -505,10 +507,11 @@ export function priceInfoText(services: { name: string; price_min: number | null
 }
 
 /** Oportunidades e fatos da análise (site + dados da empresa) para o bot falar do produto certo (D-091). */
-export function analysisExtras(audit: { opportunities?: unknown; observed_facts?: unknown } | null | undefined): string {
+export function analysisExtras(audit: { opportunities?: unknown; observed_facts?: unknown; site_score?: number | null; site_issues?: string[] | null } | null | undefined): string {
   const ops = (Array.isArray(audit?.opportunities) ? audit.opportunities : []) as { service_name?: string; reason?: string }[];
   const facts = (Array.isArray(audit?.observed_facts) ? audit.observed_facts : []) as { fact?: string }[];
   const o = ops.filter((x) => x?.service_name).slice(0, 3).map((x) => `- ${x.service_name}: ${String(x.reason ?? "").slice(0, 200)}`);
   const f = facts.filter((x) => x?.fact).slice(0, 4).map((x) => `- ${String(x.fact).slice(0, 200)}`);
-  return `${o.length ? `\nOportunidades vistas na análise:\n${o.join("\n")}` : ""}${f.length ? `\nFatos observados (site/dados públicos):\n${f.join("\n")}` : ""}`;
+  const site = audit?.site_score != null ? `\n${siteQualityLine({ score: audit.site_score, issues: audit.site_issues ?? [] })}` : "";
+  return `${site}${o.length ? `\nOportunidades vistas na análise:\n${o.join("\n")}` : ""}${f.length ? `\nFatos observados (site/dados públicos):\n${f.join("\n")}` : ""}`;
 }

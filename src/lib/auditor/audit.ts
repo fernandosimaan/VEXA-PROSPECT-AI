@@ -1,3 +1,4 @@
+import { siteQuality, siteQualityLine } from "@/lib/auditor/site-quality";
 import { z } from "zod";
 import { isInstagram, isMobileBR, type SiteSignals } from "@/lib/auditor/parse";
 
@@ -12,7 +13,7 @@ export type CompanyInput = {
 export type ServiceInput = { id: string; name: string; description: string | null; problems_solved: string | null; target_audience: string | null };
 
 export type SiteSummary =
-  | { status: "ok"; finalUrl: string; https: boolean; pages: { id: string; url: string; text: string }[]; signals: SiteSignals }
+  | { status: "ok"; finalUrl: string; https: boolean; pages: { id: string; url: string; text: string }[]; signals: SiteSignals; loadMs?: number }
   | { status: "no_site" | "not_own_site" | "error"; reason: string };
 
 // ---------- Saída da IA ----------
@@ -88,6 +89,7 @@ export function buildAuditPrompt(c: CompanyInput, site: SiteSummary, services: S
     const s = site.signals;
     lines.push(`(fonte: site:sinais) URL final: ${site.finalUrl} · HTTPS: ${site.https ? "sim" : "não"} · título: ${s.title ?? "—"} · descrição: ${clip(s.description, 200) || "—"}`);
     lines.push(`Sinais detectados no código: link WhatsApp=${s.whatsappLink ? "sim" : "não"}, formulário=${s.form ? "sim" : "não"}, chat/atendimento online=${s.chatWidget ? "sim" : "não"}, agendamento online/menção a agendar=${s.booking ? "sim" : "não"}, pixel/analytics=${s.analytics ? "sim" : "não"}, Instagram linkado=${s.instagramLink ? "sim" : "não"}, e-mails=${s.emails.join(", ") || "nenhum"}`);
+    lines.push(`(fonte: site:sinais) ${siteQualityLine(siteQuality(site))} Se estiver deixando a desejar, inclua o serviço de Site (reformulação) entre as oportunidades.`);
     for (const p of site.pages) {
       sources.push(p.id);
       lines.push("", `### Texto da página (fonte: ${p.id}) — ${p.url}`, clip(p.text, p.id === "site:inicio" ? 3000 : 1500));

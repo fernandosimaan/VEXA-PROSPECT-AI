@@ -18,7 +18,7 @@ export async function generateOutreach(supabase: SupabaseClient<Database>, compa
     : supabase.from("profiles").select("full_name, email").eq("role", "admin").eq("active", true).order("created_at").limit(1).maybeSingle();
   const [{ data: company }, { data: audit }, { data: services }, { data: profile }] = await Promise.all([
     supabase.from("companies").select("id, name, segment, city, phone_normalized, email, do_not_contact, archived_at").eq("id", companyId).maybeSingle(),
-    supabase.from("audits").select("id, summary, observed_facts, hypotheses, opportunities, recommended_service_id")
+    supabase.from("audits").select("id, summary, observed_facts, hypotheses, opportunities, recommended_service_id, site_score, site_issues")
       .eq("company_id", companyId).order("version", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("services").select("id, name, description, problems_solved, deliverables").eq("active", true).order("name"),
     profileQuery,

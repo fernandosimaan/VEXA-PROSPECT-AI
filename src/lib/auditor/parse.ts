@@ -102,7 +102,14 @@ export type SiteSignals = {
   h1?: string | null;
   images?: number;
   imagesNoAlt?: number;
+  /** maior ano do rodapé (© 2019 / copyright 2019) — site parado */
+  copyrightYear?: number | null;
 };
+
+export function copyrightYear(html: string): number | null {
+  const years = [...html.matchAll(/(?:©|&copy;|&#169;|copyright)\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})/gi)].map((m) => Number(m[1]));
+  return years.length ? Math.max(...years) : null;
+}
 
 export function extractSignals(html: string): SiteSignals {
   const pick = (re: RegExp) => decodeEntities(html.match(re)?.[1]?.trim() ?? "") || null;
@@ -120,6 +127,7 @@ export function extractSignals(html: string): SiteSignals {
     analytics: /googletagmanager|gtag\(|google-analytics|fbq\(|facebook\.net\/.*fbevents/i.test(html),
     booking: /agend|marcar (sua )?consulta|calendly|doctoralia|booking/i.test(html),
     viewport: /<meta[^>]+name=["']viewport["']/i.test(html),
+    copyrightYear: copyrightYear(html),
     h1: decodeEntities((html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 160) || null,
     images: (html.match(/<img\b/gi) ?? []).length,
     imagesNoAlt: (html.match(/<img\b(?![^>]*\balt=["'][^"']+["'])[^>]*>/gi) ?? []).length,

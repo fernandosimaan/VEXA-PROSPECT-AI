@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { AnalyzeButton } from "@/components/auditor/analyze-button";
 import { getLatestAnalysis } from "@/lib/auditor/queries";
 import { scoreBand } from "@/lib/auditor/audit";
+import { SITE_WEAK_BELOW } from "@/lib/auditor/site-quality";
 
 const dt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const label = "text-xs font-medium uppercase tracking-wide text-muted";
@@ -23,6 +24,19 @@ export async function AnalysisCard({ companyId, archived }: { companyId: string;
         {audit && (
           <>
             {audit.summary && <p className="text-sm text-ink">{audit.summary}</p>}
+
+            {audit.site_score != null && (
+              <div>
+                <p className={label}>Nota do site</p>
+                <p className="mt-1 text-sm text-ink">
+                  {audit.site_score}/100{" "}
+                  <Badge tone={audit.site_score < SITE_WEAK_BELOW ? "warning" : "success"}>{audit.site_score < SITE_WEAK_BELOW ? "Deixando a desejar" : "Bom nível"}</Badge>
+                </p>
+                {audit.site_score < SITE_WEAK_BELOW && audit.site_issues.length > 0 && (
+                  <ul className="mt-1 list-disc pl-5 text-sm text-muted">{audit.site_issues.map((i) => <li key={i}>{i}</li>)}</ul>
+                )}
+              </div>
+            )}
 
             {audit.opportunities.length > 0 && (
               <div>

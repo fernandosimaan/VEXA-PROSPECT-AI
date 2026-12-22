@@ -144,3 +144,6 @@
 
 ### 22/12/2026 — D-092
 - Unit: audit/lead_score/sdr_draft = Claude Haiku mesmo com GEMINI_API_KEY; bot = Gemini; override por env. 543/543. `npm run check` OK.
+
+### 22/12/2026 — D-093 nota do site
+- Unit (`site-quality.test.ts`): site completo 100; site antigo deixando a desejar com pontos; limiar 60; sem site/fora do ar; ano do rodapé; bloco do SDR; contexto e regra do bot. 550/550. `npm run check` OK. Migration aplicada no remoto.

@@ -1,3 +1,4 @@
+import { siteQuality, siteQualityLine } from "@/lib/auditor/site-quality";
 // Avaliação rápida de site/perfil enviado pelo cliente no WhatsApp. A leitura do site reutiliza o Auditor
 // (mesmas proteções: só http/https, portas 80/443, bloqueio de IP interno, limite de tempo e tamanho).
 import type { SiteRead } from "@/lib/auditor/site";
@@ -35,7 +36,7 @@ export function summarizeSite(url: string, read: SiteRead): string {
       : `Endereço ${url}: ${read.reason}`;
   }
   const s = read.signals;
-  const facts: string[] = [`Site analisado: ${read.finalUrl}`];
+  const facts: string[] = [`Site analisado: ${read.finalUrl}`, siteQualityLine(siteQuality(read)) ?? ""];
   facts.push(read.https ? "Tem HTTPS (cadeado)." : "SEM HTTPS (navegador mostra 'não seguro').");
   if (read.loadMs != null) facts.push(read.loadMs > 4000 ? `Lento: a página inicial levou ${(read.loadMs / 1000).toFixed(1)} s para responder.` : `Respondeu em ${(read.loadMs / 1000).toFixed(1)} s.`);
   if (s.viewport === false) facts.push("NÃO está adaptado para celular (sem meta viewport).");

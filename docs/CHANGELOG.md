@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Nota do site e abordagem para site fraco (D-093)
+- Migration `audit_site_score`; `site-quality.ts`; sinal `copyrightYear`; nota no card da análise, no SDR e no bot.
+
 ## 22/12/2026 — Análise, nota e abordagem de volta ao Claude Haiku (D-092)
 - `core.ts`: só o bot usa Gemini por padrão.
 

@@ -308,6 +308,8 @@ export type Database = {
           observed_facts: NonNullable<Json>
           opportunities: NonNullable<Json>
           recommended_service_id: string | null
+          site_issues: string[]
+          site_score: number | null
           sources: NonNullable<Json>
           summary: string | null
           version: number
@@ -325,6 +327,8 @@ export type Database = {
           observed_facts?: NonNullable<Json>
           opportunities?: NonNullable<Json>
           recommended_service_id?: string | null
+          site_issues?: string[]
+          site_score?: number | null
           sources?: NonNullable<Json>
           summary?: string | null
           version: number
@@ -341,6 +345,8 @@ export type Database = {
           observed_facts?: NonNullable<Json>
           opportunities?: NonNullable<Json>
           recommended_service_id?: string | null
+          site_issues?: string[]
+          site_score?: number | null
           sources?: NonNullable<Json>
           summary?: string | null
           version?: number

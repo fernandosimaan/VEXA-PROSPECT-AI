@@ -5,6 +5,7 @@ import type { Database } from "@/types/database";
 import { AiError } from "@/lib/ai/core";
 import { runAi } from "@/lib/ai/router";
 import { readCompanySite } from "@/lib/auditor/site";
+import { siteQuality } from "@/lib/auditor/site-quality";
 import { AUDIT_SYSTEM, auditOutputSchema, buildAuditPrompt, buildJustification, deterministicScore, finalScore, sanitizeAudit } from "@/lib/auditor/audit";
 
 export type AuditRun = { ok: boolean; message: string; code?: string; reused?: boolean; version?: number; score?: number; cost?: number };
@@ -25,6 +26,7 @@ export async function auditCompany(supabase: SupabaseClient<Database>, companyId
 
   const site = await readCompanySite(company.website);
   const { prompt, sources } = buildAuditPrompt(company, site, services ?? []);
+  const quality = siteQuality(site);
   const hash = createHash("sha256").update(AUDIT_SYSTEM).update(prompt).digest("hex");
   if (!force && last?.input_hash === hash)
     return { ok: true, reused: true, version: last.version, message: `Os dados não mudaram desde a análise v${last.version}. Nada foi gasto. Use “Refazer” para forçar.` };
@@ -64,6 +66,8 @@ export async function auditCompany(supabase: SupabaseClient<Database>, companyId
     confidence: a.confidence,
     sources: sourceList,
     recommended_service_id: a.recommended_service_id,
+    site_score: quality?.score ?? null,
+    site_issues: quality?.issues ?? [],
     input_hash: hash,
     ai_log_id: result.logId,
   }).select("id, version").single();

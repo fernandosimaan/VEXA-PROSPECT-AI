@@ -255,3 +255,9 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 ## D-092 — Análise volta para o Claude Haiku (22/12/2026)
 - A pedido do usuário, análise com IA, nota do lead e abordagem do SDR voltam ao Claude Haiku (modelo econômico, padrão D-036). O bot continua no Gemini.
 - Mantido do D-091: abordagem e bot focados no serviço recomendado pela análise.
+
+## D-093 — Nota do site e abordagem "site deixando a desejar" (22/12/2026)
+- Nota técnica do site (0–100) calculada em código (`src/lib/auditor/site-quality.ts`), sem IA. Critérios: celular 20 · velocidade 15 (≤2,5 s 15; ≤4 s 8) · botão de WhatsApp 15 · HTTPS 10 · descrição para o Google 10 · título 5 · H1 5 · formulário/agendamento/chat 10 · medição de visitas 5 · imagens com descrição 5; −10 se o rodapé mostra © de 2 anos atrás ou mais. Site fora do ar = 0; sem site próprio = sem nota.
+- Abaixo de 60 = "deixando a desejar". Gravada em `audits.site_score` e `audits.site_issues` a cada análise e mostrada no card da análise.
+- Abordagem (SDR) e bot: se deixando a desejar → elogio real à empresa + 2–3 pontos da lista + convite para reunião com demo de como o site ficaria; se 60 ou mais → não criticar o site.
+- A análise da IA recebe a nota e inclui o serviço de Site nas oportunidades quando o site está fraco.

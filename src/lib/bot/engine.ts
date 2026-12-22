@@ -267,7 +267,7 @@ export async function processConversation(db: Db, conversationId: string, extern
   const [{ data: history }, { data: company }, { data: audit }, { data: services }, { data: agenda }, { data: meeting }] = await Promise.all([
     db.from("conversation_messages").select("direction, kind, content, sent_by").eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(20),
     conv.company_id ? db.from("companies").select("id, name, segment, city").eq("id", conv.company_id).maybeSingle() : Promise.resolve({ data: null }),
-    conv.company_id ? db.from("audits").select("summary, observed_facts, opportunities, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    conv.company_id ? db.from("audits").select("summary, observed_facts, opportunities, site_score, site_issues, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
     db.from("services").select("id, name, description, problems_solved, benefits, price_min, price_max, monthly_min, monthly_max").eq("active", true).order("name"),
     db.from("agenda_settings").select("meeting_minutes").eq("id", true).maybeSingle(),
     conv.meeting_id ? db.from("meetings").select("starts_at, status, meet_link").eq("id", conv.meeting_id).maybeSingle() : Promise.resolve({ data: null }),

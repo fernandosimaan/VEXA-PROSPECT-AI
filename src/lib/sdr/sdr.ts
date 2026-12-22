@@ -1,3 +1,4 @@
+import { SITE_WEAK_BELOW } from "@/lib/auditor/site-quality";
 import { z } from "zod";
 import { isMobileBR } from "@/lib/auditor/parse";
 import { serviceCode } from "@/lib/auditor/audit";
@@ -36,6 +37,19 @@ const CHANNEL_RULES: Record<Channel, string> = {
   phone: "Canal: ligação. message = roteiro de abertura falado com no máximo 50 palavras: apresentação, motivo ligado a um fato observado, pedido de 2 minutos. subject = \"\".",
 };
 
+/** Regra do site (D-093): nota abaixo de SITE_WEAK_BELOW → elogio + 2–3 pontos + convite para ver a demo. */
+export function siteBlock(audit: Pick<SdrAudit, "site_score" | "site_issues">): string[] {
+  if (audit.site_score == null) return [];
+  if (audit.site_score >= SITE_WEAK_BELOW) {
+    return [`Site da empresa: nota ${audit.site_score}/100 (em bom nível). NÃO critique o site; foque no serviço recomendado.`];
+  }
+  return [
+    `Site da empresa: nota ${audit.site_score}/100 — DEIXANDO A DESEJAR. Pontos a melhorar (fatos verificados):`,
+    ...(audit.site_issues ?? []).slice(0, 5).map((i) => `- ${i}`),
+    "Mensagem sobre o site, nesta ordem: (1) 1 elogio sincero e específico à empresa, tirado dos fatos observados (serviços, tempo de mercado, avaliações, segmento; nunca inventado); (2) diga com delicadeza que o site está deixando a desejar e cite 2 ou 3 pontos desta lista, em linguagem simples; (3) convide para uma reunião rápida para mostrar uma demo de como o site deles ficaria com a Vexa. Recomende o serviço de Site. Tom de quem quer ajudar, nunca de crítica dura.",
+  ];
+}
+
 export const SDR_SYSTEM = `Você é o SDR da Vexa Flows (automação, IA e sistemas). Escreve a PRIMEIRA abordagem comercial para uma empresa, a partir da auditoria fornecida.
 Regras obrigatórias:
 - Use somente fatos observados da auditoria. Hipóteses só como pergunta ("vocês já...?"), nunca como afirmação.
@@ -57,6 +71,8 @@ export type SdrAudit = {
   hypotheses: { hypothesis: string; based_on: string }[];
   opportunities: { service_id: string; service_name: string; reason: string }[];
   recommended_service_id: string | null;
+  site_score?: number | null;
+  site_issues?: string[] | null;
 };
 export type SdrService = { id: string; name: string; description: string | null; problems_solved: string | null; deliverables: string | null };
 
@@ -81,6 +97,7 @@ export function buildSdrPrompt(opts: {
     ...audit.observed_facts.map((f) => `- ${clip(f.fact, 250)}`),
     "Hipóteses (não confirmadas):",
     ...(audit.hypotheses.length ? audit.hypotheses.map((h) => `- ${clip(h.hypothesis, 250)}`) : ["- nenhuma"]),
+    ...siteBlock(audit),
     "Oportunidades apontadas:",
     ...(audit.opportunities.length ? audit.opportunities.map((o) => `- ${o.service_name}: ${clip(o.reason, 250)}`) : ["- nenhuma"]),
     "",

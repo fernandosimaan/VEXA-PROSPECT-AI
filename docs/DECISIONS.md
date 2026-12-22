@@ -251,3 +251,7 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
   - SDR: liga 1 fato observado ao ganho do serviço recomendado; pergunta final ligada a esse serviço (exemplos por serviço).
   - Bot: recebe oportunidades e até 4 fatos observados da análise; regra "FOCO NO PRODUTO CERTO"; campos da descoberta com rótulos neutros ("Como funciona hoje", volume genérico); textos de reserva sem citar atendimento.
 - Atenção: no plano gratuito do Gemini, o Google pode usar os dados enviados para melhorar os produtos dele; vão só dados públicos da empresa e a conversa (como já ocorria no bot). Limite de requisições por minuto do plano gratuito: lotes grandes de análise podem precisar de nova tentativa.
+
+## D-092 — Análise volta para o Claude Haiku (22/12/2026)
+- A pedido do usuário, análise com IA, nota do lead e abordagem do SDR voltam ao Claude Haiku (modelo econômico, padrão D-036). O bot continua no Gemini.
+- Mantido do D-091: abordagem e bot focados no serviço recomendado pela análise.

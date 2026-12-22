@@ -388,17 +388,16 @@ describe("demo de site na reunião (D-090)", () => {
 });
 
 describe("abordagem pelo produto certo (D-091)", () => {
-  it("Gemini gratuito na análise, nota e abordagem quando há GEMINI_API_KEY; sem chave segue Claude", async () => {
+  it("análise, nota e abordagem no Claude Haiku mesmo com GEMINI_API_KEY; bot no Gemini (D-092)", async () => {
     const { modelFor, providerFor } = await import("@/lib/ai/core");
     const env = { GEMINI_API_KEY: "k", GEMINI_MODEL: "gemini-3.5-flash-lite" };
-    for (const t of ["audit", "lead_score", "sdr_draft", "bot_reply"] as const) {
-      expect(providerFor(t, env)).toBe("google");
-      expect(modelFor(t, env)).toBe("gemini-3.5-flash-lite");
+    for (const t of ["audit", "lead_score", "sdr_draft"] as const) {
+      expect(providerFor(t, env)).toBe("anthropic");
+      expect(modelFor(t, env)).toBe("claude-haiku-5-5");
     }
-    expect(providerFor("audit", { ...env, AI_PROVIDER_AUDIT: "anthropic" })).toBe("anthropic");
-    expect(providerFor("test", env)).toBe("anthropic");
-    expect(providerFor("audit", {})).toBe("anthropic");
-    expect(modelFor("audit", {})).toBe("claude-haiku-5-5");
+    expect(providerFor("bot_reply", env)).toBe("google");
+    expect(modelFor("bot_reply", env)).toBe("gemini-3.5-flash-lite");
+    expect(providerFor("audit", { ...env, AI_PROVIDER_AUDIT: "google" })).toBe("google");
   });
   it("bot recebe oportunidades e fatos da análise e o prompt manda focar no serviço recomendado", async () => {
     const { analysisExtras } = await import("@/lib/bot/rules");

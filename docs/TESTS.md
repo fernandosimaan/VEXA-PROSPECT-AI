@@ -141,3 +141,6 @@
 
 ### 22/12/2026 — D-091 produto certo
 - Unit: roteamento Gemini com/sem chave e override; `analysisExtras`; prompt do bot com FOCO NO PRODUTO CERTO; SDR sem o exemplo fixo de fora do horário. 543/543. `npm run check` OK.
+
+### 22/12/2026 — D-092
+- Unit: audit/lead_score/sdr_draft = Claude Haiku mesmo com GEMINI_API_KEY; bot = Gemini; override por env. 543/543. `npm run check` OK.

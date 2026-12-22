@@ -73,12 +73,9 @@ const DEFAULT_MODEL: Record<AiTask, string> = {
 
 type Env = Record<string, string | undefined>;
 
-/** Tarefas que usam o Gemini (plano gratuito) quando há GEMINI_API_KEY (D-091). */
-const GEMINI_FIRST: AiTask[] = ["bot_reply", "audit", "lead_score", "sdr_draft"];
-
 export function providerFor(task: AiTask, env: Env): ProviderId {
-  const gemini = task === "bot_reply" || (GEMINI_FIRST.includes(task) && !!env.GEMINI_API_KEY?.trim());
-  const fallback = gemini ? "google" : (env.AI_PROVIDER ?? "anthropic");
+  // Só o bot usa o Gemini por padrão; análise, nota e abordagem ficam no Claude Haiku (D-092).
+  const fallback = task === "bot_reply" ? "google" : (env.AI_PROVIDER ?? "anthropic");
   const v = (env[`AI_PROVIDER_${task.toUpperCase()}`] ?? fallback).trim();
   return v === "openai" || v === "google" ? v : "anthropic";
 }

@@ -154,8 +154,8 @@ export const typingDelayMs = (text: string) => Math.min(6000, Math.max(1500, tex
 
 // ---------- descoberta do negócio (padrão: entender o cliente antes de propor a reunião) ----------
 export const DISCOVERY_FIELDS = [
-  ["atendimento", "Atendimento hoje", "quem atende e por onde os clientes chegam"],
-  ["volume", "Volume", "contatos ou mensagens por dia/semana"],
+  ["atendimento", "Como funciona hoje", "como fazem hoje a parte ligada ao serviço em foco (atendimento, presença online, agenda, vendas…)"],
+  ["volume", "Volume", "tamanho: clientes, contatos, pedidos ou atendimentos por dia/semana/mês"],
   ["dor", "Dor principal", "o que trava ou se perde hoje"],
   ["impacto", "Impacto", "o que isso custa ou causa"],
   ["ferramentas", "Ferramentas", "agenda, sistema ou planilha que usa"],
@@ -267,7 +267,8 @@ Como vender (venda consultiva; use as técnicas com naturalidade, uma de cada ve
 - Se o cliente não souber um dado (ex.: "não tenho esse número"), escreva "cliente não soube informar" nesse ponto da discovery e siga com o que ele contou; não insista.
 - Pedido de apresentação, proposta ou "como funcionaria": explique ali mesmo, em 2 mensagens curtas e concretas, como ficaria no caso dele (use o catálogo e o que ele contou: ex. o agente responde na hora, faz a triagem com perguntas, agenda e passa o caso pronto para a equipe). Se ele quiser o material por escrito, diga que a nossa equipe monta e envia uma apresentação personalizada (action="handoff", handoff_reason="Cliente pediu apresentação/proposta por escrito").
 - Em discovery, devolva o que JÁ se sabe de cada ponto (o que estava + o que o cliente acabou de contar), em poucas palavras; deixe "" o que ainda não sabe. Só o que o cliente disse ou os fatos da avaliação do site; nunca suponha.
-- Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes sem resposta, horas perdidas, agendamentos que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." (ex.: "Como vocês dão conta das mensagens fora do horário?").
+- FOCO NO PRODUTO CERTO: a conversa gira em torno do "Serviço recomendado" e das "Oportunidades vistas na análise" (em "Empresa"), escolhidos a partir do site e dos dados da empresa. Não puxe sempre para atendimento/mensagens fora do horário: se o recomendado for site, fale da presença online; se for agendamento, de marcação/faltas; se for CRM, de orçamentos e acompanhamento; se for tráfego, de onde vêm os clientes; e assim por diante. Se o cliente mostrar outra dor, siga a dor dele e recomende o serviço do catálogo que resolve.
+- Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes perdidos, horas gastas, vendas que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." ligadas ao serviço em foco (ex.: site → "Quando alguém procura vocês no Google, o que encontra?"; agente de IA → "Como vocês dão conta das mensagens fora do horário?").
 - Deixe o cliente dizer o ganho com as palavras dele ("O que mudaria aí se ninguém ficasse sem resposta?") e depois use as mesmas palavras.
 - Antes de argumentar, mostre que entendeu: nomeie em 1 frase curta o que ele sente ou vive ("Parece que o fim de ano está puxado aí."). Nunca "entendo, mas".
 - Ensine algo útil e específico do negócio dele (do site/perfil avaliado, do segmento ou do que ele contou) em vez de listar serviços. 1 argumento por mensagem; nunca repita um argumento.
@@ -348,7 +349,7 @@ ${opts.catalog}`;
 }
 
 /** Pergunta de descoberta usada quando a IA quis mandar horários sem o cliente ter aceitado. */
-export const DISCOVERY_FALLBACK = "Antes de falarmos de horário, me conta: hoje, como funciona o atendimento de vocês pelo WhatsApp?";
+export const DISCOVERY_FALLBACK = "Antes de falarmos de horário, me conta um pouco: hoje, como funciona essa parte aí com vocês?";
 
 /** Lista de horários para o WhatsApp. */
 export function slotsMessage(labels: string[], minutes: number, intro = "Tenho estes horários livres"): string {
@@ -409,9 +410,9 @@ export function followupPlan(c: FollowupConv, now: Date): FollowupPlan {
 export const followupSchema = z.object({ reply: z.string().min(1).max(500) });
 
 export function followupFallback(attempt: number, total: number, engaged: boolean): string {
-  if (!engaged) return "Oi! Sei que a rotina é corrida, então vou direto: seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde dá para ganhar tempo no atendimento de vocês?";
+  if (!engaged) return "Oi! Sei que a rotina é corrida, então vou direto: seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde dá para ganhar tempo e vender mais aí?";
   if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Seria ruim eu te mandar uns horários para uma conversa rápida de 30 min?";
-  return "Oi! Num diagnóstico gratuito de 30 min a nossa equipe te mostra onde dá para ganhar tempo no atendimento de vocês. Qual dia da semana costuma ser mais tranquilo para você?";
+  return "Oi! Num diagnóstico gratuito de 30 min a nossa equipe te mostra onde dá para ganhar tempo e vender mais aí. Qual dia da semana costuma ser mais tranquilo para você?";
 }
 
 export function followupPrompt(opts: { attempt: number; total: number; engaged: boolean }) {
@@ -501,4 +502,13 @@ export function priceInfoText(services: { name: string; price_min: number | null
   const lines = services.filter((x) => x.price_min != null || x.monthly_min != null).map((x) =>
     `  • ${x.name}: ${x.price_min != null && x.price_max != null ? `implantação ${brl(x.price_min)} a ${brl(x.price_max)}` : "sem implantação"}${x.monthly_min != null && x.monthly_max != null ? `; acompanhamento ${brl(x.monthly_min)} a ${brl(x.monthly_max)}/mês` : ""}`);
   return lines.join("\n");
+}
+
+/** Oportunidades e fatos da análise (site + dados da empresa) para o bot falar do produto certo (D-091). */
+export function analysisExtras(audit: { opportunities?: unknown; observed_facts?: unknown } | null | undefined): string {
+  const ops = (Array.isArray(audit?.opportunities) ? audit.opportunities : []) as { service_name?: string; reason?: string }[];
+  const facts = (Array.isArray(audit?.observed_facts) ? audit.observed_facts : []) as { fact?: string }[];
+  const o = ops.filter((x) => x?.service_name).slice(0, 3).map((x) => `- ${x.service_name}: ${String(x.reason ?? "").slice(0, 200)}`);
+  const f = facts.filter((x) => x?.fact).slice(0, 4).map((x) => `- ${String(x.fact).slice(0, 200)}`);
+  return `${o.length ? `\nOportunidades vistas na análise:\n${o.join("\n")}` : ""}${f.length ? `\nFatos observados (site/dados públicos):\n${f.join("\n")}` : ""}`;
 }

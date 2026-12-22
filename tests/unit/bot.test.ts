@@ -267,14 +267,14 @@ describe("descoberta do negócio (padrão: entender antes da reunião)", async (
   it("completa = atendimento, volume, dor e impacto (ferramentas é opcional)", () => {
     expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c" })).toEqual(["impacto"]);
     expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c", impacto: "d" })).toEqual([]);
-    expect(discoveryLines({ dor: "c", atendimento: "a" })).toEqual(["- Atendimento hoje: a", "- Dor principal: c"]);
+    expect(discoveryLines({ dor: "c", atendimento: "a" })).toEqual(["- Como funciona hoje: a", "- Dor principal: c"]);
   });
   it("prompt: descoberta primeiro, exceção quando o cliente pede, e o que falta", () => {
     const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, discovery: { atendimento: "recepcionista", dor: "perde à noite" } });
     expect(p).toContain("DESCOBERTA PRIMEIRO (padrão quando o cliente está aberto");
     expect(p).toContain("se o cliente pedir a reunião ou horários, ofereça na hora");
-    expect(p).toContain("- Atendimento hoje (quem atende e por onde os clientes chegam): recepcionista");
-    expect(p).toContain("- Volume (contatos ou mensagens por dia/semana): (falta)");
+    expect(p).toContain("- Como funciona hoje (como fazem hoje a parte ligada ao serviço em foco (atendimento, presença online, agenda, vendas…)): recepcionista");
+    expect(p).toContain("- Volume (tamanho: clientes, contatos, pedidos ou atendimentos por dia/semana/mês): (falta)");
     expect(p).toContain("Descoberta completa: não (faltam: volume, impacto)");
   });
 });
@@ -291,7 +291,7 @@ describe("ficha da empresa: conversa no WhatsApp", async () => {
     const c = conversationCard(row(), now);
     expect(c).toMatchObject({ href: "/bot/c1", phone: "+5561986740276", interest: "médio", summary: "Clínica com uma recepcionista.", lastActivity: "2026-12-21T13:01:35Z" });
     expect(c.status.label).toBe("Com o bot");
-    expect(c.facts).toEqual(["Atendimento hoje: recepcionista responde", "Dor principal: perde quem chama à noite"]);
+    expect(c.facts).toEqual(["Como funciona hoje: recepcionista responde", "Dor principal: perde quem chama à noite"]);
     expect(c.meeting).toBeNull();
     expect(c.resume).toBeNull();
   });
@@ -384,5 +384,35 @@ describe("demo de site na reunião (D-090)", () => {
     const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
     expect(p).toContain("DEMO de como o site da empresa dele ficaria");
     expect(p).toMatch(/no máximo 1 vez por conversa e só quando o assunto for site/);
+  });
+});
+
+describe("abordagem pelo produto certo (D-091)", () => {
+  it("Gemini gratuito na análise, nota e abordagem quando há GEMINI_API_KEY; sem chave segue Claude", async () => {
+    const { modelFor, providerFor } = await import("@/lib/ai/core");
+    const env = { GEMINI_API_KEY: "k", GEMINI_MODEL: "gemini-3.5-flash-lite" };
+    for (const t of ["audit", "lead_score", "sdr_draft", "bot_reply"] as const) {
+      expect(providerFor(t, env)).toBe("google");
+      expect(modelFor(t, env)).toBe("gemini-3.5-flash-lite");
+    }
+    expect(providerFor("audit", { ...env, AI_PROVIDER_AUDIT: "anthropic" })).toBe("anthropic");
+    expect(providerFor("test", env)).toBe("anthropic");
+    expect(providerFor("audit", {})).toBe("anthropic");
+    expect(modelFor("audit", {})).toBe("claude-haiku-5-5");
+  });
+  it("bot recebe oportunidades e fatos da análise e o prompt manda focar no serviço recomendado", async () => {
+    const { analysisExtras } = await import("@/lib/bot/rules");
+    const { botSystemPrompt } = await import("@/lib/bot/rules");
+    const t = analysisExtras({ opportunities: [{ service_name: "Site", reason: "não tem site" }], observed_facts: [{ fact: "Só Instagram" }] });
+    expect(t).toContain("Oportunidades vistas na análise:\n- Site: não tem site");
+    expect(t).toContain("Fatos observados (site/dados públicos):\n- Só Instagram");
+    expect(analysisExtras(null)).toBe("");
+    const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
+    expect(p).toContain("FOCO NO PRODUTO CERTO");
+  });
+  it("SDR escreve sobre o serviço recomendado, com pergunta ligada a ele", async () => {
+    const { SDR_SYSTEM } = await import("@/lib/sdr/sdr");
+    expect(SDR_SYSTEM).toContain("A mensagem é sobre o serviço recomendado para ESTA empresa");
+    expect(SDR_SYSTEM).not.toContain("Como vocês fazem hoje com quem chama fora do horário? Ou tem outro ponto");
   });
 });

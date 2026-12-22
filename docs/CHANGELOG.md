@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 22/12/2026 — Abordagem pelo produto certo + Gemini gratuito na análise/SDR (D-091)
+- `core.ts` (roteamento), `sdr.ts` (regras da abordagem), `rules.ts` (foco no produto, descoberta neutra, `analysisExtras`), `engine.ts` (contexto da análise para o bot).
+
 ## 22/12/2026 — Bot oferece demo do site na reunião (D-090)
 - Regra no prompt do bot quando o produto é site.
 

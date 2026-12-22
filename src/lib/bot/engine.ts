@@ -17,6 +17,7 @@ import {
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
+  analysisExtras,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -266,14 +267,14 @@ export async function processConversation(db: Db, conversationId: string, extern
   const [{ data: history }, { data: company }, { data: audit }, { data: services }, { data: agenda }, { data: meeting }] = await Promise.all([
     db.from("conversation_messages").select("direction, kind, content, sent_by").eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(20),
     conv.company_id ? db.from("companies").select("id, name, segment, city").eq("id", conv.company_id).maybeSingle() : Promise.resolve({ data: null }),
-    conv.company_id ? db.from("audits").select("summary, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    conv.company_id ? db.from("audits").select("summary, observed_facts, opportunities, recommended:services!audits_recommended_service_id_fkey(name)").eq("company_id", conv.company_id).order("version", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
     db.from("services").select("id, name, description, problems_solved, benefits, price_min, price_max, monthly_min, monthly_max").eq("active", true).order("name"),
     db.from("agenda_settings").select("meeting_minutes").eq("id", true).maybeSingle(),
     conv.meeting_id ? db.from("meetings").select("starts_at, status, meet_link").eq("id", conv.meeting_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const minutes = agenda?.meeting_minutes ?? 30;
   const companyText = company
-    ? `${company.name}${company.segment ? ` · ${company.segment}` : ""}${company.city ? ` · ${company.city}` : ""}\nAnálise interna: ${audit?.summary ?? "—"}\nServiço recomendado: ${(audit?.recommended as { name?: string } | null)?.name ?? "—"}`
+    ? `${company.name}${company.segment ? ` · ${company.segment}` : ""}${company.city ? ` · ${company.city}` : ""}\nAnálise interna: ${audit?.summary ?? "—"}\nServiço recomendado: ${(audit?.recommended as { name?: string } | null)?.name ?? "—"}${analysisExtras(audit)}`
     : "Contato sem cadastro no CRM (não sabemos qual empresa é; pergunte com naturalidade).";
   const catalog = (services ?? []).map((x) => `- ${x.name}: ${(x.description ?? "").slice(0, 200)}${x.problems_solved ? ` Resolve: ${x.problems_solved.slice(0, 160)}` : ""}${x.benefits ? ` Benefícios: ${x.benefits.slice(0, 160)}` : ""}`).join("\n");
   const offeredIso = Array.isArray(conv.offered_slots) ? (conv.offered_slots as string[]) : [];

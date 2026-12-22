@@ -425,7 +425,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     ai.runAi.mockResolvedValue(reply({ action: "offer_meeting", reply: "Depende do escopo. Vou te mandar os horários livres.", asked_price: true, interest: "high" }));
     const r = await inbound(db, "M1");
     expect((await processConversation(db, r.conversation_id!, "M1")).status).toBe("replied");
-    expect(texts()).toEqual(["Antes de falarmos de horário, me conta: hoje, como funciona o atendimento de vocês pelo WhatsApp?"]);
+    expect(texts()).toEqual(["Antes de falarmos de horário, me conta um pouco: hoje, como funciona essa parte aí com vocês?"]);
     expect(f.rows("conversations")[0].offered_slots ?? null).toBeNull();
     expect(f.rows("tasks")).toHaveLength(0); // preço não chama humano
   });
@@ -576,7 +576,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 1, reply: "Perfeito!" }));
     r = await inbound(db, "M4");
     expect((await processConversation(db, r.conversation_id!, "M4")).status).toBe("booked");
-    expect(String(f.rows("meetings")[0].notes)).toContain("O que o cliente contou:\n- Atendimento hoje: recepcionista responde o WhatsApp");
+    expect(String(f.rows("meetings")[0].notes)).toContain("O que o cliente contou:\n- Como funciona hoje: recepcionista responde o WhatsApp");
     expect(String(f.rows("meetings")[0].notes)).toContain("- Impacto: pacientes vão para a concorrência");
     expect(String((gcal.createMeetEvent.mock.calls[0][0] as { description: string }).description)).toContain("- Volume: uns 40 por dia");
     expect(uaz.sendText.mock.calls.some((c) => c[0] === OWNER && String(c[1]).includes("- Dor principal: perde quem chama à noite"))).toBe(true);

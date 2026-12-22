@@ -138,3 +138,6 @@
 
 ### 22/12/2026 — D-090 demo de site
 - Unit: prompt contém a promessa de demo do site restrita a quando o assunto é site. 540/540. `npm run check` OK.
+
+### 22/12/2026 — D-091 produto certo
+- Unit: roteamento Gemini com/sem chave e override; `analysisExtras`; prompt do bot com FOCO NO PRODUTO CERTO; SDR sem o exemplo fixo de fora do horário. 543/543. `npm run check` OK.

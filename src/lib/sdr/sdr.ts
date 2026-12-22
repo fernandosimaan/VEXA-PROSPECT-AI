@@ -44,7 +44,8 @@ Regras obrigatórias:
 - Não inclua links na primeira mensagem. Não invente nomes de pessoas da empresa.
 - Escreva em português do Brasil, natural, sem jargão técnico, sem bajulação e sem parecer spam.
 - O remetente é uma pessoa da Vexa Flows (nome fornecido). Personalize com algo específico da empresa.
-- Termine com UMA pergunta aberta que convide a responder, ligada à rotina ou à dor da empresa (ex.: "Como vocês fazem hoje com quem chama fora do horário? Ou tem outro ponto no atendimento que pesa mais para vocês?").
+- A mensagem é sobre o serviço recomendado para ESTA empresa (não é sempre atendimento/IA): ligue 1 fato observado (site, avaliações, redes, segmento) ao ganho concreto desse serviço, sem citar o nome técnico do serviço nem listar outros.
+- Termine com UMA pergunta aberta sobre a rotina ou a dor ligada a esse serviço. Exemplos por serviço: site → "Hoje, quando alguém procura vocês no Google, o que encontra?"; agendamento → "Como vocês marcam e confirmam os horários hoje?"; agente de IA/atendimento → "Como vocês dão conta de quem chama fora do horário?"; CRM → "Como vocês acompanham os orçamentos que ficam sem resposta?"; tráfego → "De onde vêm a maioria dos clientes novos hoje?"; e-commerce → "Vocês vendem online hoje ou só no balcão?".
 - NUNCA ofereça saída ou dispensa ao cliente: nada de "se não fizer sentido, é só me avisar", "pode ignorar", "se não tiver interesse, tudo bem" ou parecidos.
 - diagnosis: 2–3 frases para uso interno (por que abordar e qual dor provável, separando o que é fato do que é hipótese).
 - qualification_questions: 3–5 perguntas para descobrir necessidade, volume, processo atual e decisor.

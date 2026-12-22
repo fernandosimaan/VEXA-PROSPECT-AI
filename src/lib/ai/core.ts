@@ -73,15 +73,21 @@ const DEFAULT_MODEL: Record<AiTask, string> = {
 
 type Env = Record<string, string | undefined>;
 
+/** Tarefas que usam o Gemini (plano gratuito) quando há GEMINI_API_KEY (D-091). */
+const GEMINI_FIRST: AiTask[] = ["bot_reply", "audit", "lead_score", "sdr_draft"];
+
 export function providerFor(task: AiTask, env: Env): ProviderId {
-  const fallback = task === "bot_reply" ? "google" : (env.AI_PROVIDER ?? "anthropic");
+  const gemini = task === "bot_reply" || (GEMINI_FIRST.includes(task) && !!env.GEMINI_API_KEY?.trim());
+  const fallback = gemini ? "google" : (env.AI_PROVIDER ?? "anthropic");
   const v = (env[`AI_PROVIDER_${task.toUpperCase()}`] ?? fallback).trim();
   return v === "openai" || v === "google" ? v : "anthropic";
 }
 
 export function modelFor(task: AiTask, env: Env): string {
-  if (task === "bot_reply" && env.GEMINI_MODEL?.trim()) return env.GEMINI_MODEL.trim();
-  return (env[`AI_MODEL_${task.toUpperCase()}`] ?? "").trim() || DEFAULT_MODEL[task];
+  const own = (env[`AI_MODEL_${task.toUpperCase()}`] ?? "").trim();
+  if (own) return own;
+  if (providerFor(task, env) === "google") return env.GEMINI_MODEL?.trim() || DEFAULT_MODEL.bot_reply;
+  return DEFAULT_MODEL[task];
 }
 
 export function positiveNumber(v: string | undefined, fallback: number): number {

@@ -244,3 +244,10 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 
 ## D-090 — Demo de site na reunião (22/12/2026)
 - Quando o produto que faz sentido é site (cliente sem site, site fraco ou interesse em site), o bot usa como atrativo do convite: "na reunião a gente já te mostra uma demo de como o site de vocês ficaria". No máximo 1 vez por conversa; não promete demo para outros produtos.
+
+## D-091 — Abordagem pelo produto certo, com IA gratuita (22/12/2026)
+- Análise com IA, nota do lead e abordagem do SDR passam a usar o Gemini (plano gratuito) quando há `GEMINI_API_KEY`, como o bot. Para voltar uma tarefa ao Claude: `AI_PROVIDER_<TAREFA>=anthropic`. Sem chave do Gemini, nada muda.
+- A análise (site + dados da empresa) já escolhe o serviço recomendado e as oportunidades; agora a abordagem e o bot giram em torno desse serviço, não mais sempre em "mensagens fora do horário":
+  - SDR: liga 1 fato observado ao ganho do serviço recomendado; pergunta final ligada a esse serviço (exemplos por serviço).
+  - Bot: recebe oportunidades e até 4 fatos observados da análise; regra "FOCO NO PRODUTO CERTO"; campos da descoberta com rótulos neutros ("Como funciona hoje", volume genérico); textos de reserva sem citar atendimento.
+- Atenção: no plano gratuito do Gemini, o Google pode usar os dados enviados para melhorar os produtos dele; vão só dados públicos da empresa e a conversa (como já ocorria no bot). Limite de requisições por minuto do plano gratuito: lotes grandes de análise podem precisar de nova tentativa.

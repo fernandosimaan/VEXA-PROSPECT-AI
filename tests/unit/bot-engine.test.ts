@@ -733,11 +733,32 @@ describe("retomada quando o cliente para de responder", () => {
     }
     expect(uaz.sendText).not.toHaveBeenCalled();
   });
-  it("esgotou as tentativas e passou o prazo: encerra sem mandar mensagem", async () => {
-    const { f, db } = setup({ conversations: [conv({ followup_count: 2, last_outbound_at: ago(190) })] });
-    expect(await followupTick(db, NOW)).toMatchObject({ status: "skipped", closed: 1 });
-    expect(f.rows("conversations")[0].status).toBe("closed");
+  it("esgotou as tentativas: não encerra de vez — agenda novo contato 1 mês depois; sem resposta a ele, encerra (D-100)", async () => {
+    const { f, db } = setup({ companies: [{ id: "co", name: "Clínica" }], conversations: [conv({ company_id: "co", followup_count: 2, last_outbound_at: ago(190) })] });
+    expect(await followupTick(db, NOW)).toMatchObject({ status: "skipped", closed: 0 });
     expect(uaz.sendText).not.toHaveBeenCalled();
+    const c = f.rows("conversations")[0];
+    expect(c).toMatchObject({ status: "bot", followup_count: 0, resume_note: "Sem resposta às retomadas" });
+    expect(c.resume_at).toBe(new Date("2027-01-20T09:30:00-03:00").toISOString()); // 21/12 + 30 dias = 20/01 (quarta), 09:30
+    expect(f.rows("interactions")[0]).toMatchObject({ company_id: "co", direction: "internal" });
+    // durante o mês: nada
+    expect((await followupTick(db, new Date("2027-01-05T10:07:00-03:00"))).status).toBe("skipped");
+    // na data: mensagem leve com prompt próprio
+    ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Muitas clínicas estão automatizando a confirmação de consultas no início do ano. Seria ruim reservar um horário?" }, logId: "L9" });
+    expect(await followupTick(db, new Date("2027-01-20T09:37:00-03:00"))).toMatchObject({ status: "sent" });
+    expect(String(ai.runAi.mock.calls.at(-1)![0].system)).toContain("Faz cerca de um mês desde o último contato");
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, followup_count: 2 });
+    f.rows("conversations")[0].last_outbound_at = "2027-01-20T12:37:00Z"; // relógio do teste é fixo; no real o envio grava agora
+    // sem resposta: sem retomadas normais e, 5 dias úteis depois, encerra de vez (não agenda outro mês)
+    expect((await followupTick(db, new Date("2027-01-22T10:07:00-03:00"))).status).toBe("skipped");
+    expect(uaz.sendText).toHaveBeenCalledTimes(1);
+    expect(await followupTick(db, new Date("2027-01-27T10:07:00-03:00"))).toMatchObject({ closed: 1 });
+    expect(f.rows("conversations")[0].status).toBe("closed");
+  });
+  it("com reunião já marcada na conversa, encerra direto (o acompanhamento é da equipe)", async () => {
+    const { f, db } = setup({ meetings: [{ id: "m1", status: "done", starts_at: "2026-12-10T12:00:00Z" }], conversations: [conv({ meeting_id: "m1", followup_count: 2, last_outbound_at: ago(190) })] });
+    expect(await followupTick(db, NOW)).toMatchObject({ closed: 1 });
+    expect(f.rows("conversations")[0]).toMatchObject({ status: "closed" });
   });
   it("horários oferecidos que venceram são descartados na retomada", async () => {
     const { f, db } = setup({ conversations: [conv({ offered_slots: ["2026-12-18T12:00:00.000Z", "2026-12-28T12:00:00.000Z"] })] });
@@ -1110,6 +1131,15 @@ describe("objeção de momento e retomada combinada", () => {
     expect((await processConversation(db, r.conversation_id!, "A3")).status).toBe("replied");
     expect(String(ai.runAi.mock.calls[1][0].system)).not.toContain("parece RESPOSTA AUTOMÁTICA");
     expect(f.rows("conversation_messages").filter((m) => m.direction === "inbound")).toHaveLength(3);
+  });
+
+  it("cliente responde durante o mês de espera: o novo contato agendado cai e a conversa segue normal", async () => {
+    const { f, db } = sales({ conversations: [{ id: "cv", phone: "5561988887777", status: "bot", company_id: "b", resume_at: "2027-01-20T12:30:00.000Z", resume_note: "Sem resposta às retomadas" }] });
+    ai.runAi.mockResolvedValueOnce(reply({ reply: "Que bom te ver por aqui!" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    expect(String(ai.runAi.mock.calls[0][0].system)).not.toContain("Retomada JÁ combinada");
+    expect(f.rows("conversations")[0]).toMatchObject({ resume_at: null, resume_note: null });
   });
 
   // negativa definitiva: 1 contato leve em 3 semanas (D-094)

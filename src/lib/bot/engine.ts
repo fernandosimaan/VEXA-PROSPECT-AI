@@ -19,6 +19,7 @@ import {
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
   analysisExtras, isAutoReply, questionStreak, isNotOnWhatsApp, isNoWhatsAppRejection, NO_WHATSAPP_REASON,
   NO_INTEREST_FAREWELL, NO_INTEREST_FALLBACK, NO_INTEREST_NOTE, isNoInterestNote, noInterestResumeAt, FOLLOWUP_DELAYS,
+  NO_REPLY_FALLBACK, NO_REPLY_NOTE, isNoReplyNote, isDormantNote, noReplyResumeAt,
 } from "@/lib/bot/rules";
 
 type Db = SupabaseClient<Database>;
@@ -330,7 +331,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         discovery: mergeDiscovery(conv.discovery),
         autoReply,
         questionStreak: questionStreak(history ?? []),
-        resume: conv.resume_at && !isNoInterestNote(conv.resume_note) ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
+        resume: conv.resume_at && !isDormantNote(conv.resume_note) ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,
       }),
@@ -378,7 +379,8 @@ export async function processConversation(db: Db, conversationId: string, extern
     summary: r.summary || conv.summary, interest: r.interest, discovery: known,
     // marcar, transferir ou encerrar cancela a retomada combinada; conversa normal mantém
     // o contato leve pós-"não" (D-094) cai assim que o cliente volta a conversar
-    ...(conv.resume_at && (isNoInterestNote(conv.resume_note) || (r.action !== "none" && r.action !== "later")) ? { resume_at: null, resume_note: null } : {}),
+    // cliente voltou a falar: o contato agendado pós-"não"/pós-silêncio cai (D-094/D-100) e o ciclo recomeça
+    ...(isDormantNote(conv.resume_note) || (conv.resume_at && r.action !== "none" && r.action !== "later") ? { resume_at: null, resume_note: null } : {}),
   };
 
   try {
@@ -742,13 +744,15 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
     }
     // depois do contato leve pós-"não", nenhuma retomada normal: sem resposta, encerra (followupPlan → close)
     const noInterest = isNoInterestNote(c.resume_note);
-    const { data: claimed } = await db.from("conversations").update({ resume_at: null, followup_count: noInterest ? FOLLOWUP_DELAYS.engaged.length : 0, last_followup_at: now.toISOString() })
+    const noReply = isNoReplyNote(c.resume_note); // novo contato 1 mês depois do silêncio (D-100): também sem retomadas normais
+    const fallback = noInterest ? NO_INTEREST_FALLBACK : noReply ? NO_REPLY_FALLBACK : RESUME_FALLBACK;
+    const { data: claimed } = await db.from("conversations").update({ resume_at: null, followup_count: noInterest || noReply ? FOLLOWUP_DELAYS.engaged.length : 0, last_followup_at: now.toISOString() })
       .eq("id", c.id).eq("resume_at", c.resume_at!).eq("status", "bot").select("id");
     if (!claimed?.length) continue;
 
     const { data: history } = await db.from("conversation_messages").select("direction, kind, content, sent_by")
       .eq("conversation_id", c.id).order("created_at", { ascending: false }).limit(12);
-    let text = noInterest ? NO_INTEREST_FALLBACK : RESUME_FALLBACK;
+    let text = fallback;
     let logId: string | null = null;
     try {
       const ai = await runAi({
@@ -759,7 +763,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
         maxTokens: 300, companyId: c.company_id,
       }, db);
       const g = leakGuard(ai.data.reply, partnerPhones(s));
-      text = g.blocked ? (noInterest ? NO_INTEREST_FALLBACK : RESUME_FALLBACK) : stripExitPhrases(ai.data.reply).slice(0, 400);
+      text = g.blocked ? fallback : stripExitPhrases(ai.data.reply).slice(0, 400);
       logId = ai.logId;
     } catch { /* usa a mensagem padrão */ }
 
@@ -776,7 +780,7 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
 
   // 2) cliente parou de responder (conversas sem retomada combinada pendente)
   const { data: convs } = await db.from("conversations")
-    .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at, resume_at")
+    .select("id, phone, status, company_id, meeting_id, last_inbound_at, last_outbound_at, followup_count, offered_slots, offered_at, resume_at, resume_note")
     .eq("status", "bot").is("resume_at", null).not("last_outbound_at", "is", null).order("last_outbound_at").limit(100);
 
   let closed = 0;
@@ -784,6 +788,20 @@ export async function followupTick(db: Db, now = new Date()): Promise<FollowupRe
     const plan = followupPlan(c, now);
     if (plan.kind === "wait" || plan.kind === "resume") continue;
     if (plan.kind === "close") {
+      // 1ª vez sem resposta às retomadas: não encerra de vez — novo contato 1 mês depois (D-100).
+      // Encerra de vez: depois desse novo contato, depois do "não" (D-094) ou se já houve reunião.
+      if (!c.meeting_id && !isDormantNote(c.resume_note)) {
+        const at = noReplyResumeAt(now);
+        const { data: parked } = await db.from("conversations").update({
+          followup_count: 0, offered_slots: null, offered_at: null, resume_at: at.toISOString(), resume_note: NO_REPLY_NOTE,
+          summary: `Sem resposta às retomadas: novo contato em ${formatSlot(at).split(" às ")[0]}.`,
+        }).eq("id", c.id).eq("status", "bot").is("resume_at", null).select("id");
+        if (parked?.length && c.company_id) {
+          await db.from("interactions").insert({ company_id: c.company_id, channel: "whatsapp", type: "note", direction: "internal",
+            content: `Cliente não respondeu às retomadas. O bot fará um novo contato em ${formatSlot(at)}; sem resposta, a conversa encerra.` });
+        }
+        continue;
+      }
       await db.from("conversations").update({ status: "closed", offered_slots: null, summary: "Encerrada: cliente não respondeu às retomadas." }).eq("id", c.id).eq("status", "bot");
       closed++;
       continue;

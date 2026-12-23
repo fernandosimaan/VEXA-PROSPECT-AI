@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Novo contato 1 mês depois do silêncio (D-100)
+- `rules.ts` (`NO_REPLY_NOTE`, `noReplyResumeAt`, `isDormantNote`, prompt de reaproximação), `engine.ts` (encerramento vira agendamento na 1ª vez).
+
 ## 23/12/2026 — Retomadas em dias úteis e cota extra do dia (D-099)
 - `rules.ts` (`FOLLOWUP_DELAYS` em dias úteis, `addBusinessDays`, `limitToday`), `engine.ts`, `queries.ts`, `actions.ts` (`setExtraQuotaAction`), `settings-form.tsx` (`ExtraQuotaForm`), página Bot; migration `bot_extra_quota`.
 

@@ -48,8 +48,22 @@ export const NO_INTEREST_FALLBACK = "Oi! Tudo bem por aí? Passando só para dei
 
 /** Data do contato leve depois de um "não": 21 dias corridos, próximo dia útil às 09:30. */
 export function noInterestResumeAt(now: Date): Date {
+  return daysLaterBusinessMorning(now, NO_INTEREST_RESUME_DAYS);
+}
+function daysLaterBusinessMorning(now: Date, days: number): Date {
   const b = brasiliaDate(now);
-  return nextBusinessMoment(new Date(atBrasilia(b.y, b.m, b.d, 0).getTime() + NO_INTEREST_RESUME_DAYS * 86_400_000));
+  return nextBusinessMoment(new Date(atBrasilia(b.y, b.m, b.d, 0).getTime() + days * 86_400_000));
+}
+
+// ---------- sem resposta às retomadas: novo contato 1 mês depois do encerramento (D-100) ----------
+export const NO_REPLY_RECONTACT_DAYS = 30;
+export const NO_REPLY_NOTE = "Sem resposta às retomadas";
+export const isNoReplyNote = (note: string | null | undefined) => (note ?? "").startsWith(NO_REPLY_NOTE);
+/** Conversa "adormecida" (pós-"não" ou pós-silêncio): o contato agendado é único, sem retomadas normais depois. */
+export const isDormantNote = (note: string | null | undefined) => isNoInterestNote(note) || isNoReplyNote(note);
+export const NO_REPLY_FALLBACK = "Oi! Tudo bem por aí? Passando para retomar nosso contato: num diagnóstico gratuito de 30 min a nossa equipe mostra onde dá para ganhar tempo e vender mais aí. Seria ruim reservar um horário?";
+export function noReplyResumeAt(now: Date): Date {
+  return daysLaterBusinessMorning(now, NO_REPLY_RECONTACT_DAYS);
 }
 
 export function resumeMoment(pref: string | null | undefined, now: Date): Date {
@@ -546,6 +560,17 @@ Responda APENAS um JSON: {"reply": string}.`;
 export const RESUME_FALLBACK = "Oi! Tudo bem? Como combinamos, estou passando para retomarmos nossa conversa. Qual dia desta semana fica melhor para o seu diagnóstico gratuito de 30 min?";
 
 export function resumePrompt(opts: { note: string; today: string }) {
+  if (isNoReplyNote(opts.note)) {
+    return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. Hoje é ${opts.today}.
+Faz cerca de um mês desde o último contato e o cliente não respondeu às mensagens anteriores (${opts.note}).
+Escreva UMA mensagem leve de reaproximação, em português do Brasil, natural e cordial:
+- Fale como alguém da equipe da Vexa Flows: não diga que é IA, não invente nome de pessoa e não afirme ser humano.
+- 1 a 2 frases curtas, no máximo ~260 caracteres. Sem markdown, sem listas, no máximo 1 emoji.
+- NÃO diga que ele não respondeu, NÃO cobre resposta, NÃO diga "como combinamos" e NÃO repita mensagens anteriores.
+- Traga 1 ideia útil e concreta ligada ao negócio dele (da conversa ou do segmento), sem inventar fatos, e termine com um convite leve para o diagnóstico gratuito de 30 min (ex.: "Seria ruim reservar um horário?").
+- NUNCA ofereça saída ("se não fizer sentido", "pode ignorar"). Não fale preço. Não escreva datas nem horários.
+Responda APENAS um JSON: {"reply": string}.`;
+  }
   if (isNoInterestNote(opts.note)) {
     return `Você é o assistente virtual (IA) da Vexa Flows no WhatsApp. Hoje é ${opts.today}.
 Há cerca de 3 semanas o cliente disse que não tinha interesse e a conversa parou ali (${opts.note}).

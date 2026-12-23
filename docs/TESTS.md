@@ -165,3 +165,6 @@
 
 ### 23/12/2026 — D-099 retomadas e cota
 - Unit: ritmo frio 3/+5 e engajado 2/+4 dias úteis, encerra +5; pula fim de semana e 24–25/12; fallback frio muda na 2ª; cota extra soma só no dia (máx. 30) e libera envio além do aquecimento. Testes de rotina ajustados às novas datas. 564/564. `npm run check` OK. Migration aplicada no remoto.
+
+### 23/12/2026 — D-100 novo contato em 1 mês
+- Unit: esgotou as retomadas → agenda 20/01 09:30 com nota; nada durante o mês; na data manda com prompt próprio; sem resposta encerra de vez em 5 dias úteis; com reunião encerra direto; cliente que escreve antes cancela o agendamento. 566/566. `npm run check` OK.

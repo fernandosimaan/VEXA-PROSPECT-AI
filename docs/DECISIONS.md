@@ -293,3 +293,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Retomada no dia seguinte era cedo demais. Pesquisas de prospecção (Instantly/Belkins, lemlist, MailReach) apontam ~3 dias antes da 1ª retomada e espaçamento crescente; no WhatsApp, que é mais pessoal, usamos o lado conservador.
 - Novo ritmo (dias úteis, mesma hora, sem fim de semana e sem feriados/dias sem envio): quem nunca respondeu → 3 e +5 dias úteis (2 retomadas); quem respondeu e sumiu → 2 e +4; sem resposta, encerra 5 dias úteis após a última. `addBusinessDays` em `rules.ts`.
 - Cota extra só hoje: `bot_settings.extra_quota` (0–30) + `extra_quota_on`; soma ao limite do aquecimento/configurado só no dia marcado (envio automático e aviso do envio pelo CRM). Formulário "Cota extra só hoje" no card Situação (admin), com alerta de risco de bloqueio.
+
+## D-100 — Novo contato 1 mês depois do encerramento por silêncio (23/12/2026)
+- Quando o cliente não responde às retomadas, a conversa não é encerrada de vez: fica com o bot com `resume_at` = 30 dias depois (próximo dia útil, 09:30) e `resume_note` "Sem resposta às retomadas", com nota na empresa.
+- Na data, mensagem leve com prompt próprio (não cobra resposta, 1 ideia útil + convite para o diagnóstico). Depois dela, sem retomadas normais; sem resposta, encerra de vez 5 dias úteis depois (não agenda outro mês).
+- Não vale para quem disse "não" (D-094, já tem o contato de 3 semanas), para conversas com reunião marcada (acompanhamento da equipe), opt-out e "não contatar". Se o cliente escrever antes, o contato agendado cai e o ciclo recomeça.

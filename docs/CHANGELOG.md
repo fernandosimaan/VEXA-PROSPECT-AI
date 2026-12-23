@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Pivô para site com SEO + GEO e freio de interrogatório (D-097)
+- `rules.ts` (`questionStreak`, regras do pivô e da negativa), `engine.ts` (contagem no prompt), migration `site_seo_geo`.
+
 ## 22/12/2026 — Número sem WhatsApp não pausa os envios (D-096)
 - `rules.ts` (`isNotOnWhatsApp`, `isNoWhatsAppRejection`), `engine.ts` (seleção do lead, freio, tratamento do erro), `sdr/actions.ts` (rótulo compartilhado).
 

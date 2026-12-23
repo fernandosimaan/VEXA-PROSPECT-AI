@@ -441,3 +441,26 @@ describe("abertura dando antes de pedir (D-095)", () => {
     expect(botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, autoReply: true })).toContain("parece RESPOSTA AUTOMÁTICA");
   });
 });
+
+describe("pivô para site com SEO + GEO e freio de interrogatório (D-097)", () => {
+  it("conta respostas seguidas do bot que terminam em pergunta (resposta em 2 partes conta 1)", async () => {
+    const { questionStreak } = await import("@/lib/bot/rules");
+    const h = (rows: [string, string, string?][]) => rows.map(([direction, content, sent_by]) => ({ direction, content, sent_by: sent_by ?? (direction === "outbound" ? "bot" : null) }));
+    // mais nova primeiro
+    expect(questionStreak(h([["inbound", "Já temos"], ["outbound", "O que mudaria se tivessem um sistema?"], ["inbound", "planilhas"], ["outbound", "Como acompanham o histórico?"], ["outbound", "Ter planilhas ajuda."], ["inbound", "aguarda"], ["outbound", "O que acontece com esses contatos? 🙂"], ["inbound", "oi"], ["outbound", "Oi! Vi o site de vocês."]]))).toBe(3);
+    expect(questionStreak(h([["inbound", "ok"], ["outbound", "Faz sentido, valeu!"], ["inbound", "x"], ["outbound", "Como?"]]))).toBe(0);
+    expect(questionStreak(h([["inbound", "ok"], ["outbound", "Como?"], ["outbound", "Oi, aqui é a equipe", "human"], ["outbound", "Qual?"]]))).toBe(1);
+    expect(questionStreak([])).toBe(0);
+  });
+  it("prompt: pivô para site (SEO + GEO, franquia), 'já temos' não é negativa definitiva antes do pivô, bloco de interrogatório a partir de 2", async () => {
+    const { botSystemPrompt } = await import("@/lib/bot/rules");
+    const base = { catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 };
+    const p = botSystemPrompt(base);
+    expect(p).toContain("PIVÔ PARA SITE (SEO + GEO)");
+    expect(p).toContain("página própria da unidade");
+    expect(p).toContain("NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELE serviço");
+    expect(p).not.toContain("perguntas seguidas\n");
+    expect(botSystemPrompt({ ...base, questionStreak: 1 })).not.toContain("## Você já fez");
+    expect(botSystemPrompt({ ...base, questionStreak: 3 })).toContain("## Você já fez 3 perguntas seguidas");
+  });
+});

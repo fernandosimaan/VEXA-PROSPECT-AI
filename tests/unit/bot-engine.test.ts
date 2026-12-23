@@ -237,6 +237,17 @@ describe("resposta do bot", () => {
     expect(prompt).toContain("Negativa definitiva");
     expect(prompt).toContain("fico à disposição por aqui");
   });
+  it("depois de 2 respostas seguidas com pergunta, o prompt manda entregar algo/pivotar (D-097)", async () => {
+    const { db } = setup({ conversations: [{ id: "cv1", phone: "5561988887777", status: "bot" }], conversation_messages: [
+      { conversation_id: "cv1", direction: "outbound", sent_by: "bot", content: "Como vocês atendem hoje?", created_at: "2026-12-18T12:00:00Z", processed: true },
+      { conversation_id: "cv1", direction: "inbound", content: "por ordem de chegada", created_at: "2026-12-18T12:01:00Z", processed: true },
+      { conversation_id: "cv1", direction: "outbound", sent_by: "bot", content: "E fora do horário, o que acontece?", created_at: "2026-12-18T12:02:00Z", processed: true },
+    ] });
+    ai.runAi.mockResolvedValue(reply({ reply: "Entendi!" }));
+    const r = await inbound(db, "M1");
+    await processConversation(db, r.conversation_id!, "M1");
+    expect(String(ai.runAi.mock.calls[0][0].system)).toContain("## Você já fez 2 perguntas seguidas");
+  });
   it("despedida com reunião marcada continua encerrando", async () => {
     const { f, db } = setup({ meetings: [{ id: "m1", status: "scheduled", starts_at: "2099-01-01T12:00:00Z" }], conversations: [{ id: "cv1", phone: "5561988887777", status: "bot", meeting_id: "m1" }] });
     ai.runAi.mockResolvedValue(reply({ action: "close", interest: "high", reply: "Até lá!" }));

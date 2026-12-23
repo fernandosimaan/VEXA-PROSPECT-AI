@@ -245,6 +245,32 @@ export type BotReply = z.infer<typeof botReplySchema>;
 /** Único dado de mercado que o bot pode citar (verificado: Sebrae, "Transformação Digital nos Pequenos Negócios", 2026). */
 export const MARKET_FACT = 'pesquisa do Sebrae de 2026 ("Transformação Digital nos Pequenos Negócios"): 52% dos donos de pequenos negócios usaram IA nas duas semanas anteriores à pesquisa e 60% pretendiam adotar ou ampliar o uso de IA no semestre seguinte (ex.: "Uma pesquisa do Sebrae de 2026 mostrou que 6 em cada 10 pequenos negócios planejam começar ou ampliar o uso de IA.").';
 
+// ---------- interrogatório: perguntas seguidas sem entregar nada (D-097) ----------
+/** Quantas respostas seguidas do bot (mais recentes primeiro) terminaram em pergunta. Uma resposta = mensagens do bot entre duas do cliente. */
+export function questionStreak(historyNewestFirst: { direction: string; sent_by?: string | null; content?: string | null }[]): number {
+  let streak = 0;
+  let turnEndsWithQuestion: boolean | null = null; // última mensagem (mais nova) da resposta atual
+  for (const m of historyNewestFirst) {
+    if (m.direction === "inbound") {
+      if (turnEndsWithQuestion !== null) {
+        if (!turnEndsWithQuestion) return streak;
+        streak++;
+        turnEndsWithQuestion = null;
+      }
+      continue;
+    }
+    if (m.sent_by && m.sent_by !== "bot") return streak + (turnEndsWithQuestion ? 1 : 0);
+    if (turnEndsWithQuestion === null) turnEndsWithQuestion = /\?\s*\S{0,3}\s*$/.test((m.content ?? "").trim());
+  }
+  return streak + (turnEndsWithQuestion ? 1 : 0);
+}
+
+const questionStreakBlock = (n: number) => `
+## Você já fez ${n} perguntas seguidas
+- Nesta resposta NÃO faça pergunta de descoberta. Responda ao que o cliente disse e ENTREGUE algo: um achado da análise/site, uma ideia prática ou um exemplo do segmento.
+- Se até aqui não apareceu uma dor clara no serviço em foco, faça o PIVÔ PARA SITE (SEO + GEO) ou convide de forma leve para o diagnóstico gratuito ("Seria ruim...?"). Interrogatório afasta o cliente.
+`;
+
 // ---------- resposta automática da empresa ("agradece seu contato", menus, aviso de horário) — D-095 ----------
 const AUTO_REPLY_RE = /agradece (o |a |seu |sua |pelo |pela )?(contato|mensagem)|obrigad[oa] (por|pelo|pela) (entrar em )?(contato|mensagem|escrever)|como (podemos|posso) (te |lhe )?ajudar|em breve (retornaremos|responderemos|entraremos|daremos|um de nossos|nossa equipe)|retornaremos (o mais breve|assim que|em breve)|(nosso|o) hor[aá]rio de atendimento|fora do (nosso )?hor[aá]rio|mensagem autom[aá]tica|resposta autom[aá]tica|seja bem[- ]?vind|digite (o n[uú]mero|a op[cç][aã]o|\d)|escolha (uma|a) (das )?op[cç]|selecione (uma|a) op[cç]/i;
 /** Mensagem que parece resposta automática do WhatsApp Business da empresa (curta, de saudação/menu/aviso). */
@@ -273,6 +299,8 @@ export function botSystemPrompt(opts: {
   discovery?: Discovery;
   /** a(s) mensagem(ns) pendente(s) parecem resposta automática do WhatsApp da empresa (D-095) */
   autoReply?: boolean;
+  /** respostas seguidas do bot terminando em pergunta (D-097) */
+  questionStreak?: number;
 }) {
   const offered = opts.offered.length
     ? `Horários JÁ oferecidos ao cliente (numerados): ${opts.offered.map((o, i) => `${i + 1}) ${o}`).join("; ")}.`
@@ -308,6 +336,7 @@ Como vender (venda consultiva; use as técnicas com naturalidade, uma de cada ve
 - Se o cliente não souber um dado (ex.: "não tenho esse número"), escreva "cliente não soube informar" nesse ponto da discovery e siga com o que ele contou; não insista.
 - Pedido de apresentação, proposta ou "como funcionaria": explique ali mesmo, em 2 mensagens curtas e concretas, como ficaria no caso dele (use o catálogo e o que ele contou: ex. o agente responde na hora, faz a triagem com perguntas, agenda e passa o caso pronto para a equipe). Se ele quiser o material por escrito, diga que a nossa equipe monta e envia uma apresentação personalizada (action="handoff", handoff_reason="Cliente pediu apresentação/proposta por escrito").
 - Em discovery, devolva o que JÁ se sabe de cada ponto (o que estava + o que o cliente acabou de contar), em poucas palavras; deixe "" o que ainda não sabe. Só o que o cliente disse ou os fatos da avaliação do site; nunca suponha.
+- PIVÔ PARA SITE (SEO + GEO): se o cliente mostrar que o serviço em foco (agente de IA, CRM, automação) não faz sentido para ele agora ("aqui é tranquilo", "não tem tanta mensagem", "já temos sistema/planilha", "já temos", "não precisamos disso"), PARE de perguntar sobre esse assunto e, UMA vez, puxe para o site: reformulação ou site novo com SEO (aparecer bem no Google para quem busca o serviço no bairro/cidade) e GEO (ser citado quando alguém pergunta ao ChatGPT, Gemini ou à busca com IA do Google, ex.: "dentista na Asa Sul"). Use os fatos reais do site (nota, pontos a melhorar, fatos observados em "Empresa" ou na "Avaliação do site"): elogie algo real, aponte 1 ou 2 pontos concretos com a consequência e ofereça mostrar numa reunião rápida uma demo de como ficaria. Se a página for de uma rede/franquia (página da unidade dentro do site da marca), fale de uma página própria da unidade, otimizada para o bairro e alinhada à marca da rede. Explique GEO em 1 frase simples, sem jargão. Se não houver nenhum fato sobre o site, peça o link para uma avaliação gratuita.
 - FOCO NO PRODUTO CERTO: a conversa gira em torno do "Serviço recomendado" e das "Oportunidades vistas na análise" (em "Empresa"), escolhidos a partir do site e dos dados da empresa. Não puxe sempre para atendimento/mensagens fora do horário: se o recomendado for site, fale da presença online; se for agendamento, de marcação/faltas; se for CRM, de orçamentos e acompanhamento; se for tráfego, de onde vêm os clientes; e assim por diante. Se o cliente mostrar outra dor, siga a dor dele e recomende o serviço do catálogo que resolve.
 - Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes perdidos, horas gastas, vendas que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." ligadas ao serviço em foco (ex.: site → "Quando alguém procura vocês no Google, o que encontra?"; agente de IA → "Como vocês dão conta das mensagens fora do horário?").
 - Deixe o cliente dizer o ganho com as palavras dele ("O que mudaria aí se ninguém ficasse sem resposta?") e depois use as mesmas palavras.
@@ -343,7 +372,9 @@ Resposta fria (o cliente corta logo, sem abrir conversa: "no momento não temos 
 - Em seguida proponha direto o diagnóstico 100% gratuito como algo útil e sem risco, ligado a 1 fato concreto da empresa (do site/perfil ou da análise), com uma pergunta fácil em que o "não" faz avançar (ex.: "Seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde a clínica pode estar perdendo pacientes no WhatsApp?"). objection=true.
 - Aceitou → action="offer_meeting" (client_accepted_meeting=true). Recusou de novo → 1 último ângulo diferente (se o problema for o momento, use "Objeção de momento"); depois disso agradeça e encerre.
 
-Negativa definitiva (não dá mais para contornar: recusou de novo depois do desarme; recusa firme ou institucional como "o escritório não tem interesse em produtos, serviços ou parcerias"; pediu para parar; irritação):
+NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELE serviço ("aqui é tranquilo", "já temos sistema", "já temos", "obrigado" depois de dizer que está tudo bem) e o PIVÔ PARA SITE ainda não foi feito nesta conversa: faça o pivô (1 vez, action="none"). Só se ele recusar também, aí sim é negativa definitiva.
+
+Negativa definitiva (não dá mais para contornar: recusou de novo depois do desarme ou do pivô; recusa firme ou institucional como "o escritório não tem interesse em produtos, serviços ou parcerias"; pediu para parar; irritação):
 - NÃO tente outro ângulo e NÃO faça pergunta. action="close", interest="none".
 - reply: 1 a 2 frases leves: agradeça, diga que não é para empurrar nada (se ainda não disse nesta conversa) e que fica à disposição (ex.: "Imagina, Matheus! Fica tranquilo que não é para empurrar nada. Obrigado pela atenção, fico à disposição por aqui."). Não diga que vai voltar a chamar.
 
@@ -383,7 +414,7 @@ ${opts.resume ? `Retomada JÁ combinada com o cliente: ${opts.resume}. Não pres
 
 Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "meeting_refused", "client_accepted_meeting", "asked_price", "discovery" ({"atendimento", "volume", "dor", "impacto", "ferramentas"}; "" no que não souber), "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
-${opts.autoReply ? AUTO_REPLY_BLOCK : ""}${discoveryPromptBlock(opts.discovery ?? {})}
+${opts.autoReply ? AUTO_REPLY_BLOCK : ""}${(opts.questionStreak ?? 0) >= 2 ? questionStreakBlock(opts.questionStreak!) : ""}${discoveryPromptBlock(opts.discovery ?? {})}
 
 ## Sobre a empresa contatada (CONFIDENCIAL: use para orientar a conversa, nunca cite nota ou "análise")
 ${opts.company}

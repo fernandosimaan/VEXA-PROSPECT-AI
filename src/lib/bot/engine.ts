@@ -17,7 +17,7 @@ import {
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
-  analysisExtras, isAutoReply, isNotOnWhatsApp, isNoWhatsAppRejection, NO_WHATSAPP_REASON,
+  analysisExtras, isAutoReply, questionStreak, isNotOnWhatsApp, isNoWhatsAppRejection, NO_WHATSAPP_REASON,
   NO_INTEREST_FAREWELL, NO_INTEREST_FALLBACK, NO_INTEREST_NOTE, isNoInterestNote, noInterestResumeAt, FOLLOWUP_DELAYS,
 } from "@/lib/bot/rules";
 
@@ -329,6 +329,7 @@ export async function processConversation(db: Db, conversationId: string, extern
         today: todayLabel(new Date()),
         discovery: mergeDiscovery(conv.discovery),
         autoReply,
+        questionStreak: questionStreak(history ?? []),
         resume: conv.resume_at && !isNoInterestNote(conv.resume_note) ? `${formatSlot(new Date(conv.resume_at)).split(" às ")[0]}${conv.resume_note ? ` (${conv.resume_note})` : ""}` : null,
         priceAsks, priceRevealAfter: revealAfter,
         priceInfo: priceAllowed ? priceInfoText((services ?? []).map((x) => ({ name: x.name, price_min: x.price_min, price_max: x.price_max, monthly_min: x.monthly_min, monthly_max: x.monthly_max }))) : null,

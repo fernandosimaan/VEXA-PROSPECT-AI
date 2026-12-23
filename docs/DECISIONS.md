@@ -276,3 +276,9 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 ## D-096 — Número sem WhatsApp não pausa o bot nem é tentado de novo (22/12/2026)
 - Causa real do aviso de 22/12 11:00: o lead "Lírio Odontologia" tinha número sem WhatsApp; a abordagem foi rejeitada, mas o lead continuava elegível e o bot tentou o mesmo número 3 vezes (gerando um rascunho novo a cada vez), o que acionou o freio de "3 falhas seguidas". A conexão estava normal.
 - Agora: erro "not on WhatsApp" grava "Número sem WhatsApp (verificado no envio)", registra nota na empresa, libera o próximo lead na rodada seguinte e não conta para o freio. Empresas com abordagem de WhatsApp rejeitada por número sem WhatsApp (pelo envio ou pelo botão do CRM) deixam de ser escolhidas. Falhas antigas com essa mensagem também são reconhecidas.
+
+## D-097 — Pivô para site com SEO + GEO e freio de interrogatório (23/12/2026)
+- Caso PróRir (Asa Sul): o bot fez 5 perguntas seguidas sobre atendimento; a clínica disse que é tranquilo e que já usa planilhas ("Já temos. Obrigado") e o bot tratou como negativa definitiva.
+- Pivô: quando o cliente mostra que agente de IA/CRM/automação não faz sentido, o bot para de perguntar sobre isso e, 1 vez, puxa para site (reformulação/site novo) com SEO + GEO, usando os fatos reais do site; unidade de franquia → página própria da unidade alinhada à marca. "Já temos/aqui é tranquilo" só vira negativa definitiva se recusar também o pivô.
+- Freio de interrogatório: `questionStreak` conta respostas seguidas do bot terminadas em pergunta; a partir de 2, o prompt proíbe nova pergunta de descoberta e manda entregar algo ou pivotar.
+- Catálogo: descrição do serviço de Site destaca SEO + GEO (migration `site_seo_geo`).

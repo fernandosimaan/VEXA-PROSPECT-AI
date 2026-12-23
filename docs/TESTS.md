@@ -156,3 +156,6 @@
 
 ### 22/12/2026 — D-096 número sem WhatsApp
 - Unit: erro "not on WhatsApp" → rejeitada com rótulo, nota, próximo lead na rodada seguinte, sem pausa; falhas antigas e botão "Número sem WhatsApp" não acionam o freio nem repetem o lead; freio por falha de conexão segue igual. 558/558. `npm run check` OK.
+
+### 23/12/2026 — D-097 pivô para site
+- Unit: `questionStreak` (resposta em 2 partes conta 1; mensagem da equipe interrompe); prompt com pivô SEO+GEO, exceção à negativa definitiva e bloco a partir de 2; engine passa a contagem. 561/561. `npm run check` OK. Migration aplicada no remoto.

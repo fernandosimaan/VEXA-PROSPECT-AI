@@ -171,3 +171,6 @@
 
 ### 23/12/2026 — D-101 assistente do CRM
 - Unit (`assistant.test.ts`, 12): saneamento das consultas (desconhecidas, repetidas, máx. 3, limites); links só internos; histórico curto e dados cortados; prompts; Gemini por padrão; consultas com banco simulado (resumo, busca com filtros e sem telefone/e-mail, detalhe, pipeline, taxa de resposta); fluxo planeja→consulta→responde; dúvida de uso sem consulta; erros amigáveis. 578/578. `npm run check` OK.
+
+### 23/12/2026 — D-102
+- Unit: `status_bot` (24/12 véspera e 25/12 Natal sem envio, fim de semana, volta 28/12, retomada prevista em 29/12, próximo envio 13h após o almoço, cota com extra); nomes de feriados (Carnaval, Sexta-feira Santa); `enterSubmits` (computador envia, celular não, autocorretor não). 582/582. `npm run check` OK.

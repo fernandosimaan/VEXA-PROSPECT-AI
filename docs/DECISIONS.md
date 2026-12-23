@@ -305,3 +305,7 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Consultas só de leitura, com a sessão do usuário (RLS): resumo_geral, buscar_empresas, detalhe_empresa, pipeline, conversas_bot, reunioes, abordagens (com taxa de resposta), tarefas, campanhas, servicos, uso_ia. Filtros por texto feitos no código.
 - Privacidade: não envia telefones nem e-mails ao Gemini; envia nomes de empresas, resumos e números. No plano gratuito o Google pode usar os dados enviados (aviso na tela). Conteúdo dos dados é tratado como informação, nunca instrução.
 - Links da resposta só para páginas internas do CRM (`SAFE_LINK`). Conversa só na tela (não é salva). Pergunta até 1.000 caracteres; últimas 6 trocas como contexto.
+
+## D-102 — Enter no celular e "o bot envia amanhã?" no assistente (23/12/2026)
+- Enter envia só com teclado físico; em tela de toque (`pointer: coarse`) Enter quebra linha e o envio é pelo botão; nunca durante composição/autocorretor (`isComposing`, keyCode 229). Vale para o Assistente e para a resposta manual ao cliente no Bot (`enterSubmits` em `utils.ts`). Causa: o retorno do teclado do iPhone enviava a pergunta pela metade.
+- Assistente: nova consulta `status_bot` (ligado/pausado, cota de hoje, se envia em cada um dos próximos dias com o motivo — fim de semana ou nome do feriado —, próximo envio possível, retomadas/contatos/reuniões previstos por dia). Guia do CRM explica que o bot responde a qualquer hora e só os envios automáticos seguem a janela. `noSendLabel` dá o nome do feriado.

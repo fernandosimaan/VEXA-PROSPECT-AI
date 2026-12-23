@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Loader2, SendHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { askAssistantAction } from "@/lib/assistant/actions";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, enterSubmits } from "@/lib/utils";
 
 type Msg = { role: "user" | "assistant"; text: string; links?: { label: string; href: string }[]; error?: boolean };
 
@@ -58,9 +58,9 @@ export function AssistantChat({ suggestions }: { suggestions: string[] }) {
         <div ref={end} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); ask(text); }} className="flex items-end gap-2 border-t border-line p-3">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000} placeholder="Escreva sua pergunta… (Enter envia, Shift+Enter quebra linha)"
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={1000} placeholder="Escreva sua pergunta…"
           aria-label="Pergunta para o assistente"
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(text); } }}
+          onKeyDown={(e) => { if (enterSubmits(e)) { e.preventDefault(); ask(text); } }}
           className="min-h-10 flex-1 resize-y rounded-lg border border-line px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
         {messages.length > 0 && (
           <Button variant="ghost" size="md" onClick={() => setMessages([])} disabled={pending} aria-label="Limpar conversa" title="Limpar conversa"><Trash2 className="size-4" aria-hidden /></Button>

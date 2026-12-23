@@ -18,7 +18,7 @@ export function brasiliaClock(now: Date): { weekday: number; minutes: number; da
   return { weekday, minutes: hour * 60 + Number(parts.minute), date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
-export { easterSunday, isNoSendDay, noSendDays } from "@/lib/calendar/holidays";
+export { easterSunday, isNoSendDay, noSendDays, noSendLabel } from "@/lib/calendar/holidays";
 
 /** Janela de envios automáticos (primeiro contato e retomadas): seg–sex, 9h–12h e 13h–18h (Brasília), exceto feriados. */
 export function inSendWindow(now: Date): boolean {

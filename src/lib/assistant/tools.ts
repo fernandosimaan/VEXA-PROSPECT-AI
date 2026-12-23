@@ -3,6 +3,7 @@ import type { Database } from "@/types/database";
 import { STAGES, STAGE_LABEL } from "@/lib/crm/pipeline";
 import { COMPANY_STATUS_LABEL } from "@/lib/crm/validation";
 import type { AssistantTool, ToolArgs } from "@/lib/assistant/rules";
+import { FOLLOWUP_DELAYS, addBusinessDays, brasiliaClock, extraQuotaToday, inSendWindow, isDormantNote, limitToday, noSendLabel } from "@/lib/bot/rules";
 
 // Consultas do assistente do CRM (D-101). Só leitura, com o cliente do usuário (RLS vale).
 // Não envia telefones nem e-mails para a IA; manda links internos para o usuário abrir.
@@ -44,6 +45,7 @@ export async function runTool(db: Db, tool: AssistantTool, args: ToolArgs, now =
     case "campanhas": return campanhas(db);
     case "servicos": return servicos(db);
     case "uso_ia": return usoIa(db, args, now);
+    case "status_bot": return statusBot(db, args, now);
   }
 }
 
@@ -254,4 +256,68 @@ async function usoIa(db: Db, a: ToolArgs, now: Date) {
     byTask[k].chamadas++; byTask[k].custo_usd = usd(byTask[k].custo_usd + Number(r.estimated_cost ?? 0)); if (r.status === "error") byTask[k].erros++;
   }
   return { periodo_dias: days, total_usd: usd(rows.reduce((t, r) => t + Number(r.estimated_cost ?? 0), 0)), por_tarefa: byTask };
+}
+
+const WEEKDAY = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const dayKey = (d: Date) => brasiliaClock(d).date;
+
+/** Próximo momento (em passos de 15 min, até 15 dias) em que os envios automáticos podem sair. */
+function nextSendWindow(now: Date): Date | null {
+  const step = 15 * 60_000;
+  let t = Math.ceil(now.getTime() / step) * step;
+  for (let i = 0; i < 15 * 96; i++, t += step) if (inSendWindow(new Date(t))) return new Date(t);
+  return null;
+}
+
+async function statusBot(db: Db, a: ToolArgs, now: Date) {
+  const days = Math.min(a.dias ?? 7, 30);
+  const [{ data: s }, { data: convs }, { data: meetings }] = await Promise.all([
+    db.from("bot_settings").select("enabled, outreach_enabled, paused_reason, paused_at, daily_limit, warmup_started_on, extra_quota, extra_quota_on, min_score, human_pause_hours").eq("id", true).maybeSingle(),
+    db.from("conversations").select("status, last_inbound_at, last_outbound_at, followup_count, resume_at, resume_note").eq("status", "bot").limit(5000),
+    db.from("meetings").select("starts_at").eq("status", "scheduled").gte("starts_at", now.toISOString()).lte("starts_at", new Date(now.getTime() + days * DAY).toISOString()).limit(500),
+  ]);
+  const today = dayKey(now);
+  // previsão por dia: retomadas normais (dias úteis) e contatos agendados (retomada combinada, pós-"não", 1 mês depois)
+  const forecast: Record<string, { retomadas: number; contatos_agendados: number; reunioes: number }> = {};
+  const bump = (d: Date, k: "retomadas" | "contatos_agendados" | "reunioes") => { const key = dayKey(d); (forecast[key] ??= { retomadas: 0, contatos_agendados: 0, reunioes: 0 })[k]++; };
+  for (const c of (convs ?? []) as Row[]) {
+    if (c.resume_at) { bump(new Date(String(c.resume_at)), "contatos_agendados"); continue; }
+    const out = c.last_outbound_at ? Date.parse(String(c.last_outbound_at)) : NaN;
+    const inb = c.last_inbound_at ? Date.parse(String(c.last_inbound_at)) : NaN;
+    if (!Number.isFinite(out) || (Number.isFinite(inb) && inb >= out) || isDormantNote(c.resume_note as string | null)) continue;
+    const delays = Number.isFinite(inb) ? FOLLOWUP_DELAYS.engaged : FOLLOWUP_DELAYS.cold;
+    const done = Number(c.followup_count ?? 0);
+    if (done >= delays.length) continue;
+    let due = addBusinessDays(new Date(out), delays[done]);
+    if (due < now) due = now;
+    if (!inSendWindow(due)) due = nextSendWindow(due) ?? due;
+    bump(due, "retomadas");
+  }
+  for (const m of (meetings ?? []) as Row[]) bump(new Date(String(m.starts_at)), "reunioes");
+
+  const proximos = Array.from({ length: days + 1 }, (_, i) => {
+    const d = new Date(now.getTime() + i * DAY);
+    const { date, weekday } = brasiliaClock(d);
+    const feriado = noSendLabel(date);
+    const envia = weekday >= 1 && weekday <= 5 && !feriado;
+    return {
+      data: date.split("-").reverse().join("/"), dia: i === 0 ? `hoje (${WEEKDAY[weekday]})` : i === 1 ? `amanhã (${WEEKDAY[weekday]})` : WEEKDAY[weekday],
+      envios_automaticos: envia, motivo_sem_envio: envia ? null : feriado ?? "fim de semana",
+      previsto: forecast[date] ?? { retomadas: 0, contatos_agendados: 0, reunioes: 0 },
+    };
+  });
+  const st = s as Row | null;
+  const next = nextSendWindow(now);
+  return {
+    bot_responde_conversas: Boolean(st?.enabled),
+    primeira_mensagem_automatica: Boolean(st?.outreach_enabled),
+    envios_pausados: st?.paused_reason ? { motivo: st.paused_reason, desde: brDateTime(st.paused_at) } : null,
+    regra: "Responde quem escreve a qualquer hora (se ligado). Envios automáticos (primeiro contato e retomadas): dias úteis, 9h–12h e 13h–18h (Brasília), sem feriados nacionais/DF e sem as vésperas de Natal e Ano-Novo. Lembretes de reunião saem sempre.",
+    agora_na_janela_de_envio: inSendWindow(now),
+    proximo_envio_automatico_possivel: brDateTime(next),
+    cota_primeiros_contatos_hoje: st ? { limite: limitToday(st as never, today), extra_hoje: extraQuotaToday(st as never, today), nota_minima: st.min_score } : null,
+    pausa_quando_a_equipe_responde_horas: st?.human_pause_hours ?? null,
+    proximos_dias: proximos,
+    observacao: "\"previsto\" é estimativa: retomadas só saem se o cliente continuar sem responder, e primeiros contatos dependem de leads com nota e da cota.",
+  };
 }

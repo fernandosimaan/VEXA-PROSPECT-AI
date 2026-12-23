@@ -24,6 +24,21 @@ export function noSendDays(year: number): Set<string> {
   return new Set([...fixed.map((md) => `${year}-${md}`), shift(-48), shift(-47), shift(-2), shift(60)]);
 }
 
+const FIXED_LABEL: Record<string, string> = {
+  "01-01": "Confraternização Universal", "04-21": "Tiradentes", "05-01": "Dia do Trabalho", "09-07": "Independência",
+  "10-12": "Nossa Senhora Aparecida", "11-02": "Finados", "11-15": "Proclamação da República", "11-20": "Consciência Negra",
+  "11-30": "Dia do Evangélico (DF)", "12-24": "Véspera de Natal", "12-25": "Natal", "12-31": "Véspera de Ano-Novo",
+};
+/** Nome do feriado/dia sem envio (para explicar na tela e no assistente), ou null. */
+export function noSendLabel(date: string): string | null {
+  if (!isNoSendDay(date)) return null;
+  const fixed = FIXED_LABEL[date.slice(5)];
+  if (fixed) return fixed;
+  const easter = easterSunday(Number(date.slice(0, 4))).getTime();
+  const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - easter) / 86_400_000);
+  return ({ [-48]: "Carnaval (segunda)", [-47]: "Carnaval (terça)", [-2]: "Sexta-feira Santa", [60]: "Corpus Christi" } as Record<number, string>)[diff] ?? "Feriado";
+}
+
 export function isNoSendDay(date: string): boolean {
   return noSendDays(Number(date.slice(0, 4))).has(date);
 }

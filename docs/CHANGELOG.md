@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Enter no celular e status do bot no assistente (D-102)
+- `utils.ts` (`enterSubmits`), `chat.tsx`, `manual-reply.tsx`, `holidays.ts` (`noSendLabel`), `assistant/tools.ts` (`status_bot`), `assistant/rules.ts`.
+
 ## 23/12/2026 — Assistente do CRM (D-101)
 - Novos: `src/lib/assistant/` (rules, tools, service, actions), `src/components/assistant/chat.tsx`, página `/assistente`, item no menu; tarefa de IA `assistant` (Gemini).
 

@@ -140,3 +140,48 @@ describe("assistente do CRM — fluxo", () => {
     expect(assistantError(new Error("boom"))).toMatch(/Tente de novo/);
   });
 });
+
+describe("assistente: o bot envia amanhã? (status_bot) e Enter no celular", () => {
+  const botDb = () => fakeSupabase({
+    ...seed(),
+    bot_settings: [{ id: true, enabled: true, outreach_enabled: true, paused_reason: null, daily_limit: 40, warmup_started_on: "2026-12-21", extra_quota: 5, extra_quota_on: "2026-12-23", min_score: 45, human_pause_hours: 2 }],
+    conversations: [
+      // frio, 1º contato na terça 22/12 → retomada em 3 dias úteis: pula 24, 25 e o fim de semana → 29/12
+      { id: "a", status: "bot", last_outbound_at: "2026-12-22T13:00:00Z", last_inbound_at: null, followup_count: 0 },
+      // contato agendado (1 mês depois)
+      { id: "b", status: "bot", resume_at: "2027-01-20T12:30:00Z", resume_note: "Sem resposta às retomadas" },
+    ],
+  }).client as never;
+  it("véspera de Natal e Natal sem envio, volta em 28/12; retomada prevista em 29/12; responde a qualquer hora", async () => {
+    const r = await runTool(botDb(), "status_bot", { dias: 7 }, NOW) as Record<string, Any>;
+    expect(r.proximos_dias[1]).toMatchObject({ data: "24/12/2026", dia: "amanhã (quinta)", envios_automaticos: false, motivo_sem_envio: "Véspera de Natal" });
+    expect(r.proximos_dias[2]).toMatchObject({ envios_automaticos: false, motivo_sem_envio: "Natal" });
+    expect(r.proximos_dias[3]).toMatchObject({ envios_automaticos: false, motivo_sem_envio: "fim de semana" });
+    expect(r.proximos_dias[5]).toMatchObject({ data: "28/12/2026", envios_automaticos: true });
+    expect(r.proximos_dias[6]).toMatchObject({ data: "29/12/2026", previsto: { retomadas: 1, contatos_agendados: 0, reunioes: 0 } });
+    expect(r.proximo_envio_automatico_possivel).toBe("23/12/2026, 13:00"); // 12h = almoço; volta às 13h
+    expect(r.cota_primeiros_contatos_hoje).toEqual({ limite: 15, extra_hoje: 5, nota_minima: 45 });
+    expect(r.regra).toContain("Responde quem escreve a qualquer hora");
+    expect(r.bot_responde_conversas).toBe(true);
+  });
+  it("nomes dos dias sem envio", async () => {
+    const { noSendLabel } = await import("@/lib/calendar/holidays");
+    expect(noSendLabel("2026-12-24")).toBe("Véspera de Natal");
+    expect(noSendLabel("2027-02-08")).toBe("Carnaval (segunda)");
+    expect(noSendLabel("2027-03-26")).toBe("Sexta-feira Santa");
+    expect(noSendLabel("2026-12-23")).toBeNull();
+  });
+  it("Enter: envia no computador; no celular quebra linha; nunca durante o autocorretor", async () => {
+    const { enterSubmits } = await import("@/lib/utils");
+    const ev = (o: object) => ({ key: "Enter", shiftKey: false, ...o });
+    expect(enterSubmits(ev({}), false)).toBe(true);
+    expect(enterSubmits(ev({}), true)).toBe(false);
+    expect(enterSubmits(ev({ shiftKey: true }), false)).toBe(false);
+    expect(enterSubmits(ev({ nativeEvent: { isComposing: true } }), false)).toBe(false);
+    expect(enterSubmits(ev({ keyCode: 229 }), false)).toBe(false);
+    expect(enterSubmits(ev({ key: "a" }), false)).toBe(false);
+  });
+  it("planejador conhece a consulta do bot", () => {
+    expect(plannerSystem("x")).toContain("status_bot");
+  });
+});

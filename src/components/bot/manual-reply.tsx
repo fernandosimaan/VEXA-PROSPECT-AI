@@ -1,5 +1,6 @@
 "use client";
 
+import { enterSubmits } from "@/lib/utils";
 import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { sendManualMessageAction } from "@/lib/bot/actions";
@@ -17,8 +18,8 @@ export function ManualReply({ conversationId, botActive, pauseHours = 2 }: { con
       {state.message && !state.ok && <FormAlert tone="error">{state.message}</FormAlert>}
       <label htmlFor="manual-text" className="sr-only">Mensagem para o cliente</label>
       <textarea id="manual-text" name="text" rows={2} maxLength={2000} required defaultValue={state.values?.text ?? ""}
-        placeholder="Escreva para o cliente… (Enter envia, Shift+Enter quebra linha)"
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ref.current?.requestSubmit(); } }}
+        placeholder="Escreva para o cliente… (no computador, Enter envia e Shift+Enter quebra linha)"
+        onKeyDown={(e) => { if (enterSubmits(e)) { e.preventDefault(); ref.current?.requestSubmit(); } }}
         className="w-full resize-y rounded-lg border border-line px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100" />
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted">{botActive ? `Ao enviar, o bot pausa e volta sozinho após ${pauseHours} h sem resposta de vocês.` : "Sai pelo número do bot. Sem custo de IA."}</p>

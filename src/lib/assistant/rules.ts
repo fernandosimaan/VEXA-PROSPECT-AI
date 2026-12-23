@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const ASSISTANT_TOOLS = [
   "resumo_geral", "buscar_empresas", "detalhe_empresa", "pipeline", "conversas_bot",
-  "reunioes", "abordagens", "tarefas", "campanhas", "servicos", "uso_ia",
+  "reunioes", "abordagens", "tarefas", "campanhas", "servicos", "uso_ia", "status_bot",
 ] as const;
 export type AssistantTool = (typeof ASSISTANT_TOOLS)[number];
 
@@ -21,6 +21,7 @@ const TOOL_HELP: Record<AssistantTool, string> = {
   campanhas: "campanhas de prospecção (Hunter): situação, segmento, local e última execução.",
   servicos: "catálogo de serviços da Vexa com faixas de preço.",
   uso_ia: "custo e uso de IA por tarefa. Argumento: dias (padrão 30).",
+  status_bot: "situação e agenda do bot do WhatsApp: se está ligado/pausado, cota de hoje, se envia em cada um dos próximos dias (fins de semana, feriados e vésperas não enviam), próximo envio automático possível e retomadas/contatos previstos por dia. Use para \"o bot funciona/envia amanhã?\", feriados, horários e limites. Argumento: dias (padrão 7, até 30).",
 };
 
 const optText = z.string().max(120).nullish();
@@ -103,7 +104,7 @@ export const CRM_GUIDE = `Páginas do CRM Vexa Prospect AI (menu lateral):
 - Pipeline (/pipeline): oportunidades por etapa (Novo lead → Em análise → Qualificado → Abordagem preparada → Contato realizado → Respondeu → Reunião agendada → Reunião realizada → Proposta enviada → Negociação → Fechado/Perdido).
 - Agenda (/agenda): reuniões (Google Agenda + Meet) e horários disponíveis. Tarefas (/tarefas). Propostas (/propostas). Arquivos (/arquivos).
 - Campanhas (/campanhas): Hunter, busca de empresas no Google Maps por segmento e local. Abordagens (/abordagens): primeiras mensagens; nada sai sem aprovação, exceto o envio automático do bot quando ligado.
-- Bot WhatsApp (/bot): assistente de vendas no WhatsApp (Gemini). Responde, contorna objeções, marca reunião, faz retomadas em dias úteis (frio: 3 e +5 dias úteis; engajado: 2 e +4) e um novo contato 1 mês depois se ninguém responder. Primeiros contatos automáticos com aquecimento (10/dia na 1ª semana, 20 na 2ª) e cota extra do dia. Quando a equipe responde, o bot pausa.
+- Bot WhatsApp (/bot): assistente de vendas no WhatsApp (Gemini). Responde quem escreve a qualquer hora (inclusive fim de semana e feriado, se "Bot responde" estiver ligado). Envios automáticos (primeiro contato e retomadas) só em dias úteis, 9h–12h e 13h–18h, sem feriados nacionais/DF e sem as vésperas de Natal e Ano-Novo. Marca reunião, faz retomadas em dias úteis (frio: 3 e +5 dias úteis; engajado: 2 e +4) e um novo contato 1 mês depois se ninguém responder. Primeiros contatos automáticos com aquecimento (10/dia na 1ª semana, 20 na 2ª) e cota extra do dia. Quando a equipe responde, o bot pausa.
 - Automações (/automacoes): rotinas do n8n. Configurações (/configuracoes): usuários, IA, orçamento.`;
 
 export function plannerSystem(today: string): string {

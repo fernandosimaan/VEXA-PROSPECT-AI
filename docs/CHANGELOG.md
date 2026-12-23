@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Assistente do CRM (D-101)
+- Novos: `src/lib/assistant/` (rules, tools, service, actions), `src/components/assistant/chat.tsx`, página `/assistente`, item no menu; tarefa de IA `assistant` (Gemini).
+
 ## 23/12/2026 — Novo contato 1 mês depois do silêncio (D-100)
 - `rules.ts` (`NO_REPLY_NOTE`, `noReplyResumeAt`, `isDormantNote`, prompt de reaproximação), `engine.ts` (encerramento vira agendamento na 1ª vez).
 

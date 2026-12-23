@@ -168,3 +168,6 @@
 
 ### 23/12/2026 — D-100 novo contato em 1 mês
 - Unit: esgotou as retomadas → agenda 20/01 09:30 com nota; nada durante o mês; na data manda com prompt próprio; sem resposta encerra de vez em 5 dias úteis; com reunião encerra direto; cliente que escreve antes cancela o agendamento. 566/566. `npm run check` OK.
+
+### 23/12/2026 — D-101 assistente do CRM
+- Unit (`assistant.test.ts`, 12): saneamento das consultas (desconhecidas, repetidas, máx. 3, limites); links só internos; histórico curto e dados cortados; prompts; Gemini por padrão; consultas com banco simulado (resumo, busca com filtros e sem telefone/e-mail, detalhe, pipeline, taxa de resposta); fluxo planeja→consulta→responde; dúvida de uso sem consulta; erros amigáveis. 578/578. `npm run check` OK.

@@ -1,6 +1,6 @@
 # PROGRESS — Vexa Prospect AI
 
-**Última atualização:** 2026-12-18
+**Última atualização:** 2026-12-23
 **Etapa atual:** 13 concluída e aprovada pelo usuário ("pode avançar", 19/12). Próximo: lançamento da prospecção automática (diferenciais revisados → mais leads com nota → WF02 Auditor → "Primeira mensagem automática" + WF05).
 
 | Fase | Status | Validação |
@@ -37,6 +37,7 @@
 - Etapa 5 aprovada; ajuste "Nova oportunidade" pelo Pipeline (`7a3c610`); histórico com etapas/status em português.
 - Etapa 8: migration `ai_layer` aplicada; `src/lib/ai` (contrato, roteador, Claude, custos, orçamento); seção "Inteligência artificial" em Configurações.
 - Nenhuma alteração no n8n.
+- 2026-12-23: Assistente do CRM com Gemini gratuito (D-101); bot vende solução (D-098), retomadas em dias úteis + cota extra do dia (D-099), novo contato 1 mês depois do silêncio (D-100), nota do site (D-093), abertura "dar antes de pedir" (D-095). 578 testes.
 - 2026-12-21 (tarde): descoberta primeiro (D-081), quadro da conversa na ficha da empresa, pausa automática quando a equipe responde + volta sozinho (D-082). 517 testes.
 - 2026-12-21: feriados sem envio e intervalo 10–20 min (D-077); sem frase de saída (D-078); playbook de vendas + "só ano que vem" + retomada combinada + agenda sem feriados (D-079). 496 testes.
 - 2026-12-20: revisão de segurança (D-076): leitura de sites à prova de DNS rebinding, CSP em produção, GRANT por coluna em conversas/reuniões, token UazAPI em tempo constante. 419/419 testes.

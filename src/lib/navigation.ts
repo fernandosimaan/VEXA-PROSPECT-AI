@@ -12,6 +12,7 @@ import {
   MessageSquareText,
   Radar,
   Settings,
+  Sparkles,
   Users,
   Workflow,
   type LucideIcon,
@@ -35,6 +36,7 @@ export const navigation: NavGroup[] = [
     items: [
       { href: "/", label: "Dashboard", icon: LayoutDashboard, ready: true },
       { href: "/relatorios", label: "Relatórios", icon: BarChart3, ready: true },
+      { href: "/assistente", label: "Assistente", icon: Sparkles, ready: true },
     ],
   },
   {

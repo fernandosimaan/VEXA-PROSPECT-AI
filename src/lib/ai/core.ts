@@ -4,7 +4,7 @@ import { z } from "zod";
 // O servidor monta as dependências reais em src/lib/ai/router.ts.
 
 export type ProviderId = "anthropic" | "openai" | "google";
-export type AiTask = "test" | "audit" | "lead_score" | "sdr_draft" | "bot_reply";
+export type AiTask = "test" | "audit" | "lead_score" | "sdr_draft" | "bot_reply" | "assistant";
 
 /** Pedido para um provedor: um sistema, um prompt e a forma exata da resposta (JSON Schema). */
 export type ProviderRequest = {
@@ -69,13 +69,14 @@ const DEFAULT_MODEL: Record<AiTask, string> = {
   audit: "claude-haiku-5-5",
   sdr_draft: "claude-haiku-5-5",
   bot_reply: "gemini-3.5-flash-lite",
+  assistant: "gemini-3.5-flash-lite", // assistente do CRM (D-101): Gemini gratuito
 };
 
 type Env = Record<string, string | undefined>;
 
 export function providerFor(task: AiTask, env: Env): ProviderId {
   // Só o bot usa o Gemini por padrão; análise, nota e abordagem ficam no Claude Haiku (D-092).
-  const fallback = task === "bot_reply" ? "google" : (env.AI_PROVIDER ?? "anthropic");
+  const fallback = task === "bot_reply" || task === "assistant" ? "google" : (env.AI_PROVIDER ?? "anthropic");
   const v = (env[`AI_PROVIDER_${task.toUpperCase()}`] ?? fallback).trim();
   return v === "openai" || v === "google" ? v : "anthropic";
 }

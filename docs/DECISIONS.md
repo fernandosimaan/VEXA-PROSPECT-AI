@@ -298,3 +298,10 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Quando o cliente não responde às retomadas, a conversa não é encerrada de vez: fica com o bot com `resume_at` = 30 dias depois (próximo dia útil, 09:30) e `resume_note` "Sem resposta às retomadas", com nota na empresa.
 - Na data, mensagem leve com prompt próprio (não cobra resposta, 1 ideia útil + convite para o diagnóstico). Depois dela, sem retomadas normais; sem resposta, encerra de vez 5 dias úteis depois (não agenda outro mês).
 - Não vale para quem disse "não" (D-094, já tem o contato de 3 semanas), para conversas com reunião marcada (acompanhamento da equipe), opt-out e "não contatar". Se o cliente escrever antes, o contato agendado cai e o ciclo recomeça.
+
+## D-101 — Assistente do CRM com Gemini gratuito (23/12/2026)
+- Página "Assistente" (/assistente, menu Visão geral) com chat para dúvidas de uso e perguntas sobre os dados. Tarefa de IA `assistant`, Gemini (plano gratuito) por padrão; `AI_PROVIDER_ASSISTANT` troca.
+- Fluxo em 2 chamadas: (1) planejador escolhe até 3 consultas de uma lista fixa; (2) resposta com os dados buscados pelo código. Sem SQL gerado por IA.
+- Consultas só de leitura, com a sessão do usuário (RLS): resumo_geral, buscar_empresas, detalhe_empresa, pipeline, conversas_bot, reunioes, abordagens (com taxa de resposta), tarefas, campanhas, servicos, uso_ia. Filtros por texto feitos no código.
+- Privacidade: não envia telefones nem e-mails ao Gemini; envia nomes de empresas, resumos e números. No plano gratuito o Google pode usar os dados enviados (aviso na tela). Conteúdo dos dados é tratado como informação, nunca instrução.
+- Links da resposta só para páginas internas do CRM (`SAFE_LINK`). Conversa só na tela (não é salva). Pergunta até 1.000 caracteres; últimas 6 trocas como contexto.

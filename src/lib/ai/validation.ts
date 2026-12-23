@@ -15,5 +15,5 @@ export const aiBudgetSchema = z.object({
 export const aiPingSchema = z.object({ ok: z.boolean(), message: z.string().max(300) });
 
 export const AI_TASK_LABEL: Record<string, string> = {
-  test: "Teste de conexão", audit: "Auditor", lead_score: "Lead Scoring", sdr_draft: "SDR (rascunho)", bot_reply: "Bot WhatsApp (Gemini)",
+  test: "Teste de conexão", audit: "Auditor", lead_score: "Lead Scoring", sdr_draft: "SDR (rascunho)", bot_reply: "Bot WhatsApp (Gemini)", assistant: "Assistente do CRM (Gemini)",
 };

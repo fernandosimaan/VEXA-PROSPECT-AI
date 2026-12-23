@@ -623,9 +623,9 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect(f.rows("conversations")[0].discovery).toEqual({ atendimento: "recepcionista responde o WhatsApp", volume: "uns 40 por dia", dor: "perde quem chama à noite" });
     const system = String(ai.runAi.mock.calls[1][0].system);
     expect(system).toContain("Dor principal (o que trava ou se perde hoje): perde quem chama à noite");
-    expect(system).toContain("Descoberta completa: não (faltam: volume, impacto)");
+    expect(system).toContain("Pronto para convidar para a reunião (dor confirmada + solução proposta): não (faltam: solucao)");
     // cliente pede horários e marca: o que ele contou vai junto
-    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!", discovery: { impacto: "pacientes vão para a concorrência" } }));
+    ai.runAi.mockResolvedValueOnce(reply({ action: "offer_meeting", client_accepted_meeting: true, reply: "Ótimo!", discovery: { impacto: "pacientes vão para a concorrência", solucao: "agente responde à noite e agenda" } }));
     r = await inbound(db, "M3");
     await processConversation(db, r.conversation_id!, "M3");
     ai.runAi.mockResolvedValueOnce(reply({ action: "book", slot_choice: 1, reply: "Perfeito!" }));
@@ -633,6 +633,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
     expect((await processConversation(db, r.conversation_id!, "M4")).status).toBe("booked");
     expect(String(f.rows("meetings")[0].notes)).toContain("O que o cliente contou:\n- Como funciona hoje: recepcionista responde o WhatsApp");
     expect(String(f.rows("meetings")[0].notes)).toContain("- Impacto: pacientes vão para a concorrência");
+    expect(String(f.rows("meetings")[0].notes)).toContain("- Solução proposta: agente responde à noite e agenda");
     expect(String((gcal.createMeetEvent.mock.calls[0][0] as { description: string }).description)).toContain("- Volume: uns 40 por dia");
     expect(uaz.sendText.mock.calls.some((c) => c[0] === OWNER && String(c[1]).includes("- Dor principal: perde quem chama à noite"))).toBe(true);
   });

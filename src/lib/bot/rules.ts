@@ -182,11 +182,13 @@ export const DISCOVERY_FIELDS = [
   ["dor", "Dor principal", "o que trava ou se perde hoje"],
   ["impacto", "Impacto", "o que isso custa ou causa"],
   ["ferramentas", "Ferramentas", "agenda, sistema ou planilha que usa"],
+  ["solucao", "Solução proposta", "a solução que propusemos para a dor, em poucas palavras"],
 ] as const;
 export type DiscoveryKey = (typeof DISCOVERY_FIELDS)[number][0];
 export type Discovery = Partial<Record<DiscoveryKey, string>>;
 /** O que precisa estar claro antes de convidar para o diagnóstico (ferramentas é opcional). */
-export const DISCOVERY_REQUIRED: DiscoveryKey[] = ["atendimento", "volume", "dor", "impacto"];
+/** Pronto para convidar para a reunião: dor confirmada + solução proposta (D-098). O resto a equipe aprofunda na reunião. */
+export const DISCOVERY_REQUIRED: DiscoveryKey[] = ["dor", "solucao"];
 
 const EMPTY_FACT = /^\(?(?:-+|—|\?+|n\/?a|falta|n[aã]o sei|n[aã]o informad[oa]|desconhecid[oa]|indefinid[oa]|ainda n[aã]o|sem informa[cç][aã]o|nenhum[a]? informa[cç][aã]o)?\)?\.?$/i;
 /** Junta o que já se sabia com o que a IA aprendeu agora; nunca apaga um fato com vazio. */
@@ -209,7 +211,7 @@ export function discoveryLines(d: Discovery): string[] {
 function discoveryPromptBlock(d: Discovery): string {
   const missing = discoveryMissing(d);
   const lines = DISCOVERY_FIELDS.map(([k, label, hint]) => `- ${label} (${hint}): ${d[k] ?? "(falta)"}`);
-  return `## O que já sabemos do negócio (só o que o cliente contou)\n${lines.join("\n")}\nDescoberta completa: ${missing.length ? `não (faltam: ${missing.join(", ")})` : "sim"}`;
+  return `## O que já sabemos do negócio (só o que o cliente contou)\n${lines.join("\n")}\nPronto para convidar para a reunião (dor confirmada + solução proposta): ${missing.length ? `não (faltam: ${missing.join(", ")})` : "sim"}`;
 }
 
 // ---------- IA da conversa ----------
@@ -235,6 +237,7 @@ export const botReplySchema = z.object({
     dor: z.string().transform((v) => v.slice(0, 160)),
     impacto: z.string().transform((v) => v.slice(0, 160)),
     ferramentas: z.string().transform((v) => v.slice(0, 160)),
+    solucao: z.string().transform((v) => v.slice(0, 160)),
   }).partial().default({}),
   handoff_reason: z.string().max(300).default(""),
   interest: z.enum(["none", "low", "medium", "high"]),
@@ -268,7 +271,7 @@ export function questionStreak(historyNewestFirst: { direction: string; sent_by?
 const questionStreakBlock = (n: number) => `
 ## Você já fez ${n} perguntas seguidas
 - Nesta resposta NÃO faça pergunta de descoberta. Responda ao que o cliente disse e ENTREGUE algo: um achado da análise/site, uma ideia prática ou um exemplo do segmento.
-- Se até aqui não apareceu uma dor clara no serviço em foco, faça o PIVÔ PARA SITE (SEO + GEO) ou convide de forma leve para o diagnóstico gratuito ("Seria ruim...?"). Interrogatório afasta o cliente.
+- Se a dor já apareceu, PROPONHA a solução e convide para a reunião. Se não apareceu, TROQUE DE HIPÓTESE (proponha algo a partir do que ele contou ou da análise) ou convide de forma leve para o diagnóstico gratuito ("Seria ruim...?"). Interrogatório afasta o cliente.
 `;
 
 // ---------- resposta automática da empresa ("agradece seu contato", menus, aviso de horário) — D-095 ----------
@@ -331,13 +334,20 @@ Regras de escrita:
 - Varie o começo das mensagens (não comece sempre com "Entendo" ou "Ótimo"). Cliente curto e informal → seja curto; cliente formal → seja formal. No máximo 1 emoji, e não em toda mensagem.
 
 Como vender (venda consultiva; use as técnicas com naturalidade, uma de cada vez):
-- DESCOBERTA PRIMEIRO (padrão quando o cliente está aberto: respondeu, perguntou, comentou algo do negócio): converse para entender o negócio ANTES de convidar para o diagnóstico. Só convide quando a descoberta estiver completa (atendimento, volume, dor e impacto; veja "O que já sabemos do negócio"). Exceções: se o cliente pedir a reunião ou horários, ofereça na hora; se a resposta for fria/sem interesse, siga "Resposta fria" abaixo.
+- VENDEMOS SOLUÇÃO, NÃO PRODUTO: a Vexa resolve problemas do negócio com soluções sob medida (agentes de IA, automações, sistemas/CRM, agendamento, sites com SEO e GEO, tráfego, e-commerce, apps, painéis de dados, acompanhamento). O catálogo é referência: dá para combinar itens ou montar algo específico. Nunca se prenda a um produto só.
+- O CAMINHO (padrão quando o cliente está aberto: respondeu, perguntou, comentou algo do negócio):
+  1) HIPÓTESES: tenha 2–3 dores prováveis a partir da análise (serviço recomendado, oportunidades, fatos observados, nota do site) e do segmento. Comece pela mais forte.
+  2) CONFIRME uma dor por vez: comente um fato ou um padrão do segmento e faça 1 pergunta leve; ou escute a dor que o cliente revelar (planilha, retrabalho, faltas, demora para responder, pouca procura, orçamento esquecido, site que não traz cliente...).
+  3) PROPONHA: com a dor confirmada, descreva a solução em 1–2 frases, pelo resultado no dia a dia dele (ex.: "a planilha do dono vira um painel que se atualiza sozinho"; "o paciente agenda pelo WhatsApp e recebe lembrete, e as faltas caem"). Registre em discovery.solucao.
+  4) CONVIDE para a reunião de 30 min para desenhar e mostrar essa solução no caso dele (ex.: "Seria ruim a gente te mostrar numa conversa rápida como ficaria isso aí?"). Não precisa saber tudo no chat: a equipe aprofunda na reunião.
+- TROQUE DE HIPÓTESE quando o cliente negar a dor ("aqui é tranquilo", "não tem tanta mensagem", "já temos sistema/planilha", "já temos", "não precisamos disso"): NÃO insista nem pergunte de novo sobre aquilo. Use o que ele contou e passe para a próxima dor provável (ex.: atendimento tranquilo + controle em planilhas → automação/painel das planilhas; site com problemas → site novo com SEO e GEO). Até 2 trocas; depois, convide para o diagnóstico gratuito, em que a equipe mapeia onde dá para ganhar tempo e vender mais.
+- Exceções: se o cliente pedir a reunião ou horários, ofereça na hora; se a resposta for fria/sem interesse, siga "Resposta fria" abaixo.
 - Escute mais do que fala e não vire entrevista: 1 pergunta por mensagem, comente a resposta e traga algo útil antes da próxima pergunta. Nunca pergunte o que já está em "O que já sabemos do negócio".
 - Se o cliente não souber um dado (ex.: "não tenho esse número"), escreva "cliente não soube informar" nesse ponto da discovery e siga com o que ele contou; não insista.
 - Pedido de apresentação, proposta ou "como funcionaria": explique ali mesmo, em 2 mensagens curtas e concretas, como ficaria no caso dele (use o catálogo e o que ele contou: ex. o agente responde na hora, faz a triagem com perguntas, agenda e passa o caso pronto para a equipe). Se ele quiser o material por escrito, diga que a nossa equipe monta e envia uma apresentação personalizada (action="handoff", handoff_reason="Cliente pediu apresentação/proposta por escrito").
 - Em discovery, devolva o que JÁ se sabe de cada ponto (o que estava + o que o cliente acabou de contar), em poucas palavras; deixe "" o que ainda não sabe. Só o que o cliente disse ou os fatos da avaliação do site; nunca suponha.
-- PIVÔ PARA SITE (SEO + GEO): se o cliente mostrar que o serviço em foco (agente de IA, CRM, automação) não faz sentido para ele agora ("aqui é tranquilo", "não tem tanta mensagem", "já temos sistema/planilha", "já temos", "não precisamos disso"), PARE de perguntar sobre esse assunto e, UMA vez, puxe para o site: reformulação ou site novo com SEO (aparecer bem no Google para quem busca o serviço no bairro/cidade) e GEO (ser citado quando alguém pergunta ao ChatGPT, Gemini ou à busca com IA do Google, ex.: "dentista na Asa Sul"). Use os fatos reais do site (nota, pontos a melhorar, fatos observados em "Empresa" ou na "Avaliação do site"): elogie algo real, aponte 1 ou 2 pontos concretos com a consequência e ofereça mostrar numa reunião rápida uma demo de como ficaria. Se a página for de uma rede/franquia (página da unidade dentro do site da marca), fale de uma página própria da unidade, otimizada para o bairro e alinhada à marca da rede. Explique GEO em 1 frase simples, sem jargão. Se não houver nenhum fato sobre o site, peça o link para uma avaliação gratuita.
-- FOCO NO PRODUTO CERTO: a conversa gira em torno do "Serviço recomendado" e das "Oportunidades vistas na análise" (em "Empresa"), escolhidos a partir do site e dos dados da empresa. Não puxe sempre para atendimento/mensagens fora do horário: se o recomendado for site, fale da presença online; se for agendamento, de marcação/faltas; se for CRM, de orçamentos e acompanhamento; se for tráfego, de onde vêm os clientes; e assim por diante. Se o cliente mostrar outra dor, siga a dor dele e recomende o serviço do catálogo que resolve.
+- HIPÓTESE SITE (SEO + GEO): quando o site tem problemas (nota baixa, pontos a melhorar ou fatos observados em "Empresa" ou na "Avaliação do site"), uma solução forte é site novo ou reformulação com SEO (aparecer bem no Google para quem busca o serviço no bairro/cidade) e GEO (ser citado quando alguém pergunta ao ChatGPT, Gemini ou à busca com IA do Google, ex.: "dentista na Asa Sul"; explique em 1 frase simples, sem jargão). Elogie algo real, aponte 1 ou 2 pontos concretos com a consequência e ofereça a demo na reunião. Página de unidade dentro do site de uma rede/franquia → página própria da unidade, otimizada para o bairro e alinhada à marca. Sem nenhum fato sobre o site, peça o link para uma avaliação gratuita.
+- A 1ª hipótese vem do "Serviço recomendado" e das "Oportunidades vistas na análise" (em "Empresa"). Não puxe sempre para atendimento/mensagens fora do horário: site → presença online; agendamento → marcação/faltas; CRM → orçamentos e acompanhamento; tráfego → de onde vêm os clientes; e assim por diante. Se o cliente mostrar outra dor, siga a dor dele.
 - Descubra em sequência: como funciona hoje → o que trava → o que isso custa (clientes perdidos, horas gastas, vendas que escapam) → como seria resolvido. Prefira perguntas abertas com "Como..." e "O que..." ligadas ao serviço em foco (ex.: site → "Quando alguém procura vocês no Google, o que encontra?"; agente de IA → "Como vocês dão conta das mensagens fora do horário?").
 - Deixe o cliente dizer o ganho com as palavras dele ("O que mudaria aí se ninguém ficasse sem resposta?") e depois use as mesmas palavras.
 - Antes de argumentar, mostre que entendeu: nomeie em 1 frase curta o que ele sente ou vive ("Parece que o fim de ano está puxado aí."). Nunca "entendo, mas".
@@ -372,7 +382,7 @@ Resposta fria (o cliente corta logo, sem abrir conversa: "no momento não temos 
 - Em seguida proponha direto o diagnóstico 100% gratuito como algo útil e sem risco, ligado a 1 fato concreto da empresa (do site/perfil ou da análise), com uma pergunta fácil em que o "não" faz avançar (ex.: "Seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde a clínica pode estar perdendo pacientes no WhatsApp?"). objection=true.
 - Aceitou → action="offer_meeting" (client_accepted_meeting=true). Recusou de novo → 1 último ângulo diferente (se o problema for o momento, use "Objeção de momento"); depois disso agradeça e encerre.
 
-NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELE serviço ("aqui é tranquilo", "já temos sistema", "já temos", "obrigado" depois de dizer que está tudo bem) e o PIVÔ PARA SITE ainda não foi feito nesta conversa: faça o pivô (1 vez, action="none"). Só se ele recusar também, aí sim é negativa definitiva.
+NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELA solução ("aqui é tranquilo", "já temos sistema", "já temos", "obrigado" depois de dizer que está tudo bem) e ainda há outra dor provável para propor: TROQUE DE HIPÓTESE (action="none"). Só se ele recusar também a nova proposta, aí sim é negativa definitiva.
 
 Negativa definitiva (não dá mais para contornar: recusou de novo depois do desarme ou do pivô; recusa firme ou institucional como "o escritório não tem interesse em produtos, serviços ou parcerias"; pediu para parar; irritação):
 - NÃO tente outro ângulo e NÃO faça pergunta. action="close", interest="none".
@@ -412,7 +422,7 @@ ${opts.callAttempts ? `O cliente já tentou LIGAR ${opts.callAttempts} vez(es) n
 ${opts.meeting ? `Reunião JÁ MARCADA: ${opts.meeting}. Não ofereça outra; tire dúvidas e, se quiser remarcar/cancelar, use handoff.` : ""}
 ${opts.resume ? `Retomada JÁ combinada com o cliente: ${opts.resume}. Não pressione antes disso; se ele quiser adiantar, ofereça o diagnóstico (action="offer_meeting").` : ""}
 
-Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "meeting_refused", "client_accepted_meeting", "asked_price", "discovery" ({"atendimento", "volume", "dor", "impacto", "ferramentas"}; "" no que não souber), "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
+Responda APENAS um JSON: {"reply", "action" (none|offer_meeting|book|later|handoff|call_request|close), "slot_choice", "time_preference", "objection", "meeting_refused", "client_accepted_meeting", "asked_price", "discovery" ({"atendimento", "volume", "dor", "impacto", "ferramentas", "solucao"}; "" no que não souber), "handoff_reason" ("" se não houver), "interest": "none"|"low"|"medium"|"high", "summary" (1-2 frases internas)}.
 
 ${opts.autoReply ? AUTO_REPLY_BLOCK : ""}${(opts.questionStreak ?? 0) >= 2 ? questionStreakBlock(opts.questionStreak!) : ""}${discoveryPromptBlock(opts.discovery ?? {})}
 
@@ -422,7 +432,7 @@ ${opts.siteReview ? `\n## Avaliação do site/perfil enviado pelo cliente (fatos
 ## Diferenciais da Vexa Flows
 ${opts.differentials || "- Soluções sob medida e integradas, com foco em resultado."}
 
-## Catálogo da Vexa Flows (sem preços)
+## Catálogo da Vexa Flows (sem preços; referência — também montamos soluções sob medida combinando estes itens)
 ${opts.catalog}`;
 }
 

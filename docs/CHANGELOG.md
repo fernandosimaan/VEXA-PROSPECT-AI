@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Bot vende solução, não produto (D-098)
+- `rules.ts`: caminho hipótese → confirma → propõe → convida; troca de hipótese; campo `solucao` na descoberta; catálogo como referência.
+
 ## 23/12/2026 — Pivô para site com SEO + GEO e freio de interrogatório (D-097)
 - `rules.ts` (`questionStreak`, regras do pivô e da negativa), `engine.ts` (contagem no prompt), migration `site_seo_geo`.
 

@@ -264,18 +264,20 @@ describe("descoberta do negócio (padrão: entender antes da reunião)", async (
     expect(mergeDiscovery(["x"], { volume: "v".repeat(300) }).volume).toHaveLength(160);
     expect(mergeDiscovery({ outro: "x", volume: 3 }, {})).toEqual({});
   });
-  it("completa = atendimento, volume, dor e impacto (ferramentas é opcional)", () => {
-    expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c" })).toEqual(["impacto"]);
-    expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c", impacto: "d" })).toEqual([]);
+  it("pronto para convidar = dor confirmada + solução proposta (o resto a equipe aprofunda na reunião) — D-098", () => {
+    expect(discoveryMissing({ atendimento: "a", volume: "b", dor: "c" })).toEqual(["solucao"]);
+    expect(discoveryMissing({ dor: "c", solucao: "painel automático" })).toEqual([]);
+    expect(discoveryLines({ solucao: "painel", dor: "c" })).toEqual(["- Dor principal: c", "- Solução proposta: painel"]);
     expect(discoveryLines({ dor: "c", atendimento: "a" })).toEqual(["- Como funciona hoje: a", "- Dor principal: c"]);
   });
   it("prompt: descoberta primeiro, exceção quando o cliente pede, e o que falta", () => {
     const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30, discovery: { atendimento: "recepcionista", dor: "perde à noite" } });
-    expect(p).toContain("DESCOBERTA PRIMEIRO (padrão quando o cliente está aberto");
+    expect(p).toContain("VENDEMOS SOLUÇÃO, NÃO PRODUTO");
+    expect(p).toContain("O CAMINHO (padrão quando o cliente está aberto");
     expect(p).toContain("se o cliente pedir a reunião ou horários, ofereça na hora");
     expect(p).toContain("- Como funciona hoje (como fazem hoje a parte ligada ao serviço em foco (atendimento, presença online, agenda, vendas…)): recepcionista");
     expect(p).toContain("- Volume (tamanho: clientes, contatos, pedidos ou atendimentos por dia/semana/mês): (falta)");
-    expect(p).toContain("Descoberta completa: não (faltam: volume, impacto)");
+    expect(p).toContain("Pronto para convidar para a reunião (dor confirmada + solução proposta): não (faltam: solucao)");
   });
 });
 
@@ -374,7 +376,8 @@ describe("diálogo: responde o que o cliente pergunta (caso FRS Advocacia)", asy
     expect(p).toContain("Cliente pediu apresentação/proposta por escrito");
   });
   it("'cliente não soube informar' conta como respondido (o bot não pergunta de novo)", () => {
-    expect(discoveryMissing(mergeDiscovery({}, { atendimento: "WhatsApp", volume: "cliente não soube informar", dor: "triagem manual", impacto: "demora" }))).toEqual([]);
+    expect(discoveryMissing(mergeDiscovery({}, { volume: "cliente não soube informar", dor: "triagem manual", solucao: "triagem automática" }))).toEqual([]);
+    expect(mergeDiscovery({}, { volume: "cliente não soube informar" }).volume).toBe("cliente não soube informar");
   });
 });
 
@@ -407,7 +410,7 @@ describe("abordagem pelo produto certo (D-091)", () => {
     expect(t).toContain("Fatos observados (site/dados públicos):\n- Só Instagram");
     expect(analysisExtras(null)).toBe("");
     const p = botSystemPrompt({ catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 });
-    expect(p).toContain("FOCO NO PRODUTO CERTO");
+    expect(p).toContain("A 1ª hipótese vem do \"Serviço recomendado\"");
   });
   it("SDR escreve sobre o serviço recomendado, com pergunta ligada a ele", async () => {
     const { SDR_SYSTEM } = await import("@/lib/sdr/sdr");
@@ -452,13 +455,16 @@ describe("pivô para site com SEO + GEO e freio de interrogatório (D-097)", () 
     expect(questionStreak(h([["inbound", "ok"], ["outbound", "Como?"], ["outbound", "Oi, aqui é a equipe", "human"], ["outbound", "Qual?"]]))).toBe(1);
     expect(questionStreak([])).toBe(0);
   });
-  it("prompt: pivô para site (SEO + GEO, franquia), 'já temos' não é negativa definitiva antes do pivô, bloco de interrogatório a partir de 2", async () => {
+  it("prompt: troca de hipótese (site com SEO + GEO, franquia), 'já temos' não é negativa definitiva antes da troca, bloco de interrogatório a partir de 2", async () => {
     const { botSystemPrompt } = await import("@/lib/bot/rules");
     const base = { catalog: "-", company: "X", objectionsLeft: 2, offered: [], meeting: null, meetingMinutes: 30 };
     const p = botSystemPrompt(base);
-    expect(p).toContain("PIVÔ PARA SITE (SEO + GEO)");
+    expect(p).toContain("HIPÓTESE SITE (SEO + GEO)");
+    expect(p).toContain("TROQUE DE HIPÓTESE quando o cliente negar a dor");
+    expect(p).toContain("atendimento tranquilo + controle em planilhas → automação/painel das planilhas");
+    expect(p).toContain("também montamos soluções sob medida");
     expect(p).toContain("página própria da unidade");
-    expect(p).toContain("NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELE serviço");
+    expect(p).toContain("NÃO é negativa definitiva quando o cliente só disse que não precisa DAQUELA solução");
     expect(p).not.toContain("perguntas seguidas\n");
     expect(botSystemPrompt({ ...base, questionStreak: 1 })).not.toContain("## Você já fez");
     expect(botSystemPrompt({ ...base, questionStreak: 3 })).toContain("## Você já fez 3 perguntas seguidas");

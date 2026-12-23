@@ -159,3 +159,6 @@
 
 ### 23/12/2026 — D-097 pivô para site
 - Unit: `questionStreak` (resposta em 2 partes conta 1; mensagem da equipe interrompe); prompt com pivô SEO+GEO, exceção à negativa definitiva e bloco a partir de 2; engine passa a contagem. 561/561. `npm run check` OK. Migration aplicada no remoto.
+
+### 23/12/2026 — D-098 venda de solução
+- Unit: pronto para convidar = dor + solução; "Solução proposta" nas notas da reunião; prompt com o caminho, troca de hipótese, hipótese site SEO+GEO e catálogo sob medida. 561/561. `npm run check` OK.

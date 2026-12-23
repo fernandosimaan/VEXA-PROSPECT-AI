@@ -282,3 +282,9 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Pivô: quando o cliente mostra que agente de IA/CRM/automação não faz sentido, o bot para de perguntar sobre isso e, 1 vez, puxa para site (reformulação/site novo) com SEO + GEO, usando os fatos reais do site; unidade de franquia → página própria da unidade alinhada à marca. "Já temos/aqui é tranquilo" só vira negativa definitiva se recusar também o pivô.
 - Freio de interrogatório: `questionStreak` conta respostas seguidas do bot terminadas em pergunta; a partir de 2, o prompt proíbe nova pergunta de descoberta e manda entregar algo ou pivotar.
 - Catálogo: descrição do serviço de Site destaca SEO + GEO (migration `site_seo_geo`).
+
+## D-098 — Venda de solução, não de produto (23/12/2026)
+- A Vexa vende soluções sob medida para a dor do cliente; o catálogo é referência e pode ser combinado. O bot segue: hipóteses de dor (análise + segmento) → confirma 1 dor por vez → propõe a solução em 1–2 frases pelo resultado no dia a dia → convida para a reunião de 30 min para desenhar/mostrar a solução.
+- Dor negada → troca de hipótese usando o que o cliente contou (ex.: atendimento tranquilo + planilhas → automação/painel), até 2 trocas; depois, convite para o diagnóstico gratuito. Site com SEO + GEO vira uma das hipóteses (não o padrão).
+- Descoberta: novo campo `solucao` ("Solução proposta"), que vai para as notas da reunião, evento do Google, avisos e tela. "Pronto para convidar" passa a ser dor confirmada + solução proposta (antes: atendimento, volume, dor e impacto).
+- Substitui "DESCOBERTA PRIMEIRO" (D-081), "FOCO NO PRODUTO CERTO" (D-091) e o "PIVÔ PARA SITE" (D-097).

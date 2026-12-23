@@ -162,3 +162,6 @@
 
 ### 23/12/2026 — D-098 venda de solução
 - Unit: pronto para convidar = dor + solução; "Solução proposta" nas notas da reunião; prompt com o caminho, troca de hipótese, hipótese site SEO+GEO e catálogo sob medida. 561/561. `npm run check` OK.
+
+### 23/12/2026 — D-099 retomadas e cota
+- Unit: ritmo frio 3/+5 e engajado 2/+4 dias úteis, encerra +5; pula fim de semana e 24–25/12; fallback frio muda na 2ª; cota extra soma só no dia (máx. 30) e libera envio além do aquecimento. Testes de rotina ajustados às novas datas. 564/564. `npm run check` OK. Migration aplicada no remoto.

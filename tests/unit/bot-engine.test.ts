@@ -366,6 +366,16 @@ describe("primeiro contato automático", () => {
     expect((await outreachTick(db, WEEKDAY)).reason).toMatch(/limite do dia atingido \(10\)/);
   });
 
+  it("cota extra de hoje libera envios além do aquecimento; em outro dia não vale (D-099)", async () => {
+    const sent = Array.from({ length: 10 }, (_, i) => ({ company_id: `x${i}`, channel: "whatsapp", status: "sent", auto_approved: true, sent_via: "bot", sent_at: "2026-12-18T12:00:00.000Z", content: "x" }));
+    const ok = setup({ companies: [lead({ id: "L" })], outreach_messages: sent });
+    Object.assign(ok.f.rows("bot_settings")[0], { extra_quota: 5, extra_quota_on: "2026-12-18" });
+    expect((await outreachTick(ok.db, WEEKDAY)).status).toBe("sent");
+    const old = setup({ companies: [lead({ id: "L" })], outreach_messages: sent });
+    Object.assign(old.f.rows("bot_settings")[0], { extra_quota: 5, extra_quota_on: "2026-12-17" });
+    expect((await outreachTick(old.db, WEEKDAY)).reason).toMatch(/limite do dia atingido \(10\)/);
+  });
+
   it("falha de envio vira 'rejeitada'; 3 seguidas pausam e avisam o dono", async () => {
     const { f, db } = setup({ companies: [lead({ id: "L1", phone_normalized: "5561900000020" }), lead({ id: "L2", phone_normalized: "5561900000021" }), lead({ id: "L3", phone_normalized: "5561900000022" }), lead({ id: "L4", phone_normalized: "5561900000023" })] });
     uaz.sendText.mockImplementation(async (to: string) => { if (to === OWNER) return "W"; throw new Error("número não existe"); });
@@ -683,7 +693,7 @@ describe("bot vendedor: objeções, horários e reunião", () => {
 describe("retomada quando o cliente para de responder", () => {
   const NOW = new Date("2026-12-21T10:00:00-03:00"); // segunda 10h
   const ago = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
-  const conv = (o: Record<string, unknown>) => ({ id: `c-${Math.random()}`, phone: "5561988887777", status: "bot", company_id: null, meeting_id: null, last_inbound_at: ago(200), last_outbound_at: ago(30), followup_count: 0, offered_slots: null, ...o });
+  const conv = (o: Record<string, unknown>) => ({ id: `c-${Math.random()}`, phone: "5561988887777", status: "bot", company_id: null, meeting_id: null, last_inbound_at: ago(200), last_outbound_at: ago(100), followup_count: 0, offered_slots: null, ...o }); // D-099: 100 h antes = quinta → 2 dias úteis já passaram
   beforeEach(() => ai.runAi.mockResolvedValue({ data: { reply: "Oi! Ficou alguma dúvida sobre o atendimento automático?" }, logId: "L1" }));
 
   it("envia 1 retomada (texto da IA) e registra a tentativa; segunda chamada não repete", async () => {
@@ -696,7 +706,7 @@ describe("retomada quando o cliente para de responder", () => {
     expect(uaz.sendText).toHaveBeenCalledTimes(1);
   });
   it("uma por chamada, começando pela que espera há mais tempo", async () => {
-    const { db } = setup({ conversations: [conv({ id: "a", phone: "5561911111111", last_outbound_at: ago(30) }), conv({ id: "b", phone: "5561922222222", last_outbound_at: ago(50) })] });
+    const { db } = setup({ conversations: [conv({ id: "a", phone: "5561911111111", last_outbound_at: ago(100) }), conv({ id: "b", phone: "5561922222222", last_outbound_at: ago(120) })] });
     await followupTick(db, NOW);
     expect(uaz.sendText.mock.calls.map((c) => c[0])).toEqual(["5561922222222"]);
   });
@@ -724,7 +734,7 @@ describe("retomada quando o cliente para de responder", () => {
     expect(uaz.sendText).not.toHaveBeenCalled();
   });
   it("esgotou as tentativas e passou o prazo: encerra sem mandar mensagem", async () => {
-    const { f, db } = setup({ conversations: [conv({ followup_count: 2, last_outbound_at: ago(100) })] });
+    const { f, db } = setup({ conversations: [conv({ followup_count: 2, last_outbound_at: ago(190) })] });
     expect(await followupTick(db, NOW)).toMatchObject({ status: "skipped", closed: 1 });
     expect(f.rows("conversations")[0].status).toBe("closed");
     expect(uaz.sendText).not.toHaveBeenCalled();
@@ -1073,7 +1083,7 @@ describe("objeção de momento e retomada combinada", () => {
 
   it("conversas adiadas não travam as retomadas normais das outras", async () => {
     const snoozed = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, phone: `556190000001${i}`, status: "bot", company_id: null, last_inbound_at: "2026-12-01T10:00:00Z", last_outbound_at: "2026-12-02T10:00:00Z", followup_count: 0, resume_at: "2027-01-04T12:30:00.000Z" }));
-    const normal = { id: "n", phone: "5561988880000", status: "bot", company_id: null, last_inbound_at: "2026-12-18T10:00:00Z", last_outbound_at: "2026-12-19T10:00:00Z", followup_count: 0 };
+    const normal = { id: "n", phone: "5561988880000", status: "bot", company_id: null, last_inbound_at: "2026-12-16T10:00:00Z", last_outbound_at: "2026-12-17T10:00:00Z", followup_count: 0 };
     const { db } = sales({ conversations: [...snoozed, normal] });
     ai.runAi.mockResolvedValueOnce({ data: { reply: "Oi! Ficou alguma dúvida?" }, logId: "L1" });
     expect(await followupTick(db, new Date("2026-12-21T10:07:00-03:00"))).toMatchObject({ status: "sent" });
@@ -1118,7 +1128,7 @@ describe("objeção de momento e retomada combinada", () => {
     // sem resposta: nada de novas retomadas; depois de 96 h encerra
     expect((await followupTick(db, new Date("2027-01-13T10:07:00-03:00"))).status).toBe("skipped");
     expect(uaz.sendText.mock.calls.length).toBe(1);
-    expect(await followupTick(db, new Date("2027-01-18T10:07:00-03:00"))).toMatchObject({ closed: 1 });
+    expect(await followupTick(db, new Date("2027-01-19T10:07:00-03:00"))).toMatchObject({ closed: 1 }); // 5 dias úteis (D-099)
     expect(f.rows("conversations")[0].status).toBe("closed");
   });
   it("se o cliente volta a falar antes, o contato agendado cai e a conversa segue normal", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { resumeBotAction, saveBotSettingsAction } from "@/lib/bot/actions";
+import { resumeBotAction, saveBotSettingsAction, setExtraQuotaAction } from "@/lib/bot/actions";
 import type { FormState } from "@/lib/auth/validation";
 import { CheckboxField, Field, FormAlert, SubmitButton, TextareaField } from "@/components/ui/form";
 
@@ -32,6 +32,25 @@ export function BotSettingsForm({ s }: { s: S }) {
       <Field label="Números que o bot não responde" name="ignore_phones" placeholder="5561988887777, 5561977776666" defaultValue={v("ignore_phones")} error={state.errors?.ignore_phones}
         hint="O bot ignora mensagens e ligações desses números (os sócios acima já são ignorados). Separe por vírgula." />
       <SubmitButton pendingText="Salvando…">Salvar configuração</SubmitButton>
+    </form>
+  );
+}
+
+export function ExtraQuotaForm({ extra, base }: { extra: number; base: number }) {
+  const [state, action] = useActionState<FormState, FormData>(setExtraQuotaAction, {});
+  return (
+    <form action={action} className="space-y-2">
+      {state.message && <FormAlert tone={state.ok ? "success" : "error"}>{state.message}</FormAlert>}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-40">
+          <Field label="Cota extra só hoje" name="extra_quota" inputMode="numeric" defaultValue={String(extra)} error={state.errors?.extra_quota} />
+        </div>
+        <SubmitButton size="sm" pendingText="Salvando…">Aplicar hoje</SubmitButton>
+      </div>
+      <p className="text-xs text-muted">
+        Limite normal de hoje: {base} (aquecimento ou limite configurado). Soma até 30 primeiros contatos a mais, só hoje; amanhã volta ao normal.
+        Envios acima do aquecimento aumentam o risco de bloqueio do número; prefira subir aos poucos.
+      </p>
     </form>
   );
 }

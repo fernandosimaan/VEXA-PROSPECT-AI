@@ -288,3 +288,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Dor negada → troca de hipótese usando o que o cliente contou (ex.: atendimento tranquilo + planilhas → automação/painel), até 2 trocas; depois, convite para o diagnóstico gratuito. Site com SEO + GEO vira uma das hipóteses (não o padrão).
 - Descoberta: novo campo `solucao` ("Solução proposta"), que vai para as notas da reunião, evento do Google, avisos e tela. "Pronto para convidar" passa a ser dor confirmada + solução proposta (antes: atendimento, volume, dor e impacto).
 - Substitui "DESCOBERTA PRIMEIRO" (D-081), "FOCO NO PRODUTO CERTO" (D-091) e o "PIVÔ PARA SITE" (D-097).
+
+## D-099 — Retomadas em dias úteis e cota extra do dia (23/12/2026)
+- Retomada no dia seguinte era cedo demais. Pesquisas de prospecção (Instantly/Belkins, lemlist, MailReach) apontam ~3 dias antes da 1ª retomada e espaçamento crescente; no WhatsApp, que é mais pessoal, usamos o lado conservador.
+- Novo ritmo (dias úteis, mesma hora, sem fim de semana e sem feriados/dias sem envio): quem nunca respondeu → 3 e +5 dias úteis (2 retomadas); quem respondeu e sumiu → 2 e +4; sem resposta, encerra 5 dias úteis após a última. `addBusinessDays` em `rules.ts`.
+- Cota extra só hoje: `bot_settings.extra_quota` (0–30) + `extra_quota_on`; soma ao limite do aquecimento/configurado só no dia marcado (envio automático e aviso do envio pelo CRM). Formulário "Cota extra só hoje" no card Situação (admin), com alerta de risco de bloqueio.

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 23/12/2026 — Retomadas em dias úteis e cota extra do dia (D-099)
+- `rules.ts` (`FOLLOWUP_DELAYS` em dias úteis, `addBusinessDays`, `limitToday`), `engine.ts`, `queries.ts`, `actions.ts` (`setExtraQuotaAction`), `settings-form.tsx` (`ExtraQuotaForm`), página Bot; migration `bot_extra_quota`.
+
 ## 23/12/2026 — Bot vende solução, não produto (D-098)
 - `rules.ts`: caminho hipótese → confirma → propõe → convida; troca de hipótese; campo `solucao` na descoberta; catálogo como referência.
 

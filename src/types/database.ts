@@ -486,6 +486,8 @@ export type Database = {
           daily_limit: number
           differentials: string
           enabled_by: string | null
+          extra_quota: number
+          extra_quota_on: string | null
           human_pause_hours: number
           id: boolean
           ignore_phones: string[]
@@ -506,6 +508,8 @@ export type Database = {
           daily_limit?: number
           differentials?: string
           enabled_by?: string | null
+          extra_quota?: number
+          extra_quota_on?: string | null
           human_pause_hours?: number
           id?: boolean
           ignore_phones?: string[]
@@ -525,6 +529,8 @@ export type Database = {
           daily_limit?: number
           differentials?: string
           enabled_by?: string | null
+          extra_quota?: number
+          extra_quota_on?: string | null
           human_pause_hours?: number
           id?: boolean
           ignore_phones?: string[]

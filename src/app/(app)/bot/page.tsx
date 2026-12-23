@@ -13,7 +13,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { FormAlert } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BotSettingsForm, ResumeButton } from "@/components/bot/settings-form";
+import { BotSettingsForm, ResumeButton, ExtraQuotaForm } from "@/components/bot/settings-form";
 
 export const metadata: Metadata = { title: "Bot WhatsApp" };
 
@@ -60,7 +60,9 @@ async function Content() {
             <p className="mt-3 text-xs text-muted">
               Respostas: <b>{o.settings.replies_enabled ? "ligadas" : "desligadas"}</b> · Envios automáticos: <b>{o.settings.outreach_enabled ? "ligados" : "desligados"}</b>
               {o.settings.warmup_started_on && ` · aquecimento desde ${o.settings.warmup_started_on.split("-").reverse().join("/")}`}
+              {o.extraToday > 0 && ` · cota extra hoje: +${o.extraToday}`}
             </p>
+            {admin && <div className="mt-4 border-t border-line pt-4"><ExtraQuotaForm extra={o.extraToday} base={o.baseLimitToday} /></div>}
           </CardBody>
         </Card>
         <Card className="min-w-0">

@@ -108,25 +108,35 @@ describe("retomada de contato", async () => {
   const now = new Date("2026-12-21T10:00:00-03:00");
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const c = (o: Record<string, unknown>) => ({ status: "bot", last_inbound_at: ago(200), last_outbound_at: ago(25), followup_count: 0, ...o });
-  it("cliente que conversou: 1ª retomada após 24 h, 2ª após mais 72 h, encerra 96 h depois", () => {
-    expect(followupPlan(c({ last_outbound_at: ago(23) }), now).kind).toBe("wait");
-    expect(followupPlan(c({}), now)).toEqual({ kind: "send", attempt: 1, total: 2, engaged: true });
-    expect(followupPlan(c({ followup_count: 1, last_outbound_at: ago(71) }), now).kind).toBe("wait");
-    expect(followupPlan(c({ followup_count: 1, last_outbound_at: ago(72) }), now)).toMatchObject({ kind: "send", attempt: 2 });
-    expect(followupPlan(c({ followup_count: 2, last_outbound_at: ago(95) }), now).kind).toBe("wait");
-    expect(followupPlan(c({ followup_count: 2, last_outbound_at: ago(96) }), now).kind).toBe("close");
+  // D-099: dias úteis, mesma hora. now = segunda 21/12 10:00; 18/12 é sexta.
+  const at = (d: string) => `2026-12-${d}T10:00:00-03:00`;
+  it("cliente que conversou: 1ª retomada após 2 dias úteis, 2ª após mais 4, encerra 5 dias úteis depois", () => {
+    expect(followupPlan(c({ last_outbound_at: at("18") }), now).kind).toBe("wait"); // sexta → terça
+    expect(followupPlan(c({ last_outbound_at: at("17") }), now)).toEqual({ kind: "send", attempt: 1, total: 2, engaged: true }); // quinta → segunda (pula o fim de semana)
+    expect(followupPlan(c({ followup_count: 1, last_outbound_at: at("16") }), now).kind).toBe("wait");
+    expect(followupPlan(c({ followup_count: 1, last_outbound_at: at("15") }), now)).toMatchObject({ kind: "send", attempt: 2 });
+    expect(followupPlan(c({ followup_count: 2, last_outbound_at: at("15") }), now).kind).toBe("wait");
+    expect(followupPlan(c({ followup_count: 2, last_outbound_at: at("14") }), now).kind).toBe("close");
   });
-  it("lead que nunca respondeu: uma retomada após 72 h", () => {
-    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: ago(48) }), now).kind).toBe("wait");
-    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: ago(72) }), now)).toEqual({ kind: "send", attempt: 1, total: 1, engaged: false });
-    expect(followupPlan(c({ last_inbound_at: null, followup_count: 1, last_outbound_at: ago(100) }), now).kind).toBe("close");
+  it("lead que nunca respondeu: retomada após 3 dias úteis, outra após mais 5", () => {
+    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: at("17") }), now).kind).toBe("wait");
+    expect(followupPlan(c({ last_inbound_at: null, last_outbound_at: at("16") }), now)).toEqual({ kind: "send", attempt: 1, total: 2, engaged: false });
+    expect(followupPlan(c({ last_inbound_at: null, followup_count: 1, last_outbound_at: at("15") }), now).kind).toBe("wait");
+    expect(followupPlan(c({ last_inbound_at: null, followup_count: 1, last_outbound_at: at("14") }), now)).toMatchObject({ kind: "send", attempt: 2 });
+    expect(followupPlan(c({ last_inbound_at: null, followup_count: 2, last_outbound_at: at("14") }), now).kind).toBe("close");
+  });
+  it("dias úteis pulam fim de semana e feriados (24/12, 25/12)", async () => {
+    const { addBusinessDays } = await import("@/lib/bot/rules");
+    expect(addBusinessDays(new Date("2026-12-18T17:00:00-03:00"), 3).toISOString()).toBe(new Date("2026-12-23T17:00:00-03:00").toISOString());
+    expect(addBusinessDays(new Date("2026-12-22T10:00:00-03:00"), 2).toISOString()).toBe(new Date("2026-12-28T10:00:00-03:00").toISOString());
   });
   it("não retoma: cliente foi o último a falar, conversa com humano/encerrada", () => {
     expect(followupPlan(c({ last_inbound_at: ago(1), last_outbound_at: ago(30) }), now).kind).toBe("wait");
     for (const status of ["human", "closed", "opted_out"]) expect(followupPlan(c({ status }), now).kind).toBe("wait");
   });
   it("mensagens padrão curtas (se a IA falhar)", () => {
-    for (const [a, t, e] of [[1, 2, true], [2, 2, true], [1, 1, false]] as const) expect(followupFallback(a, t, e).length).toBeLessThanOrEqual(220);
+    for (const [a, t, e] of [[1, 2, true], [2, 2, true], [1, 2, false], [2, 2, false]] as const) expect(followupFallback(a, t, e).length).toBeLessThanOrEqual(220);
+    expect(followupFallback(1, 2, false)).not.toBe(followupFallback(2, 2, false));
   });
 });
 
@@ -320,9 +330,9 @@ describe("resposta fria: desarmar e propor o diagnóstico (caso OdontoZ)", async
   });
   it("retomada de quem não deu continuidade convida para o diagnóstico (sem descoberta)", () => {
     expect(followupPrompt({ attempt: 1, total: 2, engaged: true })).toContain("Não faça pergunta de descoberta aqui");
-    expect(followupPrompt({ attempt: 1, total: 1, engaged: false })).toContain("desarme e convide para o diagnóstico");
-    expect(followupFallback(1, 1, false)).toMatch(/seria ruim reservar 30 min, sem compromisso/);
-    expect(followupFallback(1, 1, false).length).toBeLessThanOrEqual(220);
+    expect(followupPrompt({ attempt: 1, total: 2, engaged: false })).toContain("desarme e convide para o diagnóstico");
+    expect(followupFallback(1, 2, false)).toMatch(/seria ruim reservar 30 min, sem compromisso/);
+    expect(followupFallback(1, 2, false).length).toBeLessThanOrEqual(220);
   });
 });
 
@@ -468,5 +478,17 @@ describe("pivô para site com SEO + GEO e freio de interrogatório (D-097)", () 
     expect(p).not.toContain("perguntas seguidas\n");
     expect(botSystemPrompt({ ...base, questionStreak: 1 })).not.toContain("## Você já fez");
     expect(botSystemPrompt({ ...base, questionStreak: 3 })).toContain("## Você já fez 3 perguntas seguidas");
+  });
+});
+
+describe("cota extra só hoje (D-099)", () => {
+  it("soma ao aquecimento só no dia marcado, até 30", async () => {
+    const { limitToday, extraQuotaToday } = await import("@/lib/bot/rules");
+    const s = { warmup_started_on: "2026-12-21", daily_limit: 40, extra_quota: 5, extra_quota_on: "2026-12-23" };
+    expect(limitToday(s, "2026-12-23")).toBe(15);
+    expect(limitToday(s, "2026-12-24")).toBe(10);
+    expect(extraQuotaToday({ ...s, extra_quota: 99 }, "2026-12-23")).toBe(30);
+    expect(limitToday({ ...s, warmup_started_on: "2026-11-01" }, "2026-12-23")).toBe(45);
+    expect(limitToday({ warmup_started_on: null, daily_limit: 40 }, "2026-12-23")).toBe(10);
   });
 });

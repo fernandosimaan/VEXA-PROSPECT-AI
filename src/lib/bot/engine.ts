@@ -13,7 +13,7 @@ import { keyMatches } from "@/lib/automation/protocol";
 import { extractSharedLink, summarizeSite } from "@/lib/bot/site-review";
 import {
   botReplySchema, botSystemPrompt, brakeReason, MAX_OBJECTIONS, slotsMessage, leakGuard, MAX_BOT_MESSAGES_PER_HOUR, priceInfoText,
-  followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, dailyLimit, inSendWindow, isMobileWhatsApp, isOptOut,
+  followupFallback, followupPlan, followupPrompt, followupSchema, parseCall, CALL_FIRST_REPLY, CALL_BACK_REPLY, TEAM, type InboundCall, brasiliaClock, limitToday, inSendWindow, isMobileWhatsApp, isOptOut,
   nextOutboundAt, parseInbound, phoneVariants, splitReply, stripExitPhrases, transcript, typingDelayMs,
   resumeMoment, resumePrompt, RESUME_FALLBACK, todayLabel, DISCOVERY_FALLBACK, discoveryLines, mergeDiscovery,
   MANUAL_HOLD_REASON, TRANSCRIBE_SYSTEM, transcriptionSchema, type Inbound,
@@ -549,7 +549,7 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
     await notifyOwner(db, `⛔ Envios automáticos do bot pausados: ${brake} Reative em Bot WhatsApp no CRM.`);
     return { status: "paused", reason: brake };
   }
-  const limit = dailyLimit(s.warmup_started_on, today, s.daily_limit);
+  const limit = limitToday(s, today);
   if ((sentToday ?? 0) >= limit) return { status: "skipped", reason: `limite do dia atingido (${limit})` };
 
   // reserva o horário (evita dois envios simultâneos)
@@ -671,7 +671,7 @@ export async function sendApprovedOutreach(db: Db, outreachId: string, opts: { u
     if (!inSendWindow(now)) return { status: "confirm", reason: "Fora do horário comercial (dias úteis, 9h–12h e 13h–18h, sem feriados): a mensagem chega fora de hora para a empresa." };
     const { count } = await db.from("outreach_messages").select("id", { count: "exact", head: true })
       .eq("status", "sent").in("sent_via", ["bot", "crm"]).gte("sent_at", new Date(`${today}T00:00:00-03:00`).toISOString());
-    const limit = dailyLimit(s.warmup_started_on, today, s.daily_limit);
+    const limit = limitToday(s, today);
     if ((count ?? 0) >= limit) {
       return { status: "confirm", reason: `Hoje já saíram ${count} primeiros contatos pelo número do bot. O limite do aquecimento é ${limit} por dia, para o WhatsApp não bloquear o número.` };
     }
@@ -713,8 +713,8 @@ export type FollowupResult = { status: "sent" | "skipped" | "error"; reason?: st
 
 /**
  * Retoma conversas em que o cliente parou de responder (no máximo uma mensagem por chamada).
- * Regras em `followupPlan`: só dias úteis em horário comercial, 24 h/+72 h para quem conversou, 72 h para quem nunca respondeu,
- * encerra 96 h após a última tentativa. Nunca para "não contatar", conversa com humano, ou com reunião marcada.
+ * Regras em `followupPlan`: em dias úteis (D-099) — quem conversou: 2 e +4 dias úteis; quem nunca respondeu: 3 e +5;
+ * encerra 5 dias úteis após a última tentativa. Nunca para "não contatar", conversa com humano, ou com reunião marcada.
  */
 export async function followupTick(db: Db, now = new Date()): Promise<FollowupResult> {
   const s = await settingsOf(db);

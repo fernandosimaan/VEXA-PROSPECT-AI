@@ -56,9 +56,9 @@ Toda a regra fica no CRM (D-047). O n8n só agenda, recebe o webhook e espera.
   sem IA e sem custo extra. Ao enviar, a conversa fica "Com você" (o bot não responde junto); a página se atualiza a cada 8 s
   para mostrar as respostas do cliente. Bloqueado para quem pediu para sair/"não contatar". Só texto por enquanto.
 - **Retomada (cliente parou de responder):** só com a conversa no bot, aguardando o cliente, sem reunião futura e sem "não contatar";
-  dias úteis 9h–12h/13h–18h; uma mensagem por chamada (WF07, a cada 15 min). Cliente que já conversou: 1ª retomada após **24 h**,
-  2ª após mais **72 h** (benefício concreto + pergunta sobre o dia do diagnóstico; sem "vou parar de insistir", D-078); lead que nunca respondeu ao 1º contato: **uma** retomada após **72 h**. Sem resposta
-  **96 h** depois da última → conversa encerrada. Texto curto gerado pelo Gemini com base na conversa (mensagem padrão se a IA
+  dias úteis 9h–12h/13h–18h; uma mensagem por chamada (WF07, a cada 15 min). Cliente que já conversou: 1ª retomada após **2 dias úteis**,
+  2ª após mais **4 dias úteis** (benefício concreto + pergunta sobre o dia do diagnóstico; sem "vou parar de insistir", D-078); lead que nunca respondeu ao 1º contato: retomadas após **3** e mais **5 dias úteis** (D-099, mesma hora, sem fim de semana/feriado). Sem resposta
+  **5 dias úteis** depois da última → conversa encerrada. Texto curto gerado pelo Gemini com base na conversa (mensagem padrão se a IA
   falhar). Horários oferecidos vencidos são descartados. Se o cliente responder, a contagem zera.
 - **Ligações** (evento `call` da UazAPI — marcar "Chamadas" no webhook do Orkesio): a IA não atende voz. 1ª ligação → o bot pede
   para escrever ou mandar áudio. Insistiu (2ª ligação em 48 h, ou pediu ligação por texto de novo → `action: call_request`) →
@@ -137,7 +137,7 @@ Pesquisa feita em 21/12/2026; o resumo abaixo é o que está no prompt (`botSyst
   se ainda preferir depois, perguntar a melhor época para voltar a chamar (`action: later`).
 - **Retomada combinada** (`conversations.resume_at`/`resume_note`): o código converte a época ("início de janeiro", "15 de janeiro",
   "depois do carnaval", "mês que vem", "amanhã", "quinta"; sem época → 30 dias) no primeiro dia útil sem feriado, às 9h30.
-  Até lá não há retomadas de 24 h/72 h nem encerramento; na data, a rotina (WF07) manda a mensagem combinada e a contagem normal
+  Até lá não há retomadas normais nem encerramento; na data, a rotina (WF07) manda a mensagem combinada e a contagem normal
   recomeça. Conversa normal mantém a data; marcar, transferir ou encerrar cancela. A data aparece na conversa do CRM.
 
 ## Configuração (servidor)

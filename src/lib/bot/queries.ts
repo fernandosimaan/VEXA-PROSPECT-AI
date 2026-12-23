@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { brasiliaClock, dailyLimit } from "@/lib/bot/rules";
+import { brasiliaClock, dailyLimit, extraQuotaToday, limitToday } from "@/lib/bot/rules";
 import { instanceStatus, uazConfigured } from "@/lib/bot/uazapi";
 import { createGeminiProvider } from "@/lib/ai/providers/gemini";
 
@@ -18,7 +18,9 @@ export async function getBotOverview() {
   return {
     settings: settings!,
     sentToday: sentToday ?? 0,
-    limitToday: settings ? dailyLimit(settings.warmup_started_on, today, settings.daily_limit) : 0,
+    limitToday: settings ? limitToday(settings, today) : 0,
+    baseLimitToday: settings ? dailyLimit(settings.warmup_started_on, today, settings.daily_limit) : 0,
+    extraToday: settings ? extraQuotaToday(settings, today) : 0,
     conversations: (conversations ?? []) as unknown as {
       id: string; phone: string; status: string; interest: string | null; summary: string | null; handoff_reason: string | null; resume_at: string | null; bot_paused_until: string | null;
       last_inbound_at: string | null; last_outbound_at: string | null; updated_at: string; company: { id: string; name: string; lead_score: number | null } | null;

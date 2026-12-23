@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getActionUser } from "@/lib/auth/user";
 import { fieldErrors, type FormState } from "@/lib/auth/validation";
 import { uuidSchema } from "@/lib/crm/validation";
-import { MANUAL_HOLD_REASON, phoneSchema } from "@/lib/bot/rules";
+import { MANUAL_HOLD_REASON, phoneSchema, MAX_EXTRA_QUOTA, brasiliaClock } from "@/lib/bot/rules";
 import { pauseUntil, wakeBot } from "@/lib/bot/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendText, uazConfigured } from "@/lib/bot/uazapi";
@@ -57,6 +57,19 @@ export async function saveBotSettingsAction(_p: FormState, fd: FormData): Promis
   if (error) return { message: "Não foi possível salvar." };
   revalidatePath("/bot");
   return { ok: true, message: "Configuração salva." };
+}
+
+/** Cota extra de primeiros contatos só para hoje (0–30). Admin. */
+export async function setExtraQuotaAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const user = await getActionUser();
+  if (!user || user.role !== "admin") return { message: "Somente administradores." };
+  const extra = Number(String(fd.get("extra_quota") ?? "").trim());
+  if (!Number.isInteger(extra) || extra < 0 || extra > MAX_EXTRA_QUOTA) return { errors: { extra_quota: `Use um número inteiro de 0 a ${MAX_EXTRA_QUOTA}.` } };
+  const supabase = await createClient();
+  const { error } = await supabase.from("bot_settings").update({ extra_quota: extra, extra_quota_on: brasiliaClock(new Date()).date }).eq("id", true);
+  if (error) return { message: "Não foi possível salvar." };
+  revalidatePath("/bot");
+  return { ok: true, message: extra ? `Cota de hoje aumentada em ${extra}.` : "Cota extra de hoje removida." };
 }
 
 export async function resumeBotAction(_p: FormState, _fd: FormData): Promise<FormState> {

@@ -75,6 +75,16 @@ export function dailyLimit(warmupStartedOn: string | null, today: string, config
   return configured;
 }
 
+/** Cota extra só para um dia (botão no CRM) — D-099. */
+export const MAX_EXTRA_QUOTA = 30;
+export function extraQuotaToday(s: { extra_quota?: number | null; extra_quota_on?: string | null }, today: string): number {
+  return s.extra_quota_on === today ? Math.max(0, Math.min(MAX_EXTRA_QUOTA, s.extra_quota ?? 0)) : 0;
+}
+/** Limite de hoje = aquecimento/limite configurado + cota extra do dia. */
+export function limitToday(s: { warmup_started_on: string | null; daily_limit: number; extra_quota?: number | null; extra_quota_on?: string | null }, today: string): number {
+  return dailyLimit(s.warmup_started_on, today, s.daily_limit) + extraQuotaToday(s, today);
+}
+
 /** Próximo envio: intervalo aleatório entre 10 e 20 minutos (o n8n confere a cada 5 min). */
 export function nextOutboundAt(now: Date, rand = Math.random()): Date {
   const minutes = 10 + Math.floor(rand * 11); // 10..20
@@ -467,11 +477,25 @@ export function phoneVariants(phone: string): string[] {
 export const isMobileWhatsApp = (n: string | null | undefined) => /^55\d{2}9\d{8}$/.test(n ?? "");
 
 // ---------- retomada de contato (cliente parou de responder) ----------
-const H = 3_600_000;
-/** Cliente que já conversou: 24 h e depois +72 h. Lead que nunca respondeu ao 1º contato: uma retomada após 72 h. */
-export const FOLLOWUP_DELAYS = { engaged: [24 * H, 72 * H], cold: [72 * H] } as const;
-/** Depois da última retomada sem resposta, encerra a conversa após 96 h. */
-export const FOLLOWUP_CLOSE_AFTER = 96 * H;
+/**
+ * Retomadas em DIAS ÚTEIS (sem fim de semana e sem feriados), na mesma hora da última mensagem — D-099.
+ * Frio (nunca respondeu): 3 dias úteis e depois mais 5. Engajado (respondeu e sumiu): 2 e depois mais 4.
+ * Pesquisas de prospecção mostram que retomar no dia seguinte rende menos que esperar ~3 dias, com espaçamento crescente.
+ */
+export const FOLLOWUP_DELAYS = { engaged: [2, 4], cold: [3, 5] } as const;
+/** Depois da última retomada sem resposta, encerra a conversa após 5 dias úteis. */
+export const FOLLOWUP_CLOSE_AFTER_DAYS = 5;
+
+/** Mesma hora, N dias úteis depois (pula sábado, domingo e dias sem envio). */
+export function addBusinessDays(from: Date, n: number): Date {
+  let t = from.getTime();
+  for (let left = n; left > 0;) {
+    t += 86_400_000;
+    const { weekday, date } = brasiliaClock(new Date(t));
+    if (weekday >= 1 && weekday <= 5 && !isNoSendDay(date)) left--;
+  }
+  return new Date(t);
+}
 
 export type FollowupConv = {
   status: string; last_inbound_at: string | null; last_outbound_at: string | null; followup_count: number | null;
@@ -490,15 +514,15 @@ export function followupPlan(c: FollowupConv, now: Date): FollowupPlan {
   const engaged = Boolean(c.last_inbound_at);
   const delays = engaged ? FOLLOWUP_DELAYS.engaged : FOLLOWUP_DELAYS.cold;
   const done = c.followup_count ?? 0;
-  const elapsed = now.getTime() - out;
-  if (done >= delays.length) return elapsed >= FOLLOWUP_CLOSE_AFTER ? { kind: "close" } : { kind: "wait" };
-  return elapsed >= delays[done] ? { kind: "send", attempt: done + 1, total: delays.length, engaged } : { kind: "wait" };
+  const from = new Date(out);
+  if (done >= delays.length) return now >= addBusinessDays(from, FOLLOWUP_CLOSE_AFTER_DAYS) ? { kind: "close" } : { kind: "wait" };
+  return now >= addBusinessDays(from, delays[done]) ? { kind: "send", attempt: done + 1, total: delays.length, engaged } : { kind: "wait" };
 }
 
 export const followupSchema = z.object({ reply: z.string().min(1).max(500) });
 
 export function followupFallback(attempt: number, total: number, engaged: boolean): string {
-  if (!engaged) return "Oi! Sei que a rotina é corrida, então vou direto: seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde dá para ganhar tempo e vender mais aí?";
+  if (!engaged && attempt < total) return "Oi! Sei que a rotina é corrida, então vou direto: seria ruim reservar 30 min, sem compromisso, para a nossa equipe te mostrar onde dá para ganhar tempo e vender mais aí?";
   if (attempt < total) return "Oi! Passando para saber se ficou alguma dúvida. Seria ruim eu te mandar uns horários para uma conversa rápida de 30 min?";
   return "Oi! Num diagnóstico gratuito de 30 min a nossa equipe te mostra onde dá para ganhar tempo e vender mais aí. Qual dia da semana costuma ser mais tranquilo para você?";
 }

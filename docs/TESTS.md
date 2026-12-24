@@ -174,3 +174,6 @@
 
 ### 23/12/2026 — D-102
 - Unit: `status_bot` (24/12 véspera e 25/12 Natal sem envio, fim de semana, volta 28/12, retomada prevista em 29/12, próximo envio 13h após o almoço, cota com extra); nomes de feriados (Carnaval, Sexta-feira Santa); `enterSubmits` (computador envia, celular não, autocorretor não). 582/582. `npm run check` OK.
+
+### 23/12/2026 — D-103
+- Unit: 120 leads de nota máxima já abordados + 1 elegível abaixo → o bot envia para ele. Banco real: 77 com nota ≥ 45, 43 celulares, 14 elegíveis, só 1 no top 50 (sem WhatsApp). 583/583. `npm run check` OK.

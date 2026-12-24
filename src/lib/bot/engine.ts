@@ -89,6 +89,43 @@ async function parkNoInterest(db: Db, conv: { id: string; company_id: string | n
   }
 }
 
+type Candidate = { id: string; name: string; phone_normalized: string | null; lead_score: number | null };
+const LEAD_PAGE = 100;
+const LEAD_MAX_PAGES = 20; // até 2.000 empresas com nota
+
+/** Primeiro lead elegível na ordem de nota (maior primeiro), percorrendo os candidatos em páginas. */
+async function nextLead(db: Db, minScore: number, partners: Set<string>): Promise<Candidate | undefined> {
+  for (let page = 0; page < LEAD_MAX_PAGES; page++) {
+    const { data: candidates } = await db.from("companies").select("id, name, phone_normalized, lead_score")
+      .is("archived_at", null).eq("do_not_contact", false).gte("lead_score", minScore)
+      .order("lead_score", { ascending: false }).order("scored_at").order("id").range(page * LEAD_PAGE, page * LEAD_PAGE + LEAD_PAGE - 1);
+    const rows = (candidates ?? []) as Candidate[];
+    const mobiles = rows.filter((c) => isMobileWhatsApp(c.phone_normalized));
+    if (mobiles.length) {
+      const ids = mobiles.map((c) => c.id);
+      const phones = [...new Set(mobiles.flatMap((c) => phoneVariants(c.phone_normalized!)))];
+      const [{ data: sent }, { data: convs }, { data: rejected }] = await Promise.all([
+        db.from("outreach_messages").select("company_id").in("company_id", ids).eq("status", "sent"),
+        db.from("conversations").select("company_id, phone").in("phone", phones),
+        db.from("outreach_messages").select("company_id, rejected_reason").in("company_id", ids).eq("channel", "whatsapp").eq("status", "rejected"),
+      ]);
+      const used = new Set((sent ?? []).map((x) => x.company_id));
+      // número sem WhatsApp (marcado no CRM ou detectado num envio): nunca tentar de novo (D-096)
+      for (const x of rejected ?? []) if (isNoWhatsAppRejection(x.rejected_reason)) used.add(x.company_id);
+      const busyPhones = new Set((convs ?? []).map((x) => x.phone));
+      const sentPhones = new Set(mobiles.filter((c) => used.has(c.id)).flatMap((c) => phoneVariants(c.phone_normalized!)));
+      // nunca o número do dono; nunca um telefone que já tem conversa ou já recebeu abordagem (mesmo em outra empresa)
+      const lead = mobiles.find((c) => {
+        const v = phoneVariants(c.phone_normalized!);
+        return !used.has(c.id) && !v.some((x) => busyPhones.has(x) || sentPhones.has(x) || partners.has(x));
+      });
+      if (lead) return lead;
+    }
+    if (rows.length < LEAD_PAGE) return undefined;
+  }
+  return undefined;
+}
+
 /** Números que o bot nunca responde: sócios (avisos) + lista "não responder" da configuração. */
 function ignoredPhone(s: { notify_phones?: string[] | null; owner_phone?: string | null; ignore_phones?: string[] | null }, phone: string): boolean {
   const list = [...partnerPhones(s as never), ...(s.ignore_phones ?? [])].flatMap(phoneVariants);
@@ -559,31 +596,11 @@ export async function outreachTick(db: Db, now = new Date()): Promise<TickResult
   const { data: claimed } = await (s.next_outbound_at ? claim.lte("next_outbound_at", now.toISOString()) : claim.is("next_outbound_at", null)).select("id");
   if (!claimed?.length) return { status: "skipped", reason: "outro envio em andamento" };
 
-  // próximo lead: nota ≥ mínimo, celular, sem "não contatar", nunca abordado e sem conversa
-  const { data: candidates } = await db.from("companies").select("id, name, phone_normalized, lead_score")
-    .is("archived_at", null).eq("do_not_contact", false).gte("lead_score", s.min_score)
-    .order("lead_score", { ascending: false }).order("scored_at").limit(50);
-  const mobiles = (candidates ?? []).filter((c) => isMobileWhatsApp(c.phone_normalized));
-  const ids = mobiles.map((c) => c.id);
-  const phones = [...new Set(mobiles.flatMap((c) => phoneVariants(c.phone_normalized!)))];
-  const [{ data: sent }, { data: convs }, { data: rejected }] = ids.length
-    ? await Promise.all([
-      db.from("outreach_messages").select("company_id").in("company_id", ids).eq("status", "sent"),
-      db.from("conversations").select("company_id, phone").in("phone", phones),
-      db.from("outreach_messages").select("company_id, rejected_reason").in("company_id", ids).eq("channel", "whatsapp").eq("status", "rejected"),
-    ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
-  const used = new Set((sent ?? []).map((x) => x.company_id));
-  // número sem WhatsApp (marcado no CRM ou detectado num envio): nunca tentar de novo (D-096)
-  for (const x of rejected ?? []) if (isNoWhatsAppRejection(x.rejected_reason)) used.add(x.company_id);
-  const busyPhones = new Set((convs ?? []).map((x) => x.phone));
-  const sentPhones = new Set(mobiles.filter((c) => used.has(c.id)).flatMap((c) => phoneVariants(c.phone_normalized!)));
-  // nunca o número do dono; nunca um telefone que já tem conversa ou já recebeu abordagem (mesmo em outra empresa)
+  // próximo lead: nota ≥ mínimo, celular, sem "não contatar", nunca abordado e sem conversa.
+  // Percorre os candidatos em páginas de 100 (antes só olhava os 50 primeiros: quando todos já tinham sido abordados,
+  // o bot parava mesmo havendo leads elegíveis mais abaixo — D-103).
   const partners = new Set(partnerPhones(s).flatMap(phoneVariants));
-  const lead = mobiles.find((c) => {
-    const v = phoneVariants(c.phone_normalized!);
-    return !used.has(c.id) && !v.some((x) => busyPhones.has(x) || sentPhones.has(x) || partners.has(x));
-  });
+  const lead = await nextLead(db, s.min_score, partners);
   if (!lead) return { status: "skipped", reason: "nenhum lead elegível agora" };
 
   // rascunho: reaproveita um de WhatsApp ainda não enviado; senão gera (modo bot)

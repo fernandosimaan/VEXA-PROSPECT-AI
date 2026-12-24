@@ -144,7 +144,7 @@ describe("assistente do CRM — fluxo", () => {
 describe("assistente: o bot envia amanhã? (status_bot) e Enter no celular", () => {
   const botDb = () => fakeSupabase({
     ...seed(),
-    bot_settings: [{ id: true, enabled: true, outreach_enabled: true, paused_reason: null, daily_limit: 40, warmup_started_on: "2026-12-21", extra_quota: 5, extra_quota_on: "2026-12-23", min_score: 45, human_pause_hours: 2 }],
+    bot_settings: [{ id: true, replies_enabled: true, outreach_enabled: true, paused_reason: null, daily_limit: 40, warmup_started_on: "2026-12-21", extra_quota: 5, extra_quota_on: "2026-12-23", min_score: 45, human_pause_hours: 2 }],
     conversations: [
       // frio, 1º contato na terça 22/12 → retomada em 3 dias úteis: pula 24, 25 e o fim de semana → 29/12
       { id: "a", status: "bot", last_outbound_at: "2026-12-22T13:00:00Z", last_inbound_at: null, followup_count: 0 },

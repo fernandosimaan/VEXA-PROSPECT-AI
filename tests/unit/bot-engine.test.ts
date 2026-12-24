@@ -389,6 +389,13 @@ describe("primeiro contato automático", () => {
     expect((await outreachTick(db, new Date(t + 60 * 60_000))).status).toBe("paused");
   });
 
+  it("acha lead elegível mesmo depois dos 100 primeiros já abordados (D-103)", async () => {
+    const top = Array.from({ length: 120 }, (_, i) => lead({ id: `t${i}`, name: `Top ${i}`, lead_score: 99, phone_normalized: `55619${String(10000000 + i).padStart(8, "0")}`, scored_at: `2026-12-01T00:${String(i % 60).padStart(2, "0")}:00Z` }));
+    const sent = top.map((_, i) => ({ company_id: `t${i}`, channel: "whatsapp", status: "sent", sent_via: "bot", sent_at: "2026-12-10T12:00:00Z", content: "x" }));
+    const { db } = setup({ companies: [...top, lead({ id: "fundo", name: "Lead lá embaixo", lead_score: 50, phone_normalized: "5561988776655" })], outreach_messages: sent });
+    expect(await outreachTick(db, WEEKDAY)).toMatchObject({ status: "sent", company: "Lead lá embaixo" });
+  });
+
   it("número sem WhatsApp: não pausa, marca, não tenta de novo e já passa para o próximo lead (D-096)", async () => {
     const { f, db } = setup({ companies: [lead({ id: "lirio", name: "Lírio", lead_score: 90, phone_normalized: "5561900000040" }), lead({ id: "ok", name: "Lead OK", lead_score: 80, phone_normalized: "5561900000041" })] });
     uaz.sendText.mockImplementation(async (to: string) => {

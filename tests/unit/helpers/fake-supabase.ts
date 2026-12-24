@@ -28,6 +28,7 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}) {
     const filters: Filter[] = [];
     let order: { col: string; asc: boolean }[] = [];
     let lim = Infinity;
+    let off = 0;
     let mode: "many" | "single" | "maybe" = "many";
     let count = false; let head = false; let returning = false;
 
@@ -54,7 +55,7 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}) {
           if (x === y) return 0; if (x == null) return 1; if (y == null) return -1;
           return (x < y ? -1 : 1) * (o.asc ? 1 : -1);
         });
-        rows = rows.slice(0, lim);
+        rows = rows.slice(off, off + lim);
       }
       if (error) return { data: null, error, count: null };
       const out = rows.map((r) => ({ ...r }));
@@ -81,6 +82,7 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}) {
       lte(c: string, v: unknown) { filters.push((r) => r[c] != null && (r[c] as string) <= (v as string)); return b; },
       order(c: string, o?: { ascending?: boolean }) { order.push({ col: c, asc: o?.ascending ?? true }); return b; },
       limit(n: number) { lim = n; return b; },
+      range(from: number, to: number) { off = from; lim = to - from + 1; return b; },
       single() { mode = "single"; return b; },
       maybeSingle() { mode = "maybe"; return b; },
       then(res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) { try { return Promise.resolve(exec()).then(res, rej); } catch (e) { return Promise.reject(e).then(res, rej); } },

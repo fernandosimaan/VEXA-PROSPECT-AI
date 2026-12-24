@@ -272,7 +272,7 @@ function nextSendWindow(now: Date): Date | null {
 async function statusBot(db: Db, a: ToolArgs, now: Date) {
   const days = Math.min(a.dias ?? 7, 30);
   const [{ data: s }, { data: convs }, { data: meetings }] = await Promise.all([
-    db.from("bot_settings").select("enabled, outreach_enabled, paused_reason, paused_at, daily_limit, warmup_started_on, extra_quota, extra_quota_on, min_score, human_pause_hours").eq("id", true).maybeSingle(),
+    db.from("bot_settings").select("replies_enabled, outreach_enabled, paused_reason, paused_at, daily_limit, warmup_started_on, extra_quota, extra_quota_on, min_score, human_pause_hours").eq("id", true).maybeSingle(),
     db.from("conversations").select("status, last_inbound_at, last_outbound_at, followup_count, resume_at, resume_note").eq("status", "bot").limit(5000),
     db.from("meetings").select("starts_at").eq("status", "scheduled").gte("starts_at", now.toISOString()).lte("starts_at", new Date(now.getTime() + days * DAY).toISOString()).limit(500),
   ]);
@@ -309,7 +309,7 @@ async function statusBot(db: Db, a: ToolArgs, now: Date) {
   const st = s as Row | null;
   const next = nextSendWindow(now);
   return {
-    bot_responde_conversas: Boolean(st?.enabled),
+    bot_responde_conversas: Boolean(st?.replies_enabled),
     primeira_mensagem_automatica: Boolean(st?.outreach_enabled),
     envios_pausados: st?.paused_reason ? { motivo: st.paused_reason, desde: brDateTime(st.paused_at) } : null,
     regra: "Responde quem escreve a qualquer hora (se ligado). Envios automáticos (primeiro contato e retomadas): dias úteis, 9h–12h e 13h–18h (Brasília), sem feriados nacionais/DF e sem as vésperas de Natal e Ano-Novo. Lembretes de reunião saem sempre.",

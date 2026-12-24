@@ -309,3 +309,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 ## D-102 — Enter no celular e "o bot envia amanhã?" no assistente (23/12/2026)
 - Enter envia só com teclado físico; em tela de toque (`pointer: coarse`) Enter quebra linha e o envio é pelo botão; nunca durante composição/autocorretor (`isComposing`, keyCode 229). Vale para o Assistente e para a resposta manual ao cliente no Bot (`enterSubmits` em `utils.ts`). Causa: o retorno do teclado do iPhone enviava a pergunta pela metade.
 - Assistente: nova consulta `status_bot` (ligado/pausado, cota de hoje, se envia em cada um dos próximos dias com o motivo — fim de semana ou nome do feriado —, próximo envio possível, retomadas/contatos/reuniões previstos por dia). Guia do CRM explica que o bot responde a qualquer hora e só os envios automáticos seguem a janela. `noSendLabel` dá o nome do feriado.
+
+## D-103 — Seleção do próximo lead percorre todos os candidatos (23/12/2026)
+- Causa real de "aumentei a cota para 15 e ele parou em 13" (23/12): o bot só olhava os 50 leads de maior nota; os elegíveis desses já tinham sido abordados (o restante era fixo ou sem WhatsApp), então cada rodada dava "nenhum lead elegível" — havia 14 elegíveis abaixo da 50ª posição.
+- Agora `nextLead` percorre os candidatos em páginas de 100 (até 2.000), na mesma ordem (nota, data da nota, id), com as mesmas exclusões.
+- Corrigido também o assistente: a consulta `status_bot` lia a coluna `enabled` (não existe; é `replies_enabled`).

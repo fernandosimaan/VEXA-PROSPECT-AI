@@ -7,6 +7,8 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        # Versão do build (commit): páginas abertas de uma versão anterior recarregam sozinhas em vez de quebrar (D-104).
+        NEXT_DEPLOYMENT_ID: ${NEXT_DEPLOYMENT_ID:-local}
     image: vexa-prospect-ai:latest
     container_name: vexa-crm
     restart: unless-stopped

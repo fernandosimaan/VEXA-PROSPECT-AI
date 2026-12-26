@@ -177,3 +177,6 @@
 
 ### 23/12/2026 — D-103
 - Unit: 120 leads de nota máxima já abordados + 1 elegível abaixo → o bot envia para ele. Banco real: 77 com nota ≥ 45, 43 celulares, 14 elegíveis, só 1 no top 50 (sem WhatsApp). 583/583. `npm run check` OK.
+
+### 25/12/2026 — D-104
+- Banco: `ai_logs` do assistente em 25/12 23:37–23:38 com sucesso (as 2 chamadas por pergunta) → falha no navegador. Build com `NEXT_DEPLOYMENT_ID=test1234`: `deploymentId` em required-server-files, `data-dpl-id` no HTML e `?dpl=` nos assets. 583/583. `npm run check` OK.

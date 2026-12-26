@@ -23,8 +23,14 @@ export function AssistantChat({ suggestions }: { suggestions: string[] }) {
     setMessages((m) => [...m, { role: "user", text: question }]);
     setText("");
     start(async () => {
-      const r = await askAssistantAction({ question, history });
-      setMessages((m) => [...m, r.ok ? { role: "assistant", text: r.answer, links: r.links } : { role: "assistant", text: r.message, error: true }]);
+      try {
+        const r = await askAssistantAction({ question, history });
+        setMessages((m) => [...m, r.ok ? { role: "assistant", text: r.answer, links: r.links } : { role: "assistant", text: r.message, error: true }]);
+      } catch (e) {
+        // Falha de rede ou CRM atualizado com a página aberta: mostra aqui, sem derrubar a tela (D-104).
+        console.error("[assistente]", e);
+        setMessages((m) => [...m, { role: "assistant", error: true, text: "Não consegui receber a resposta. Se o CRM foi atualizado agora há pouco, recarregue a página (F5) e pergunte de novo." }]);
+      }
     });
   }
 

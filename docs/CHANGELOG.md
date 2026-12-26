@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 25/12/2026 — Assistente sem tela de erro e proteção contra versão antiga aberta (D-104)
+- `chat.tsx` (try/catch), `src/app/(app)/error.tsx`, `deploy/atualizar.sh`, `deploy/docker-compose.yml`, `Dockerfile` (`NEXT_DEPLOYMENT_ID`).
+
 ## 23/12/2026 — Bot não parava mais por falta de leads no top 50 (D-103)
 - `engine.ts` (`nextLead` paginado), `assistant/tools.ts` (coluna `replies_enabled`), fake do Supabase com `range`.
 

@@ -314,3 +314,8 @@ Complemento (mesmo dia): revelação de que é IA só quando oportuno, como demo
 - Causa real de "aumentei a cota para 15 e ele parou em 13" (23/12): o bot só olhava os 50 leads de maior nota; os elegíveis desses já tinham sido abordados (o restante era fixo ou sem WhatsApp), então cada rodada dava "nenhum lead elegível" — havia 14 elegíveis abaixo da 50ª posição.
 - Agora `nextLead` percorre os candidatos em páginas de 100 (até 2.000), na mesma ordem (nota, data da nota, id), com as mesmas exclusões.
 - Corrigido também o assistente: a consulta `status_bot` lia a coluna `enabled` (não existe; é `replies_enabled`).
+
+## D-104 — Tela "This page couldn't load" no assistente e versões antigas abertas (25/12/2026)
+- Sintoma: ao enviar a pergunta, a tela inteira trocava pelo erro padrão do Next. Os registros de IA mostram as duas chamadas ao Gemini concluídas, e o erro era do navegador (sem código de servidor). Causa mais provável: aba aberta antes de uma atualização do CRM (versão antiga no navegador recebendo resposta da versão nova).
+- Correções: (1) o assistente trata falha no envio dentro do chat ("recarregue a página") sem derrubar a tela; (2) `src/app/(app)/error.tsx`: erro em português com o detalhe, "Tentar de novo" e "Recarregar", e recarrega sozinho 1 vez quando o erro é de versão antiga (chunk/Server Action); (3) `deploymentId` = commit (`NEXT_DEPLOYMENT_ID` em `atualizar.sh` → `docker-compose.yml` → `Dockerfile`): o Next detecta aba de versão anterior e faz recarga completa em vez de quebrar.
+- Impacto na infraestrutura: só um argumento de build novo; nada muda em portas, domínio, banco ou n8n. Se o argumento faltar, o valor é "local".

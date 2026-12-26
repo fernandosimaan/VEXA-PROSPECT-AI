@@ -14,7 +14,9 @@ export function AssistantChat({ suggestions }: { suggestions: string[] }) {
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [messages, pending]);
+  // Corpo em bloco: no Chrome atual scrollIntoView devolve uma Promise, e o React a trataria como "limpeza" do efeito
+  // (erro "h is not a function" que derrubava a tela ao receber a resposta — D-104).
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, pending]);
 
   function ask(q: string) {
     const question = q.trim();

@@ -180,3 +180,4 @@
 
 ### 25/12/2026 — D-104
 - Banco: `ai_logs` do assistente em 25/12 23:37–23:38 com sucesso (as 2 chamadas por pergunta) → falha no navegador. Build com `NEXT_DEPLOYMENT_ID=test1234`: `deploymentId` em required-server-files, `data-dpl-id` no HTML e `?dpl=` nos assets. 583/583. `npm run check` OK.
+- D-104 (causa): build de produção local + Chrome headless (puppeteer-core) reproduziu "h is not a function" ao enviar; depois da correção, a resposta aparece no chat sem erro. Página de teste temporária removida (não versionada). 583/583. `npm run check` OK.
